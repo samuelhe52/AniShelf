@@ -8,22 +8,36 @@
 import DataProvider
 import SwiftUI
 
-/// The episode-list shortcut edits a draft; Cancel never touches the saved note.
+/// The episode-list shortcut edits a draft of the note and bookmark.
 struct EpisodeNoteEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(EntryDetailSession.self) private var session: EntryDetailSession?
     let entry: AnimeEntry
     let anchor: EpisodeNoteAnchor
     @State private var text: String
+    @State private var isBookmarked: Bool
+    /// Values when the editor opened, so Save writes only the fields the user changed
+    /// and leaves values that sync or another window changed meanwhile alone.
+    /// State, like the draft, so a parent re-render cannot move the baseline under it.
+    @State private var openingText: String
+    @State private var openingIsBookmarked: Bool
 
     init(entry: AnimeEntry, anchor: EpisodeNoteAnchor) {
         self.entry = entry
         self.anchor = anchor
-        _text = State(initialValue: entry.episodeNote(at: anchor)?.text ?? "")
+        let text = entry.episodeNote(at: anchor)?.text ?? ""
+        let isBookmarked = entry.isEpisodeBookmarked(at: anchor)
+        _text = State(initialValue: text)
+        _isBookmarked = State(initialValue: isBookmarked)
+        _openingText = State(initialValue: text)
+        _openingIsBookmarked = State(initialValue: isBookmarked)
     }
 
     private var savedText: String { entry.episodeNote(at: anchor)?.text ?? "" }
     private var title: (primary: String, secondary: String?) { EntryNoteLabels.title(anchor, entry: entry) }
+    private var isTextEdited: Bool { text != openingText }
+    private var isBookmarkEdited: Bool { isBookmarked != openingIsBookmarked }
+    private var hasDraftChanges: Bool { isTextEdited || isBookmarkEdited }
 
     var body: some View {
         #if os(macOS)
@@ -34,19 +48,24 @@ struct EpisodeNoteEditor: View {
     }
 
     private var field: some View {
-        PlaceholderTextEditor(text: $text, placeholder: "Write an episode note…", autofocus: true)
-            .accessibilityLabel(Text(verbatim: title.primary))
-            .accessibilityIdentifier("episodeNote.editor")
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+        VStack(alignment: .leading, spacing: 0) {
+            PlaceholderTextEditor(text: $text, placeholder: "Write an episode note…", autofocus: true)
+                .accessibilityLabel(Text(verbatim: title.primary))
+                .accessibilityIdentifier("episodeNote.editor")
+                .padding(.top, 6)
+            // Inset like the inline editor's bottom row, level with the text.
+            EpisodeBookmarkToggle(isOn: $isBookmarked)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 10)
+        }
+        .padding(.horizontal, 10)
     }
 
     private func save() {
-        // An unchanged normalized draft (such as whitespace only) is a no-op save;
-        // keep the draft only if the season lost its parent series mid-edit.
-        if entry.updateEpisodeNote(at: anchor, text: text, recordingIn: session) || entry.supportsEpisodeNotes {
-            dismiss()
-        }
+        if isTextEdited { entry.updateEpisodeNote(at: anchor, text: text, recordingIn: session) }
+        if isBookmarkEdited { entry.setEpisodeBookmarked(isBookmarked, at: anchor, recordingIn: session) }
+        // Keep the draft if the season lost its parent series mid-edit.
+        if entry.supportsEpisodeNotes { dismiss() }
     }
 
     private func delete() {
@@ -88,7 +107,7 @@ struct EpisodeNoteEditor: View {
                     Button("Save", action: save)
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.return, modifiers: .command)
-                        .disabled(text == savedText)
+                        .disabled(!hasDraftChanges)
                 }
                 .buttonStyle(.bordered)
             }
@@ -110,10 +129,10 @@ struct EpisodeNoteEditor: View {
                 .padding([.horizontal, .bottom])
                 .padding(.top, 4)
                 .background(Self.sheetBackground)
+                .preferredNavigationBarScrollEdgeEffect()
                 .navigationTitle(Text(verbatim: title.primary))
                 .navigationSubtitle(Text(verbatim: title.secondary ?? ""))
                 .inlineNavigationTitle()
-                .preferredNavigationBarScrollEdgeEffect()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(action: dismiss.callAsFunction) {
@@ -121,14 +140,14 @@ struct EpisodeNoteEditor: View {
                         }
                         .accessibilityLabel(Text("Cancel"))
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save", action: save)
-                            .disabled(text == savedText)
+                    ToolbarItem(placement: .sheetTrailing) {
+                        Button(action: save) { SheetConfirmLabel() }
+                            .disabled(!hasDraftChanges)
                     }
                 }
             }
             .presentationDetents([.medium, .large])
-            .interactiveDismissDisabled(text != savedText)
+            .interactiveDismissDisabled(hasDraftChanges)
         }
     #endif
 

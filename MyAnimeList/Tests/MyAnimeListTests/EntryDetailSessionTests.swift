@@ -122,6 +122,39 @@ struct EntryDetailSessionTests {
         #expect(entry.episodeNote(at: syncedAddition)?.text == "Synced addition")
     }
 
+    @Test @MainActor func discardRevertsOnlyEpisodeBookmarksTheSessionEdited() throws {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let entry = AnimeEntry(name: "Series", type: .series, tmdbID: 43)
+        try repository.newEntry(entry)
+        let removed = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 1)
+        let added = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 2)
+        let otherWindow = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 3)
+        entry.setEpisodeBookmarked(true, at: removed)
+        let session = EntryDetailSession(entry: entry, repository: repository)
+
+        entry.setEpisodeBookmarked(false, at: removed, recordingIn: session)
+        entry.setEpisodeBookmarked(true, at: added, recordingIn: session)
+        entry.setEpisodeBookmarked(true, at: otherWindow)
+        let before = entry.storedEpisodeBookmarks
+        try session.discardUserEdits()
+        let restored = entry.storedEpisodeBookmarks
+
+        #expect(entry.isEpisodeBookmarked(at: removed))
+        #expect(!entry.isEpisodeBookmarked(at: added))
+        #expect(restored.first { $0.anchor == otherWindow } == before.first { $0.anchor == otherWindow })
+        for anchor in [removed, added] {
+            let oldClock = try #require(before.first { $0.anchor == anchor }?.updatedAt)
+            let restoredClock = try #require(restored.first { $0.anchor == anchor }?.updatedAt)
+            #expect(restoredClock > oldClock)
+        }
+
+        entry.setEpisodeBookmarked(true, at: added, recordingIn: session)
+        try session.saveUserEdits()
+        #expect(session.editedEpisodeBookmarkAnchors.isEmpty)
+        try session.discardUserEdits()
+        #expect(entry.isEpisodeBookmarked(at: added))
+    }
+
     @Test @MainActor func airingSeriesRefreshesPersistedSeasonCountWithoutRepeatingTheRequest()
         async throws
     {

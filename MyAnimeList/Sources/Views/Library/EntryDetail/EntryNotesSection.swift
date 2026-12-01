@@ -348,6 +348,10 @@ struct EntryNotesSection: View {
 
             if supportsEpisodes {
                 HStack {
+                    if let selectedAnchor {
+                        EpisodeBookmarkToggle(
+                            isOn: entry.episodeBookmarkBinding(at: selectedAnchor, recordingIn: session))
+                    }
                     Spacer(minLength: 4)
                     Button("All", systemImage: "arrow.uturn.backward") { select(.all) }
                         .font(.caption.weight(.semibold))
@@ -720,6 +724,21 @@ extension View {
     }
 }
 
+/// The episode bookmark, styled like the editor's All button.
+struct EpisodeBookmarkToggle: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button(isOn ? "Remove Bookmark" : "Bookmark", systemImage: isOn ? "bookmark.fill" : "bookmark") {
+            isOn.toggle()
+        }
+        .labelStyle(.iconOnly)
+        .font(.caption.weight(.semibold))
+        .buttonStyle(.borderless)
+        .tint(isOn ? .orange : .accentColor)
+    }
+}
+
 extension AnimeEntry {
     /// Edits an episode note and records the edit with the open detail session, so its
     /// Discard reverts this note but leaves notes changed elsewhere alone.
@@ -729,6 +748,23 @@ extension AnimeEntry {
         guard updateEpisodeNote(at: anchor, text: text) else { return false }
         session?.recordEpisodeNoteEdit(at: anchor)
         return true
+    }
+
+    @MainActor
+    func setEpisodeBookmarked(
+        _ isBookmarked: Bool, at anchor: EpisodeNoteAnchor, recordingIn session: EntryDetailSession?
+    ) {
+        guard setEpisodeBookmarked(isBookmarked, at: anchor) else { return }
+        session?.recordEpisodeBookmarkEdit(at: anchor)
+    }
+
+    @MainActor
+    func episodeBookmarkBinding(at anchor: EpisodeNoteAnchor, recordingIn session: EntryDetailSession?) -> Binding<Bool>
+    {
+        Binding(
+            get: { self.isEpisodeBookmarked(at: anchor) },
+            set: { self.setEpisodeBookmarked($0, at: anchor, recordingIn: session) }
+        )
     }
 }
 

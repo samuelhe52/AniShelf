@@ -40,7 +40,8 @@ enum MigrationPlan: SchemaMigrationPlan {
             SchemaV2_8_2.self,
             SchemaV2_8_3.self,
             SchemaV2_8_4.self,
-            SchemaV2_8_5.self
+            SchemaV2_8_5.self,
+            SchemaV2_8_6.self
         ]
     }
 
@@ -74,7 +75,8 @@ enum MigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: SchemaV2_8_1.self, toVersion: SchemaV2_8_2.self),
             .lightweight(fromVersion: SchemaV2_8_2.self, toVersion: SchemaV2_8_3.self),
             .lightweight(fromVersion: SchemaV2_8_3.self, toVersion: SchemaV2_8_4.self),
-            .lightweight(fromVersion: SchemaV2_8_4.self, toVersion: SchemaV2_8_5.self)
+            .lightweight(fromVersion: SchemaV2_8_4.self, toVersion: SchemaV2_8_5.self),
+            .lightweight(fromVersion: SchemaV2_8_5.self, toVersion: SchemaV2_8_6.self)
         ]
     }
 }

@@ -58,7 +58,7 @@ final class LibraryEntryConverter {
             entriesToInsert = [parentEntry]
         }
 
-        // Episode notes already live on the parent; keep its other seasons intact.
+        // Episode notes and bookmarks already live on the parent; keep its seasons intact.
         var seriesUserInfo = userInfo
         seriesUserInfo.episodeNotes = parentEntry.episodeNotes
         parentEntry.updateUserInfoFromUserAction(seriesUserInfo)
@@ -111,7 +111,8 @@ final class LibraryEntryConverter {
         let parentEntry = AnimeEntry(fromInfo: resolvedParentLatestInfo.0)
         parentEntry.replaceDetail(from: resolvedParentLatestInfo.1)
         parentEntry.updateDisplayState(false)
-        parentEntry.storedEpisodeNotes = entry.episodeNotes
+        parentEntry.storedEpisodeNotes = entry.storedEpisodeNotes
+        parentEntry.storedEpisodeBookmarks = entry.storedEpisodeBookmarks
 
         let seasonEntry = AnimeEntry(fromInfo: resolvedSeasonLatestInfo.0)
         seasonEntry.replaceDetail(from: resolvedSeasonLatestInfo.1)
@@ -127,7 +128,7 @@ final class LibraryEntryConverter {
             seasonEntry.updateCustomPosterURL(originalPosterURL)
         }
 
-        // Preserve surviving seasons' access to their series metadata and notes.
+        // Preserve surviving seasons' access to their series metadata and episode state.
         for childEntry in Array(entry.childSeasonEntries) {
             childEntry.parentSeriesEntry = parentEntry
         }

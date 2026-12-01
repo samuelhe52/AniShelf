@@ -24,16 +24,16 @@ extension SchemaV2_8_5 {
         public var tmdbID: Int
         public var originalLanguageCode: String?
 
-        @Relationship(deleteRule: .cascade, inverse: \AnimeEntryDetail.entry)
-        public var detail: AnimeEntryDetail?
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV2_8_5.AnimeEntryDetail.entry)
+        public var detail: SchemaV2_8_5.AnimeEntryDetail?
 
-        public var parentSeriesEntry: AnimeEntry? = nil
+        public var parentSeriesEntry: SchemaV2_8_5.AnimeEntry? = nil
 
-        @Relationship(inverse: \AnimeEntry.parentSeriesEntry)
-        public var childSeasonEntries: [AnimeEntry] = []
+        @Relationship(inverse: \SchemaV2_8_5.AnimeEntry.parentSeriesEntry)
+        public var childSeasonEntries: [SchemaV2_8_5.AnimeEntry] = []
 
-        @Relationship(deleteRule: .cascade, inverse: \AnimeEntryEpisodeProgress.entry)
-        public var episodeProgresses: [AnimeEntryEpisodeProgress] = []
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV2_8_5.AnimeEntryEpisodeProgress.entry)
+        public var episodeProgresses: [SchemaV2_8_5.AnimeEntryEpisodeProgress] = []
 
         public var onDisplay: Bool = true
         public var dateSaved: Date
@@ -84,7 +84,7 @@ extension SchemaV2_8_5 {
             backdropURL: URL? = nil,
             tmdbID: Int,
             originalLanguageCode: String? = nil,
-            detail: AnimeEntryDetail? = nil,
+            detail: SchemaV2_8_5.AnimeEntryDetail? = nil,
             dateSaved: Date? = nil,
             dateStarted: Date? = nil,
             dateFinished: Date? = nil,
@@ -139,9 +139,9 @@ extension SchemaV2_8_5 {
             customPosterPath: String?,
             tmdbID: Int,
             originalLanguageCode: String? = nil,
-            detail: AnimeEntryDetail?,
-            parentSeriesEntry: AnimeEntry?,
-            episodeProgresses: [AnimeEntryEpisodeProgress] = [],
+            detail: SchemaV2_8_5.AnimeEntryDetail?,
+            parentSeriesEntry: SchemaV2_8_5.AnimeEntry?,
+            episodeProgresses: [SchemaV2_8_5.AnimeEntryEpisodeProgress] = [],
             onDisplay: Bool,
             watchStatus: WatchStatus,
             dateSaved: Date?,

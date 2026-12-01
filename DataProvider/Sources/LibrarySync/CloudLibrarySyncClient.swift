@@ -124,6 +124,7 @@ public struct CloudLibrarySyncClient: @unchecked Sendable {
         record[Field.favorite] = snapshot.favorite
         record[Field.notes] = snapshot.notes
         record[Field.episodeNotes] = try JSONEncoder().encode(snapshot.episodeNotes)
+        record[Field.episodeBookmarks] = try JSONEncoder().encode(snapshot.episodeBookmarks)
         record[Field.usingCustomPoster] = snapshot.usingCustomPoster
         let customPosterPath = snapshot.usingCustomPoster ? snapshot.customPosterPath : nil
         record[Field.customPosterPath] = customPosterPath
@@ -177,6 +178,7 @@ public struct CloudLibrarySyncClient: @unchecked Sendable {
         record[Field.favorite] = nil
         record[Field.notes] = nil
         record[Field.episodeNotes] = nil
+        record[Field.episodeBookmarks] = nil
         record[Field.usingCustomPoster] = nil
         record[Field.customPosterPath] = nil
         record[Field.customPosterURL] = nil
@@ -359,6 +361,17 @@ public struct CloudLibrarySyncClient: @unchecked Sendable {
         } else {
             episodeNotes = []
         }
+        // An older writer can leave this field behind when updating a record.
+        let episodeBookmarks: [EpisodeBookmark]
+        if schemaVersion >= 5, let data: Data = try Self.optionalValue(for: Field.episodeBookmarks, in: record) {
+            do {
+                episodeBookmarks = try JSONDecoder().decode([EpisodeBookmark].self, from: data)
+            } catch {
+                throw CloudLibrarySyncDecodeError.corruptEpisodeBookmarksPayload
+            }
+        } else {
+            episodeBookmarks = []
+        }
         let usingCustomPoster: Bool = try Self.requiredValue(for: Field.usingCustomPoster, in: record)
         let customPosterPath = try Self.customPosterPath(from: record)
         let episodeProgressData: Data = try Self.requiredValue(for: Field.episodeProgresses, in: record)
@@ -389,6 +402,7 @@ public struct CloudLibrarySyncClient: @unchecked Sendable {
             favorite: favorite,
             notes: notes,
             episodeNotes: episodeNotes,
+            episodeBookmarks: episodeBookmarks,
             usingCustomPoster: usingCustomPoster,
             customPosterPath: customPosterPath,
             episodeProgresses: Self.decodeEpisodeProgresses(episodeProgressData),
@@ -465,6 +479,8 @@ public struct CloudLibrarySyncClient: @unchecked Sendable {
             )
         case .corruptEpisodeNotesPayload:
             cloudLibrarySyncLogger.error("Corrupt episode notes payload in iCloud record.")
+        case .corruptEpisodeBookmarksPayload:
+            cloudLibrarySyncLogger.error("Corrupt episode bookmarks payload in iCloud record.")
         case .corruptEpisodeProgressPayload:
             cloudLibrarySyncLogger.error(
                 "Failed to decode iCloud sync record \(record.recordType, privacy: .public) because the \(Field.episodeProgresses, privacy: .public) payload was corrupt."
@@ -514,6 +530,7 @@ extension CloudLibrarySyncClient {
         fileprivate static let favorite = "favorite"
         fileprivate static let notes = "notes"
         fileprivate static let episodeNotes = "episodeNotes"
+        fileprivate static let episodeBookmarks = "episodeBookmarks"
         fileprivate static let usingCustomPoster = "usingCustomPoster"
         fileprivate static let customPosterPath = "customPosterPath"
         fileprivate static let customPosterURL = "customPosterURL"

@@ -11,13 +11,13 @@ import Foundation
 /// Lean user-owned state that is safe to sync through iCloud.
 ///
 /// This snapshot intentionally excludes fetched TMDb metadata. It carries only
-/// the library membership, display, tracking, poster override, note, episode
-/// progress fields needed to replay a user's library state on another device.
+/// the library membership, display, tracking, poster override, notes, and
+/// episode state needed to replay a user's library on another device.
 public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
-    /// Version 4 adds independently clocked episode notes.
+    /// Version 5 adds independently clocked episode bookmarks.
     ///
-    /// Older builds quarantine these records rather than overwrite note state.
-    public static let currentSchemaVersion = 4
+    /// Older builds quarantine these records rather than overwrite episode bookmark state.
+    public static let currentSchemaVersion = 5
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion
@@ -37,6 +37,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
         case favorite
         case notes
         case episodeNotes
+        case episodeBookmarks
         case usingCustomPoster
         case customPosterPath
         case customPosterURL
@@ -90,6 +91,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
     public var favorite: Bool
     public var notes: String
     public var episodeNotes: [EpisodeNote]
+    public var episodeBookmarks: [EpisodeBookmark]
     public var usingCustomPoster: Bool
     public var customPosterPath: String?
     public var episodeProgresses: [EpisodeProgress]
@@ -112,7 +114,8 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
             trackingUpdatedAt,
             categoriesUpdatedAt,
             episodeProgresses.map(\.updatedAt).max(),
-            episodeNotes.map(\.updatedAt).max()
+            episodeNotes.map(\.updatedAt).max(),
+            episodeBookmarks.map(\.updatedAt).max()
         ]
         .compactMap(\.self)
         .max()
@@ -120,16 +123,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
 
     /// Newest user-state clock used when comparing a snapshot against a tombstone.
     public var latestUserStateClock: Date? {
-        [
-            dateSaved,
-            libraryUpdatedAt,
-            trackingUpdatedAt,
-            categoriesUpdatedAt,
-            episodeProgresses.map(\.updatedAt).max(),
-            episodeNotes.map(\.updatedAt).max()
-        ]
-        .compactMap(\.self)
-        .max()
+        max(dateSaved, latestSyncClock ?? dateSaved)
     }
 
     /// Creates a normalized sync snapshot.
@@ -157,6 +151,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
     ///   - favorite: Favorite flag.
     ///   - notes: User notes.
     ///   - episodeNotes: Independently clocked notes for individual episodes.
+    ///   - episodeBookmarks: Independently clocked bookmarks and removals for individual episodes.
     ///   - usingCustomPoster: Whether `customPosterPath` should be applied.
     ///   - customPosterPath: User-selected TMDb poster path. Ignored unless
     ///     `usingCustomPoster` is true.
@@ -189,6 +184,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
         favorite: Bool,
         notes: String,
         episodeNotes: [EpisodeNote] = [],
+        episodeBookmarks: [EpisodeBookmark] = [],
         usingCustomPoster: Bool,
         customPosterPath: String?,
         episodeProgresses: [EpisodeProgress],
@@ -217,6 +213,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
         self.favorite = favorite
         self.notes = notes
         self.episodeNotes = EpisodeNote.merged(episodeNotes, [])
+        self.episodeBookmarks = EpisodeBookmark.merged(episodeBookmarks, [])
         self.usingCustomPoster = usingCustomPoster
         self.customPosterPath = usingCustomPoster ? TMDbImagePath.storagePath(from: customPosterPath) : nil
         self.episodeProgresses = Self.normalizedEpisodeProgresses(episodeProgresses)
@@ -246,6 +243,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
         favorite: Bool,
         notes: String,
         episodeNotes: [EpisodeNote] = [],
+        episodeBookmarks: [EpisodeBookmark] = [],
         usingCustomPoster: Bool,
         customPosterURL: URL?,
         episodeProgresses: [EpisodeProgress],
@@ -274,6 +272,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
             favorite: favorite,
             notes: notes,
             episodeNotes: episodeNotes,
+            episodeBookmarks: episodeBookmarks,
             usingCustomPoster: usingCustomPoster,
             customPosterPath: TMDbImagePath.storagePath(from: customPosterURL),
             episodeProgresses: episodeProgresses,
@@ -305,6 +304,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
             favorite: entry.favorite,
             notes: entry.notes,
             episodeNotes: entry.storedEpisodeNotes,
+            episodeBookmarks: entry.storedEpisodeBookmarks,
             usingCustomPoster: entry.usingCustomPoster,
             customPosterPath: entry.usingCustomPoster ? entry.customPosterPath : nil,
             episodeProgresses: entry.orderedEpisodeProgresses.map {
@@ -347,6 +347,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
             favorite: try container.decode(Bool.self, forKey: .favorite),
             notes: try container.decode(String.self, forKey: .notes),
             episodeNotes: try container.decodeIfPresent([EpisodeNote].self, forKey: .episodeNotes) ?? [],
+            episodeBookmarks: try container.decodeIfPresent([EpisodeBookmark].self, forKey: .episodeBookmarks) ?? [],
             usingCustomPoster: try container.decode(Bool.self, forKey: .usingCustomPoster),
             customPosterPath: try container.decodeIfPresent(String.self, forKey: .customPosterPath)
                 ?? TMDbImagePath.storagePath(
@@ -384,6 +385,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
         try container.encode(favorite, forKey: .favorite)
         try container.encode(notes, forKey: .notes)
         try container.encode(episodeNotes, forKey: .episodeNotes)
+        try container.encode(episodeBookmarks, forKey: .episodeBookmarks)
         try container.encode(usingCustomPoster, forKey: .usingCustomPoster)
         try container.encodeIfPresent(customPosterPath, forKey: .customPosterPath)
         // Write the legacy URL key so old builds whose synthesised decoder reads
@@ -457,6 +459,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
         }
 
         merged.episodeNotes = EpisodeNote.merged(merged.episodeNotes, candidate.episodeNotes)
+        merged.episodeBookmarks = EpisodeBookmark.merged(merged.episodeBookmarks, candidate.episodeBookmarks)
         merged.episodeProgresses = Self.mergedEpisodeProgresses(
             merged.episodeProgresses,
             candidate.episodeProgresses
@@ -495,6 +498,7 @@ public struct LibraryEntrySyncSnapshot: Codable, Equatable, Sendable {
         copy.trackingUpdatedAt = trackingUpdatedAt.map(LibrarySyncTimestamp.normalized)
         copy.categoriesUpdatedAt = categoriesUpdatedAt.map(LibrarySyncTimestamp.normalized)
         copy.episodeNotes = EpisodeNote.merged(episodeNotes, [])
+        copy.episodeBookmarks = EpisodeBookmark.merged(episodeBookmarks, [])
         copy.episodeProgresses = episodeProgresses.map {
             .init(
                 seasonNumber: $0.seasonNumber,
@@ -675,6 +679,7 @@ extension AnimeEntry {
         favorite = merged.favorite
         notes = merged.notes
         storedEpisodeNotes = merged.episodeNotes
+        storedEpisodeBookmarks = merged.episodeBookmarks
         let wasUsingCustomPoster = usingCustomPoster
         usingCustomPoster = merged.usingCustomPoster
         if merged.usingCustomPoster {
@@ -722,6 +727,7 @@ extension AnimeEntry {
         favorite = snapshot.favorite
         notes = snapshot.notes
         storedEpisodeNotes = snapshot.episodeNotes
+        storedEpisodeBookmarks = snapshot.episodeBookmarks
         usingCustomPoster = snapshot.usingCustomPoster
         if snapshot.usingCustomPoster {
             customPosterPath = snapshot.customPosterPath

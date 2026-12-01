@@ -18,6 +18,40 @@
         }
       }
     },
+    "Bookmark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブックマーク"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加书签"
+          }
+        }
+      }
+    },
+    "Bookmarked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブックマーク済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已加书签"
+          }
+        }
+      }
+    },
     "Episode %lld note" : {
       "comment" : "Search match label: an episode note matched",
       "localizations" : {
@@ -220,6 +254,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改善大型资料库下列表视图的性能；优化分类切换、海报加载及批量添加体验。"
+          }
+        }
+      }
+    },
+    "Remove Bookmark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブックマークを解除"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除书签"
           }
         }
       }
@@ -14444,7 +14495,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "お気に入り解除済み"
+            "value" : "お気に入りから削除"
           }
         },
         "zh-Hans" : {

@@ -35,6 +35,7 @@ final class LibrarySyncChangeRecorder {
         var trackingUpdatedAt: Date?
         var categoriesUpdatedAt: Date?
         var episodeNoteClocks: [EpisodeNoteAnchor: Date]
+        var episodeBookmarkClocks: [EpisodeNoteAnchor: Date]
 
         init(entry: AnimeEntry) {
             libraryUpdatedAt = entry.libraryUpdatedAt
@@ -42,12 +43,15 @@ final class LibrarySyncChangeRecorder {
             categoriesUpdatedAt = entry.categoriesUpdatedAt
             episodeNoteClocks = Dictionary(
                 uniqueKeysWithValues: entry.storedEpisodeNotes.map { ($0.anchor, $0.updatedAt) })
+            episodeBookmarkClocks = Dictionary(
+                uniqueKeysWithValues: entry.storedEpisodeBookmarks.map { ($0.anchor, $0.updatedAt) })
         }
 
         var dirtyAt: Date? {
-            [libraryUpdatedAt, trackingUpdatedAt, categoriesUpdatedAt, episodeNoteClocks.values.max()].compactMap(
-                \.self
-            ).max()
+            [
+                libraryUpdatedAt, trackingUpdatedAt, categoriesUpdatedAt,
+                episodeNoteClocks.values.max(), episodeBookmarkClocks.values.max()
+            ].compactMap(\.self).max()
         }
 
         func hasAdvanced(since previous: ClockBaseline?) -> Bool {
@@ -59,6 +63,9 @@ final class LibrarySyncChangeRecorder {
                 || Self.isNewer(categoriesUpdatedAt, than: previous.categoriesUpdatedAt)
                 || episodeNoteClocks.contains { anchor, clock in
                     Self.isNewer(clock, than: previous.episodeNoteClocks[anchor])
+                }
+                || episodeBookmarkClocks.contains { anchor, clock in
+                    Self.isNewer(clock, than: previous.episodeBookmarkClocks[anchor])
                 }
         }
 
@@ -291,7 +298,7 @@ final class LibrarySyncChangeRecorder {
         }
 
         guard !pendingUpserts.isEmpty else { return }
-        // Field clocks can stay flat when one note carries a future clock, so
+        // Field clocks can stay flat when an episode value carries a future clock, so
         // each detected edit must outrank the queued upsert an in-flight export
         // would otherwise remove.
         let queue = dirtyQueueStore.load()

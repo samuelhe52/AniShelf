@@ -346,20 +346,26 @@ struct LibraryEntryInteractionStateTests {
         #expect(state.pendingPasteRequest == nil)
     }
 
-    @Test @MainActor func pasteKeepsTargetEpisodeNotesWhileCopiedTextCarriesThem() {
+    @Test @MainActor func pasteKeepsTargetEpisodeStateWhileCopiedTextCarriesIt() {
         let state = LibraryEntryActionState()
         let target = AnimeEntry(name: "Target", type: .series, tmdbID: 1)
-        target.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 1), text: "Target episode")
+        let targetAnchor = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 1)
+        target.updateEpisodeNote(at: targetAnchor, text: "Target episode")
+        target.setEpisodeBookmarked(true, at: targetAnchor)
         let source = AnimeEntry(name: "Source", type: .series, tmdbID: 2)
+        let sourceAnchor = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 2)
         source.notes = "Pasted note"
-        source.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 2), text: "Source episode")
+        source.updateEpisodeNote(at: sourceAnchor, text: "Source episode")
+        source.setEpisodeBookmarked(true, at: sourceAnchor)
 
         #expect(source.userInfo.description.contains("S1 E2: Source episode"))
+        #expect(source.userInfo.description.contains("Bookmarked Episodes: S1 E2"))
         state.preparePaste(source.userInfo, for: target)
 
         #expect(state.pendingPasteRequest == nil)
         #expect(target.notes == "Pasted note")
         #expect(target.episodeNotes.map(\.text) == ["Target episode"])
+        #expect(target.episodeBookmarks.map(\.anchor) == [targetAnchor])
     }
 
     @Test @MainActor func stalePasteCallbacksCannotAffectANewerRequest() throws {

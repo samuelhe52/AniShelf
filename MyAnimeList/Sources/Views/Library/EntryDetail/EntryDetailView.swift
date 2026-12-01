@@ -97,10 +97,10 @@ struct EntryDetailView: View {
                     }
                 }
                 .onChange(of: session.entry.supportsEpisodeNotes) { hadOwner, hasOwner in
-                    // Without an owner the snapshot read no episode notes, and note editing was
-                    // unavailable. Adopt the restored parent's notes so Discard keeps them.
+                    // Adopt the restored parent's episode state as the Discard baseline.
                     guard !hadOwner, hasOwner else { return }
                     session.originalUserInfo.episodeNotes = session.entry.episodeNotes
+                    session.originalUserInfo.episodeBookmarks = session.entry.episodeBookmarks
                 }
                 .task(id: broadcastActivationTaskID) {
                     session.broadcast.update(broadcastActivationTaskID.activation)
@@ -1051,8 +1051,7 @@ fileprivate struct EntryDetailDoneButton: View {
     var body: some View {
         // A plain glass button; the system confirm role draws a tinted, prominent one.
         Button(action: action) {
-            Image(systemName: "checkmark")
+            SheetConfirmLabel(title: EntryDetailL10n.done)
         }
-        .accessibilityLabel(Text(EntryDetailL10n.done))
     }
 }

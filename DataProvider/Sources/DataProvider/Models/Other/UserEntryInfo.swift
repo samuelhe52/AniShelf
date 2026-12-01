@@ -56,6 +56,7 @@ public struct UserEntryInfo: Equatable, Codable {
     /// Notes for this entry.
     public var notes: String
     public var episodeNotes: [EpisodeNote]
+    public var episodeBookmarks: [EpisodeBookmark]
 
     /// Whether the entry is using a custom poster image.
     public var usingCustomPoster: Bool
@@ -84,6 +85,7 @@ public struct UserEntryInfo: Equatable, Codable {
         favorite: Bool,
         notes: String,
         episodeNotes: [EpisodeNote] = [],
+        episodeBookmarks: [EpisodeBookmark] = [],
         usingCustomPoster: Bool,
         customPosterPath: String? = nil,
         episodeProgresses: [EpisodeProgressSnapshot] = [],
@@ -100,6 +102,7 @@ public struct UserEntryInfo: Equatable, Codable {
         self.favorite = favorite
         self.notes = notes
         self.episodeNotes = EpisodeNote.merged(episodeNotes, [])
+        self.episodeBookmarks = EpisodeBookmark.merged(episodeBookmarks, [])
         self.customPosterPath = usingCustomPoster ? customPosterPath : nil
         self.usingCustomPoster = self.customPosterPath != nil
         self.episodeProgresses = Self.normalizedEpisodeProgresses(episodeProgresses)
@@ -118,6 +121,7 @@ public struct UserEntryInfo: Equatable, Codable {
         self.favorite = entry.favorite
         self.notes = entry.notes
         self.episodeNotes = entry.episodeNotes
+        self.episodeBookmarks = entry.episodeBookmarks
         customPosterPath = entry.usingCustomPoster ? entry.customPosterPath : nil
         usingCustomPoster = customPosterPath != nil
         self.episodeProgresses = Self.normalizedEpisodeProgresses(
@@ -138,6 +142,7 @@ public struct UserEntryInfo: Equatable, Codable {
         watchStatus == .planToWatch && dateStarted == nil && dateFinished == nil
             && isDateTrackingEnabled
             && episodeNotes.allSatisfy(\.isEmpty)
+            && !episodeBookmarks.contains(where: \.isBookmarked)
             && score == nil && favorite == false && notes.isEmpty && usingCustomPoster == false
             && episodeProgresses.allSatisfy { $0.watchedThroughEpisode == 0 }
             && !isRewatching && rewatchCount == 0
@@ -153,6 +158,7 @@ public struct UserEntryInfo: Equatable, Codable {
         case favorite
         case notes
         case episodeNotes
+        case episodeBookmarks
         case usingCustomPoster
         case customPosterPath
         case episodeProgresses
@@ -172,6 +178,7 @@ public struct UserEntryInfo: Equatable, Codable {
             favorite: try container.decode(Bool.self, forKey: .favorite),
             notes: try container.decode(String.self, forKey: .notes),
             episodeNotes: try container.decodeIfPresent([EpisodeNote].self, forKey: .episodeNotes) ?? [],
+            episodeBookmarks: try container.decodeIfPresent([EpisodeBookmark].self, forKey: .episodeBookmarks) ?? [],
             usingCustomPoster: try container.decode(Bool.self, forKey: .usingCustomPoster),
             customPosterPath: try container.decodeIfPresent(String.self, forKey: .customPosterPath),
             episodeProgresses: try container.decodeIfPresent(
@@ -198,6 +205,7 @@ public struct UserEntryInfo: Equatable, Codable {
         try container.encode(favorite, forKey: .favorite)
         try container.encode(notes, forKey: .notes)
         try container.encode(episodeNotes, forKey: .episodeNotes)
+        try container.encode(episodeBookmarks, forKey: .episodeBookmarks)
         try container.encode(usingCustomPoster, forKey: .usingCustomPoster)
         try container.encodeIfPresent(customPosterPath, forKey: .customPosterPath)
         try container.encode(episodeProgresses, forKey: .episodeProgresses)
@@ -243,6 +251,8 @@ public struct UserEntryInfo: Equatable, Codable {
             && notes == other.notes
             && episodeNotes.filter { !$0.isEmpty }.map { EpisodeNoteValue($0) }
                 == other.episodeNotes.filter { !$0.isEmpty }.map { EpisodeNoteValue($0) }
+            && episodeBookmarks.filter(\.isBookmarked).map(\.anchor)
+                == other.episodeBookmarks.filter(\.isBookmarked).map(\.anchor)
             && usingCustomPoster == other.usingCustomPoster
             && customPosterPath == other.customPosterPath
             && semanticEpisodeProgresses == other.semanticEpisodeProgresses
@@ -303,7 +313,13 @@ extension UserEntryInfo: CustomStringConvertible {
         Rewatching: \(isRewatching)
         Rewatch Count: \(rewatchCount)
         Episode Notes: \(Self.episodeNotesDescription(episodeNotes))
+        Bookmarked Episodes: \(bookmarkedEpisodesDescription)
         """
+    }
+
+    private var bookmarkedEpisodesDescription: String {
+        let bookmarks = episodeBookmarks.filter(\.isBookmarked).map(\.anchor.plainTextLabel)
+        return bookmarks.isEmpty ? "None" : bookmarks.joined(separator: ", ")
     }
 
     private static func episodeNotesDescription(_ episodeNotes: [EpisodeNote]) -> String {
@@ -574,8 +590,9 @@ extension AnimeEntry {
         return true
     }
 
-    /// Rebuilds the full user-owned payload without advancing top-level clocks.
+    /// Rebuilds tracking and notes without advancing top-level clocks.
     ///
+    /// Episode bookmarks have their own per-anchor replay and are left unchanged.
     /// This is for replay-style flows such as restoring previous edits,
     /// importing a `UserEntryInfo` snapshot, or other callers that already own
     /// their clock semantics. For user actions, prefer
@@ -604,7 +621,7 @@ extension AnimeEntry {
         }
     }
 
-    /// Rebuilds the full user-owned payload and advances `trackingUpdatedAt`.
+    /// Rebuilds tracking and notes and advances `trackingUpdatedAt`.
     public func updateUserInfoFromUserAction(_ userInfo: UserEntryInfo, at date: Date = .now) {
         updateUserInfo(from: userInfo)
         markTrackingModified(at: date)

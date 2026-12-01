@@ -77,6 +77,14 @@ struct LibrarySortingAndDeletionTests {
         )
         childSeason.parentSeriesEntry = discarded
         discarded.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 4), text: "Kept annotation")
+        let keptBookmark = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 4)
+        let removedBookmark = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 5)
+        let earlier = referenceDate(year: 2026, month: 1, day: 1)
+        let later = referenceDate(year: 2026, month: 1, day: 2)
+        discarded.setEpisodeBookmarked(true, at: keptBookmark, date: earlier)
+        keeper.setEpisodeBookmarked(true, at: removedBookmark, date: earlier)
+        discarded.setEpisodeBookmarked(true, at: removedBookmark, date: earlier)
+        discarded.setEpisodeBookmarked(false, at: removedBookmark, date: later)
 
         try store.repository.newEntry(keeper)
         try store.repository.newEntry(discarded)
@@ -107,6 +115,8 @@ struct LibrarySortingAndDeletionTests {
         #expect(storedEntries.contains { $0 === keeper })
         #expect(childSeason.parentSeriesEntry === keeper)
         #expect(keeper.episodeNote(at: .init(seasonNumber: 1, episodeNumber: 4))?.text == "Kept annotation")
+        #expect(childSeason.isEpisodeBookmarked(at: keptBookmark))
+        #expect(keeper.storedEpisodeBookmarks.map(\.isBookmarked) == [true, false])
         #expect(!store.requiresDuplicateRepair)
         #expect(store.library.contains { $0 === keeper })
 

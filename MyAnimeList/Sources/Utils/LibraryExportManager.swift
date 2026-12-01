@@ -75,6 +75,7 @@ struct LibraryExportRecord: Codable, Equatable {
     let favorite: Bool
     let notes: String
     let episodeNotes: [EpisodeNote]
+    let bookmarkedEpisodes: [EpisodeNoteAnchor]
     let usingCustomPoster: Bool
     let isRewatching: Bool
     let rewatchCount: Int
@@ -97,7 +98,8 @@ struct LibraryExportRecord: Codable, Equatable {
         "using_custom_poster",
         "is_rewatching",
         "rewatch_count",
-        "episode_notes"
+        "episode_notes",
+        "bookmarked_episodes"
     ]
 
     init(entry: AnimeEntry) {
@@ -115,6 +117,7 @@ struct LibraryExportRecord: Codable, Equatable {
         favorite = entry.favorite
         notes = entry.notes
         episodeNotes = entry.episodeNotes.filter { !$0.isEmpty }
+        bookmarkedEpisodes = entry.episodeBookmarks.filter(\.isBookmarked).map(\.anchor)
         usingCustomPoster = entry.usingCustomPoster
         isRewatching = entry.isRewatching
         rewatchCount = entry.rewatchCount
@@ -157,7 +160,8 @@ struct LibraryExportRecord: Codable, Equatable {
             usingCustomPoster ? "true" : "false",
             isRewatching ? "true" : "false",
             String(rewatchCount),
-            String(decoding: (try? JSONEncoder().encode(episodeNotes)) ?? Data(), as: UTF8.self)
+            String(decoding: (try? JSONEncoder().encode(episodeNotes)) ?? Data(), as: UTF8.self),
+            String(decoding: (try? JSONEncoder().encode(bookmarkedEpisodes)) ?? Data(), as: UTF8.self)
         ]
     }
 
@@ -336,11 +340,16 @@ final class LibraryExportManager {
                 "Favorite: \(entry.favorite ? "true" : "false")",
                 "Custom Poster: \(entry.usingCustomPoster ? "true" : "false")",
                 "Notes: \(entry.notes.isEmpty ? "N/A" : entry.notes)",
-                "Episode Notes: \(episodeNotesText(entry.episodeNotes))"
+                "Episode Notes: \(episodeNotesText(entry.episodeNotes))",
+                "Bookmarked Episodes: \(bookmarkedEpisodesText(entry.bookmarkedEpisodes))"
             ].joined(separator: "\n")
         }
 
         return header + "\n\n" + entryText.joined(separator: "\n\n")
+    }
+
+    private func bookmarkedEpisodesText(_ episodes: [EpisodeNoteAnchor]) -> String {
+        episodes.isEmpty ? "N/A" : episodes.map(\.plainTextLabel).joined(separator: ", ")
     }
 
     private func episodeNotesText(_ notes: [EpisodeNote]) -> String {

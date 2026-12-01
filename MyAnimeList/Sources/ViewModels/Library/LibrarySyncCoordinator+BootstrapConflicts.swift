@@ -262,6 +262,11 @@ fileprivate func hasAuthoritativeLocalWork(
     if EpisodeNote.merged(remoteSnapshot.episodeNotes, localSnapshot.episodeNotes) != remoteSnapshot.episodeNotes {
         return true
     }
+    if EpisodeBookmark.merged(remoteSnapshot.episodeBookmarks, localSnapshot.episodeBookmarks)
+        != remoteSnapshot.episodeBookmarks
+    {
+        return true
+    }
     return hasNewerLocalEpisodeProgress(localSnapshot, remoteSnapshot: remoteSnapshot)
 }
 
