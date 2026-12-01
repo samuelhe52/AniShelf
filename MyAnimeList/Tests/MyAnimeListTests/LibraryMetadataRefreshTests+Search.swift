@@ -94,4 +94,27 @@ extension LibraryMetadataRefreshTests {
         #expect([series, seasonOne, seasonTwo].filter(LibrarySearchService.matcher(for: "deleted")).isEmpty)
     }
 
+    @Test @MainActor func testLibrarySearchReportsWhatMatched() {
+        let series = AnimeEntry(name: "Harbor Town", type: .series, tmdbID: 500_020)
+        series.overview = "A quiet story. The keeper returns."
+        let season = AnimeEntry(
+            name: "Season 2", type: .season(seasonNumber: 2, parentSeriesID: 500_020), tmdbID: 500_021)
+        season.parentSeriesEntry = series
+        season.updateEpisodeNote(at: .init(seasonNumber: 2, episodeNumber: 4), text: "Ferry\nat dusk")
+        let service = LibrarySearchService(entriesProvider: { [series, season] })
+
+        service.updateResults(query: "KEEPER")
+        let overview = service.matches[series.libraryIdentity]
+        #expect(overview?.field == .overview)
+        // A late match starts after the nearby sentence end and stays highlighted.
+        #expect(overview?.snippet == "The keeper returns.")
+        #expect(overview?.highlight == 4..<10)
+
+        service.updateResults(query: "dusk")
+        let note = service.matches[season.libraryIdentity]
+        #expect(note?.field == .episodeNote(.init(seasonNumber: 2, episodeNumber: 4), includesSeason: false))
+        #expect(note?.snippet == "Ferry at dusk")
+        #expect(note?.highlight == 9..<13)
+    }
+
 }

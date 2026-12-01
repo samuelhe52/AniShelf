@@ -15,6 +15,8 @@ class LibrarySearchService {
     var jumpToEntryInLibrary: (LibraryEntryIdentity) -> Void
 
     private(set) var results: [AnimeEntry] = []
+    /// What placed each result in `results`; air-date matches have none.
+    private(set) var matches: [LibraryEntryIdentity: LibrarySearchMatch] = [:]
     private(set) var status: Status = .loaded
 
     init(
@@ -47,37 +49,48 @@ class LibrarySearchService {
         status = .loading
         if query.isEmpty {
             results = []
+            matches = [:]
             status = .loaded
         } else {
+            let search = searchInLibrary(query: query.lowercased(), entries: entriesProvider())
             withAnimation {
-                results = searchInLibrary(
-                    query: query.lowercased(),
-                    entries: entriesProvider()
-                )
+                results = search.results
+                matches = search.matches
             }
             status = .loaded
         }
     }
 
-    private func searchInLibrary(query: String, entries: [AnimeEntry]) -> [AnimeEntry] {
+    private func searchInLibrary(
+        query: String,
+        entries: [AnimeEntry]
+    ) -> (results: [AnimeEntry], matches: [LibraryEntryIdentity: LibrarySearchMatch]) {
         let lowercasedQuery = query.lowercased()
 
         var results: [AnimeEntry] = []
+        var matches: [LibraryEntryIdentity: LibrarySearchMatch] = [:]
         var processedIdentities = Set<LibraryEntryIdentity>()
 
-        // Earlier predicates rank higher: name, translations, parent series, overview,
-        // overview translations, notes, episode notes, then air date.
-        for predicate in Self.matchPredicates(lowercasedQuery: lowercasedQuery) {
+        // Earlier predicates rank higher, in `MatchKind` order.
+        for (kind, predicate) in Self.matchPredicates(lowercasedQuery: lowercasedQuery) {
             for entry in entries where !processedIdentities.contains(entry.libraryIdentity) {
                 guard entry.onDisplay else { continue }
                 if predicate(entry) {
                     results.append(entry)
                     processedIdentities.insert(entry.libraryIdentity)
+                    // Only results pay for locating the matched text.
+                    matches[entry.libraryIdentity] = LibrarySearchMatch.describe(
+                        entry, kind: kind, lowercasedQuery: lowercasedQuery)
                 }
             }
         }
 
-        return results
+        return (results, matches)
+    }
+
+    /// The fields search matches, in ranking order.
+    enum MatchKind: CaseIterable {
+        case name, nameTranslation, parentSeries, overview, overviewTranslation, notes, episodeNote, airDate
     }
 
     /// Matches entries by the same rules as the search page, without its ranking.
@@ -85,13 +98,15 @@ class LibrarySearchService {
     /// The Mac toolbar's Find filters the visible library with it.
     static func matcher(for query: String) -> (AnimeEntry) -> Bool {
         let predicates = matchPredicates(lowercasedQuery: query.lowercased())
-        return { entry in predicates.contains { $0(entry) } }
+        return { entry in predicates.contains { $0.predicate(entry) } }
     }
 
-    private static func matchPredicates(lowercasedQuery: String) -> [(AnimeEntry) -> Bool] {
+    private static func matchPredicates(
+        lowercasedQuery: String
+    ) -> [(kind: MatchKind, predicate: (AnimeEntry) -> Bool)] {
         let dateFormatter = DateFormatter()
         dateFormatter.dateStyle = .medium
-        return [
+        let predicates: [(AnimeEntry) -> Bool] = [
             // Priority 1: Name matches (displayName)
             { $0.displayName.lowercased().contains(lowercasedQuery) },
             // Priority 2: Name translations
@@ -134,6 +149,8 @@ class LibrarySearchService {
                 return dateFormatter.string(from: onAirDate).lowercased().contains(lowercasedQuery)
             }
         ]
+        assert(predicates.count == MatchKind.allCases.count)
+        return Array(zip(MatchKind.allCases, predicates))
     }
 }
 

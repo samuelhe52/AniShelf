@@ -51,6 +51,7 @@ struct LibrarySearchContent: View {
                 ForEach(librarySearchService.results, id: \.libraryIdentity) { result in
                     AnimeEntryListRow(
                         entry: result,
+                        searchMatch: librarySearchService.matches[result.libraryIdentity],
                         onTap: {
                             librarySearchService.jumpToEntryInLibrary(result.libraryIdentity)
                         }

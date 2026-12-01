@@ -16,6 +16,8 @@ struct AnimeEntryListRow: View {
 
     var entry: AnimeEntry
     var snapshot: LibraryEntrySnapshot
+    /// Set by library search to show what matched in place of the overview.
+    var searchMatch: LibrarySearchMatch? = nil
     var tapGesturesEnabled: Bool = true
     var favoriteButtonEnabled: Bool = true
     var onTap: (() -> Void)? = nil
@@ -32,6 +34,7 @@ struct AnimeEntryListRow: View {
     init(
         entry: AnimeEntry,
         snapshot: LibraryEntrySnapshot? = nil,
+        searchMatch: LibrarySearchMatch? = nil,
         tapGesturesEnabled: Bool = true,
         favoriteButtonEnabled: Bool = true,
         onTap: (() -> Void)? = nil,
@@ -40,6 +43,7 @@ struct AnimeEntryListRow: View {
     ) {
         self.entry = entry
         self.snapshot = snapshot ?? LibraryEntrySnapshot(entry: entry)
+        self.searchMatch = searchMatch
         self.tapGesturesEnabled = tapGesturesEnabled
         self.favoriteButtonEnabled = favoriteButtonEnabled
         self.onTap = onTap
@@ -200,7 +204,7 @@ struct AnimeEntryListRow: View {
         VStack(alignment: .leading, spacing: 0) {
             headerBlock
             if let overviewText {
-                Text(overviewText)
+                overviewText
                     .font(overviewFont)
                     .foregroundStyle(.secondary.opacity(0.82))
                     .multilineTextAlignment(.leading)
@@ -237,7 +241,7 @@ struct AnimeEntryListRow: View {
 
     private var headerBlock: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(snapshot.title)
+            titleText
                 .font(.headline.weight(.semibold))
                 .lineLimit(1...2)
                 .multilineTextAlignment(.leading)
@@ -304,8 +308,16 @@ struct AnimeEntryListRow: View {
         snapshot.secondaryMetadata
     }
 
-    private var overviewText: String? {
-        snapshot.overview
+    private var overviewText: Text? {
+        if let searchMatch, searchMatch.field != .name {
+            return Text(searchMatch.attributedText(font: overviewFont, highlightColor: .accentColor))
+        }
+        return snapshot.overview.map { Text($0) }
+    }
+
+    private var titleText: Text {
+        guard let searchMatch, searchMatch.field == .name else { return Text(snapshot.title) }
+        return Text(searchMatch.attributedText(font: .headline.weight(.semibold), highlightColor: .accentColor))
     }
 
     private var statusLabel: some View {
