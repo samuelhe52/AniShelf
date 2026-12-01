@@ -222,14 +222,14 @@ launch-sim: ## Install and launch the last built app on the booted simulator, wi
 	xcrun simctl install "$(BOOTED_SIMULATOR_ID)" "$$app_path" && \
 	xcrun simctl launch --terminate-running-process "$(BOOTED_SIMULATOR_ID)" $(BUNDLE_ID) $(DEVICE_PROCESS_LAUNCH_ARGS)
 
-.PHONY: run-mac
-run-mac: build-mac ## Build, and relaunch the native macOS app with the stub library
-	@$(MAKE) --no-print-directory launch-mac
+.PHONY: run-mac-fixture
+run-mac-fixture: build-mac ## Build and relaunch the native macOS app on the 800-entry fixture library (performance checks; use run-lab for routine launches)
+	@$(MAKE) --no-print-directory launch-mac-fixture
 
-.PHONY: launch-mac
-launch-mac: ## Relaunch the last built native macOS app, without building
+.PHONY: launch-mac-fixture
+launch-mac-fixture: ## Relaunch the last built native macOS app on the fixture library, without building
 	@app_path="$(MAC_APP_PATH)"; \
-	[ -d "$$app_path" ] || { echo "No built app at $$app_path. Run make run-mac first."; exit 1; }; \
+	[ -d "$$app_path" ] || { echo "No built app at $$app_path. Run make run-mac-fixture first."; exit 1; }; \
 	newer=$$(find MyAnimeList/Sources DataProvider/Sources -name '*.swift' -newer "$$app_path/Contents/MacOS" | head -3); \
 	[ -z "$$newer" ] || echo "Warning: sources are newer than the built app, e.g. $$newer"; \
 	pkill -f "$$app_path/Contents/MacOS/" && sleep 1; \
