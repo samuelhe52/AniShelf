@@ -160,7 +160,9 @@ struct EntryDetailView: View {
         .hiddenNavigationBarBackground()
         #if !os(macOS)
             // On the Mac the inspector's root view owns Hide Inspector.
-            .toolbar { toolbarContent }
+            .animation(.default) { page in
+                page.toolbar { toolbarContent }
+            }
         #endif
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(hasUnsavedUserInfoChanges)
