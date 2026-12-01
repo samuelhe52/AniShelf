@@ -5,7 +5,7 @@
 | Status | Implemented — production CloudKit sync and macOS runtime interaction unverified |
 | Anchor date | 2026-12-01 |
 | Origin | Maintainer request: "allow users to mark a specific episode as favorited/bookmarked". Decisions taken from an interactive HTML plan review on 2026-12-01. |
-| Related | [033 Episode notes](../033-episode-notes/000-plan.md), [046 Detail sheet Cancel and Done](../046-detail-sheet-dismissal/000-plan.md) |
+| Related | [033 Episode notes](../033-episode-notes/000-plan.md), [049 Detail sheet Cancel and Done](../049-detail-sheet-dismissal/000-plan.md) |
 
 ## Background
 Entries can be favorited (heart) and episodes can carry notes, but a user cannot mark a single episode. Episode notes (033) already establish the per-episode anchor, series-row ownership, independent sync clocks, and preservation paths that this feature reuses.
