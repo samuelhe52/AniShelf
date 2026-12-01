@@ -96,7 +96,7 @@ extension LibraryMetadataRefreshTests {
 
     @Test @MainActor func testLibrarySearchReportsWhatMatched() {
         let series = AnimeEntry(name: "Harbor Town", type: .series, tmdbID: 500_020)
-        series.overview = "A quiet story. The keeper returns."
+        series.overview = "A quiet story about a small town. The keeper returns."
         let season = AnimeEntry(
             name: "Season 2", type: .season(seasonNumber: 2, parentSeriesID: 500_020), tmdbID: 500_021)
         season.parentSeriesEntry = series

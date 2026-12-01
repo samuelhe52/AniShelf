@@ -28,14 +28,25 @@ struct LibrarySearchMatch: Equatable {
     /// The matched characters in `snippet`, as character offsets.
     let highlight: Range<Int>?
 
-    // Season rows leave a single line for the snippet, and a label can take a third of it, so a
-    // match must sit within about a dozen CJK characters of the snippet's start.
-    /// Matches before this many characters keep the text from its start.
-    private static let leadingLimit = 12
-    /// How far back a later match looks for a sentence start.
-    private static let sentenceLookback = 12
-    /// Characters of context kept before a later match without a nearby sentence start.
-    private static let leadingContext = 8
+    #if os(macOS)
+        // The Mac row gives the snippet two lines of a narrow column beside the badges, about
+        // two dozen CJK characters after a label.
+        /// Matches before this many characters keep the text from its start.
+        private static let leadingLimit = 24
+        /// How far back a later match looks for a sentence start.
+        private static let sentenceLookback = 24
+        /// Characters of context kept before a later match without a nearby sentence start.
+        private static let leadingContext = 14
+    #else
+        // Season rows leave a single line for the snippet, and a label can take a third of it,
+        // so a match must sit within about a dozen CJK characters of the snippet's start.
+        /// Matches before this many characters keep the text from its start.
+        private static let leadingLimit = 12
+        /// How far back a later match looks for a sentence start.
+        private static let sentenceLookback = 12
+        /// Characters of context kept before a later match without a nearby sentence start.
+        private static let leadingContext = 8
+    #endif
 
     init(field: Field, text: String, query: String) {
         self.field = field
@@ -141,14 +152,14 @@ extension LibrarySearchMatch {
         lowercasedQuery query: String
     ) -> LibrarySearchMatch? {
         let contains: (String?) -> Bool = { $0?.lowercased().contains(query) ?? false }
-        // Many languages share one romanized title; name the most familiar language.
-        let preferredLanguage = Locale.current.language.languageCode?.identifier ?? "en"
-        let rank: (String) -> Int = { key in
-            let code = Locale.Language(identifier: key).languageCode?.identifier
-            return code == preferredLanguage ? 0 : code == "en" ? 1 : 2
-        }
         let firstTranslation: ([String: String]) -> (key: String, value: String)? = { translations in
-            translations.filter { contains($0.value) }.min { (rank($0.key), $0.key) < (rank($1.key), $1.key) }
+            // Many languages share one romanized title; name the most familiar language.
+            let preferredLanguage = Locale.current.language.languageCode?.identifier ?? "en"
+            func rank(_ key: String) -> Int {
+                let code = Locale.Language(identifier: key).languageCode?.identifier
+                return code == preferredLanguage ? 0 : code == "en" ? 1 : 2
+            }
+            return translations.filter { contains($0.value) }.min { (rank($0.key), $0.key) < (rank($1.key), $1.key) }
         }
 
         switch kind {

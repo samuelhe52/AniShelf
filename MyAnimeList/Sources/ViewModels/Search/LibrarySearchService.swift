@@ -94,11 +94,15 @@ class LibrarySearchService {
     }
 
     /// Matches entries by the same rules as the search page, without its ranking.
-    ///
-    /// The Mac toolbar's Find filters the visible library with it.
     static func matcher(for query: String) -> (AnimeEntry) -> Bool {
-        let predicates = matchPredicates(lowercasedQuery: query.lowercased())
-        return { entry in predicates.contains { $0.predicate(entry) } }
+        let firstMatch = firstMatch(lowercasedQuery: query.lowercased())
+        return { firstMatch($0) != nil }
+    }
+
+    /// Finds the first matching field for each entry, keeping the caller's display order.
+    static func firstMatch(lowercasedQuery: String) -> (AnimeEntry) -> MatchKind? {
+        let predicates = matchPredicates(lowercasedQuery: lowercasedQuery)
+        return { entry in predicates.first { $0.predicate(entry) }?.kind }
     }
 
     private static func matchPredicates(
@@ -156,9 +160,8 @@ class LibrarySearchService {
 
 /// Lowercased episode-note text per note owner, kept across searches.
 ///
-/// Mac Find re-filters the library on every view update, and `AnimeEntry` caches only the last
-/// decoded notes, so decoding on every pass would repeat work for every series with notes.
-/// An entry is rebuilt when its stored notes change.
+/// `AnimeEntry` caches only the last decoded notes, so decoding on every Find pass would repeat
+/// work for every series with notes. An entry is rebuilt when its stored notes change.
 @MainActor
 fileprivate enum EpisodeNoteSearchText {
     private struct Cached {

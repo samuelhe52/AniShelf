@@ -24,8 +24,8 @@ landed in `555aeed7`, which made this gap more common.
 
 ### Non-goals
 
-- Mac Find: it filters the library in place and has no result list. Its Bool
-  matcher stays unchanged.
+- The original iOS slice left Mac Find on its existing Bool matcher. The
+  [002 amendment](002-mac-toolbar-find.md) extends the native Mac library List.
 - Multiple matches per entry: only the match that ranked the entry is shown.
 
 ## Design / approach
@@ -54,8 +54,9 @@ landed in `555aeed7`, which made this gap more common.
 | Episode note | Overview slot: `Episode N note: <snippet>` (series rows include the season) |
 | Air date | None |
 
-Only the search page passes a match; library, Mac and duplicate-repair rows are
-unchanged.
+The original iOS slice passed matches from the search page. The
+[002 amendment](002-mac-toolbar-find.md) adds matches to the native Mac library
+List during toolbar Find.
 
 ## Alternatives & decisions
 
@@ -76,5 +77,8 @@ unchanged.
 
 ## Amendments
 
-None yet. Implementation deviations (snippet window, season handling, translation
-choice) are recorded in [001-action.md](001-action.md).
+Implementation deviations (snippet window, season handling, translation choice)
+are recorded in [001-action.md](001-action.md).
+
+- Updated 2026-12-01 — Native Mac toolbar Find shows match snippets in List.
+  See [002-mac-toolbar-find.md](002-mac-toolbar-find.md).

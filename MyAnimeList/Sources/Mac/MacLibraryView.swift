@@ -150,9 +150,10 @@
         }
 
         private var libraryBrowserStack: some View {
-            let displayItems = visibleDisplayItems
+            let result = find.visibleResult(in: scope)
+            let displayItems = result.items
             return NavigationStack {
-                libraryPage(displayItems: displayItems)
+                libraryPage(displayItems: displayItems, searchMatches: result.matches)
                     .toolbar {
                         MacLibraryToolbar(
                             scope: scope,
@@ -188,7 +189,10 @@
         }
 
         @ViewBuilder
-        private func libraryPage(displayItems: [LibraryEntryDisplayItem]) -> some View {
+        private func libraryPage(
+            displayItems: [LibraryEntryDisplayItem],
+            searchMatches: [LibraryEntryIdentity: LibrarySearchMatch]
+        ) -> some View {
             let layoutIDs = displayItems.map(\.id)
             let detailActions = LibraryEntryDetailActions(open: openDetails, edit: editDetails)
             let scrollInputs = LibraryScrollInputs(
@@ -202,6 +206,7 @@
                     MacLibraryList(
                         detailActions: detailActions,
                         displayItems: displayItems,
+                        searchMatches: searchMatches,
                         bookmark: browse.bookmark,
                         scrollInputs: scrollInputs,
                         highlightRequest: browse.highlightRequest
@@ -241,7 +246,7 @@
 
         /// The entries this window shows: its scope, narrowed by the toolbar Find.
         var visibleDisplayItems: [LibraryEntryDisplayItem] {
-            find.visibleItems(in: scope)
+            find.visibleResult(in: scope).items
         }
 
         /// Keeps the selection to the entries this window still shows.

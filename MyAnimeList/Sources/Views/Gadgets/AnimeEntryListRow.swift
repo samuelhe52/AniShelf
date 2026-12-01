@@ -16,7 +16,7 @@ struct AnimeEntryListRow: View {
 
     var entry: AnimeEntry
     var snapshot: LibraryEntrySnapshot
-    /// Set by library search to show what matched in place of the overview.
+    /// The field and excerpt to show when this row appears in search results.
     var searchMatch: LibrarySearchMatch? = nil
     var tapGesturesEnabled: Bool = true
     var favoriteButtonEnabled: Bool = true
@@ -78,7 +78,7 @@ struct AnimeEntryListRow: View {
         /// A dense desktop row: a small poster, title and metadata on two lines, and the
         /// badges trailing.
         ///
-        /// The synopsis stays in the inspector.
+        /// A Find snippet takes the metadata line when a field other than the title matches.
         private var compactRow: some View {
             HStack(spacing: 10) {
                 KFImageView(
@@ -94,15 +94,23 @@ struct AnimeEntryListRow: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(snapshot.title)
-                        .font(.body.weight(.semibold))
+                    titleText(font: .body)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    Text(compactMetadataText)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    if let snippet = searchSnippet(font: .callout) {
+                        // Two lines still fit beside the poster, so the row keeps its height.
+                        snippet
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .truncationMode(.tail)
+                    } else {
+                        Text(compactMetadataText)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .layoutPriority(1)
@@ -241,8 +249,7 @@ struct AnimeEntryListRow: View {
 
     private var headerBlock: some View {
         VStack(alignment: .leading, spacing: 6) {
-            titleText
-                .font(.headline.weight(.semibold))
+            titleText(font: .headline)
                 .lineLimit(1...2)
                 .multilineTextAlignment(.leading)
                 .truncationMode(.tail)
@@ -309,15 +316,22 @@ struct AnimeEntryListRow: View {
     }
 
     private var overviewText: Text? {
-        if let searchMatch, searchMatch.field != .name {
-            return Text(searchMatch.attributedText(font: overviewFont, highlightColor: .accentColor))
-        }
-        return snapshot.overview.map { Text($0) }
+        searchSnippet(font: overviewFont) ?? snapshot.overview.map { Text($0) }
     }
 
-    private var titleText: Text {
-        guard let searchMatch, searchMatch.field == .name else { return Text(snapshot.title) }
-        return Text(searchMatch.attributedText(font: .headline.weight(.semibold), highlightColor: .accentColor))
+    private func searchSnippet(font: Font) -> Text? {
+        guard let searchMatch, searchMatch.field != .name else { return nil }
+        return Text(searchMatch.attributedText(font: font, highlightColor: .accentColor))
+    }
+
+    private func titleText(font: Font) -> Text {
+        let title: Text
+        if let searchMatch, searchMatch.field == .name {
+            title = Text(searchMatch.attributedText(font: font, highlightColor: .accentColor))
+        } else {
+            title = Text(snapshot.title)
+        }
+        return title.font(font.weight(.semibold))
     }
 
     private var statusLabel: some View {

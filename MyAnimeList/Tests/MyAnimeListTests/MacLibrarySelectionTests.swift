@@ -32,28 +32,48 @@
             #expect(selection.ids == Set(layout[0...2]))
         }
 
-        // Find keeps its filtered result across window updates; an edit that changes what
-        // matches must still reach it.
+        // Find keeps both its filtered items and their snippets across window updates.
         @Test func findResultFollowsEditsToMatchedText() async throws {
             let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
-            let scope = LibraryBrowseScope(store: store)
+            var scopeState = LibraryBrowseScope.seedState(from: store)
+            scopeState.groupStrategy = .none
+            scopeState.sortStrategy = .alphabetical
+            scopeState.sortReversed = false
+            let scope = LibraryBrowseScope(store: store, restoring: scopeState)
             let lantern = makeLibraryEntry(name: "Lantern Tale", tmdbID: 101, daySaved: 1)
             let harbor = makeLibraryEntry(name: "Harbor Song", tmdbID: 102, daySaved: 2)
+            lantern.notes = "Lantern tonight"
             try store.repository.newEntry(lantern)
             try store.repository.newEntry(harbor)
             try store.refreshLibrary()
             let find = MacLibraryFind()
 
-            find.text = "lantern"
+            find.text = "LANTERN"
             try await Task.sleep(for: .milliseconds(400))  // The query follows typing after 200 ms.
-            #expect(find.visibleItems(in: scope).map(\.id) == [lantern.libraryIdentity])
+            let titleResult = find.visibleResult(in: scope)
+            #expect(titleResult.items.map(\.id) == [lantern.libraryIdentity])
+            #expect(titleResult.matches[lantern.libraryIdentity]?.field == .name)
+            #expect(titleResult.matches[lantern.libraryIdentity]?.highlight == 0..<7)
 
             harbor.notes = "Lantern festival episode"
-            #expect(Set(find.visibleItems(in: scope).map(\.id)) == [lantern.libraryIdentity, harbor.libraryIdentity])
+            let notesResult = find.visibleResult(in: scope)
+            #expect(notesResult.items.map(\.id) == [harbor.libraryIdentity, lantern.libraryIdentity])
+            #expect(notesResult.matches[harbor.libraryIdentity]?.field == .notes)
+            #expect(notesResult.matches[harbor.libraryIdentity]?.snippet == "Lantern festival episode")
+
+            lantern.name = "Renamed"
+            let renamedResult = find.visibleResult(in: scope)
+            #expect(renamedResult.items.map(\.id) == notesResult.items.map(\.id))
+            #expect(renamedResult.matches[lantern.libraryIdentity]?.field == .notes)
+            #expect(renamedResult.matches[lantern.libraryIdentity]?.snippet == "Lantern tonight")
 
             lantern.notes = ""
-            lantern.name = "Renamed"
-            #expect(find.visibleItems(in: scope).map(\.id) == [harbor.libraryIdentity])
+            #expect(find.visibleResult(in: scope).items.map(\.id) == [harbor.libraryIdentity])
+
+            find.clear()
+            let clearedResult = find.visibleResult(in: scope)
+            #expect(clearedResult.items.map(\.id) == scope.displayIDs)
+            #expect(clearedResult.matches.isEmpty)
         }
 
         @Test func extendWithoutAnAnchorSelectsOnlyTheClickedEntry() {

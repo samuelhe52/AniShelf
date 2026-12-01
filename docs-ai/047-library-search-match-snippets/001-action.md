@@ -7,9 +7,10 @@
 
 ## Outcome and current state (as of 2026-12-01)
 
-`LibrarySearchService` tags each match predicate with a `MatchKind` (ranking order)
-and, for results only, stores a `LibrarySearchMatch` in `matches`. `matcher(for:)`
-still returns a Bool and does no extra work, so Mac Find is unaffected. The iOS row
+In the initial implementation, `LibrarySearchService` tagged each match predicate
+with a `MatchKind` (ranking order) and stored a `LibrarySearchMatch` for results.
+Mac Find used `matcher(for:)`. The [002 amendment](002-mac-toolbar-find.md)
+records its adoption of match details. The iOS row
 replaces the overview slot with the labeled, highlighted snippet, or highlights the
 title for name matches. Highlights use the accent color in semibold.
 
@@ -37,7 +38,8 @@ Each came from the simulator pass on a real library in Japanese:
 - **Translation choice prefers familiar languages.** Many TMDb languages share one
   romanized title; the label prefers the UI language, then English, then key order
   (it first showed `ドイツ語` for "Bocchi").
-- Mac rows (`compactRow`) ignore `searchMatch`; the Mac search page shows no snippet.
+- The Mac search page is TMDb-only, so the Mac shows snippets only in toolbar
+  Find ([002](002-mac-toolbar-find.md)).
 
 ## Validation
 
