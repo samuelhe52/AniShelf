@@ -11,7 +11,7 @@
 
 - **AniShelf Lab**: a second Mac app (`com.samuelhe.MyAnimeList.lab`) that runs on a
   throwaway copy of the live library and preferences.
-- `make run-lab` takes a fresh copy and opens Lab on it, every time. Nothing a Lab run
+- `make run-mac-lab` takes a fresh copy and opens Lab on it, every time. Nothing a Lab run
   changes survives to the next one. `LAB_LANG=ja` overrides the UI language.
 - `make export-mac-defaults OUT=…` exports the live app's full preferences.
 
