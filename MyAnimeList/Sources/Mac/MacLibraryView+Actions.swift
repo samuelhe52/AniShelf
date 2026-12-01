@@ -132,21 +132,26 @@
             pruneSelection()
         }
 
-        /// Saves the selection for this window's restoration, and remembers a single selection
-        /// as the last-inspected entry, which a window without saved state opens on.
-        func persistSelection(_ ids: Set<LibraryEntryIdentity>) {
+        /// Returns the selection to save for this window's restoration, and remembers a single
+        /// selection as the last-inspected entry, which a window without saved state opens on.
+        func persistSelection(_ ids: Set<LibraryEntryIdentity>) -> String {
             if ids != lastAppliedSelection { selectionAcceptsRestoration = false }
-            storedSelection = Self.storedSelectionValue(ids)
             if ids.isEmpty {
                 persistedLastInspectorDetailEntryIdentity = nil
             } else if ids.count == 1, let id = ids.first {
                 persistedLastInspectorDetailEntryIdentity = id.rawID
             }
+            return Self.storedSelectionValue(ids)
+        }
+
+        /// Records that the user changed the Find text, after which restored text no longer applies.
+        func findTextDidChange(_ text: String) {
+            if text != lastAppliedFindText { findAcceptsRestoration = false }
         }
 
         /// Restores this window's Find text and selection, falling back to the last-inspected
         /// entry for a window that has never saved a selection.
-        func restoreWindowState() {
+        func restoreWindowState(storedFindText: String, storedSelection: String?) {
             if find.text.isEmpty, !storedFindText.isEmpty {
                 find.text = storedFindText
             }
@@ -164,29 +169,33 @@
 
         /// Applies Find text restored after the window appeared; once the user has typed, the
         /// live text replaces it instead.
-        func restoreFindText(_ text: String) {
-            guard find.text != text else { return }
+        ///
+        /// Returns the text to store in its place, if any.
+        func restoreFindText(_ text: String) -> String? {
+            guard find.text != text else { return nil }
             if findAcceptsRestoration {
                 lastAppliedFindText = text
                 find.text = text
-            } else {
-                storedFindText = find.text
+                return nil
             }
+            return find.text
         }
 
         /// Applies a selection restored after the window appeared; once the user has changed the
         /// selection, the live selection replaces it instead.
-        func restoreSelection(fromStored stored: String) {
+        ///
+        /// Returns the selection to store in its place, if any.
+        func restoreSelection(fromStored stored: String) -> String? {
             let rawIDs = Self.rawIDs(in: stored)
             // An echo of this window's own save, which may hold only the part of a restored
             // selection shown so far, must not replace the pending restoration.
-            guard rawIDs != Set(selection.ids.map(\.rawID)) else { return }
+            guard rawIDs != Set(selection.ids.map(\.rawID)) else { return nil }
             if acceptsSelectionRestoration {
                 pendingRestoredSelection = rawIDs
                 applyPendingRestoredSelection()
-            } else {
-                storedSelection = Self.storedSelectionValue(selection.ids)
+                return nil
             }
+            return Self.storedSelectionValue(selection.ids)
         }
 
         /// Whether a restored selection may still apply: the user has changed none of the
@@ -232,12 +241,48 @@
     struct MacLibrarySelectionObservers: ViewModifier {
         let selection: MacLibrarySelection
         let makeCommandActions: () -> MacLibraryCommandActions
-        let persistSelection: (Set<LibraryEntryIdentity>) -> Void
 
         func body(content: Content) -> some View {
             content
                 .focusedSceneValue(\.macLibraryCommands, makeCommandActions())
-                .onChange(of: selection.ids) { _, ids in persistSelection(ids) }
+        }
+    }
+
+    /// Owns the window's saved Find text and selection, and observes the live values to save them.
+    ///
+    /// `MacLibraryView` keeps the restoration rules. Holding the scene storage here keeps every
+    /// keystroke and selection change from updating the whole window, whose body filters the
+    /// library for Find.
+    struct MacLibrarySceneStorage: ViewModifier {
+        @SceneStorage("libraryFind") private var storedFindText = ""
+        /// Newline-separated raw IDs; `nil` until the window first saves one, so a new window
+        /// falls back to the last-inspected entry.
+        @SceneStorage("librarySelection") private var storedSelection: String?
+
+        let find: MacLibraryFind
+        let selection: MacLibrarySelection
+        let restoreWindowState: (_ storedFindText: String, _ storedSelection: String?) -> Void
+        let findTextDidChange: (String) -> Void
+        let restoreFindText: (String) -> String?
+        let restoreSelection: (String) -> String?
+        let persistSelection: (Set<LibraryEntryIdentity>) -> String
+
+        func body(content: Content) -> some View {
+            content
+                .onAppear { restoreWindowState(storedFindText, storedSelection) }
+                .onChange(of: find.text) { _, text in
+                    findTextDidChange(text)
+                    storedFindText = text
+                }
+                // Scene storage is restored a moment after the window appears.
+                .onChange(of: storedFindText) { _, text in
+                    if let replacement = restoreFindText(text) { storedFindText = replacement }
+                }
+                .onChange(of: storedSelection) { _, stored in
+                    guard let stored, let replacement = restoreSelection(stored) else { return }
+                    storedSelection = replacement
+                }
+                .onChange(of: selection.ids) { _, ids in storedSelection = persistSelection(ids) }
         }
     }
 

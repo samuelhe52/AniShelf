@@ -58,6 +58,7 @@ historical runtime scenario was rerun. Entry 010 remains an unimplemented propos
 | 043 | 2026-11-21 | [AniShelf Lab on macOS](043-mac-lab/000-plan.md) | Implemented | [Action](043-mac-lab/001-action.md), [Lab TMDb key](043-mac-lab/002-lab-tmdb-keychain.md) |
 | 044 | 2026-11-21 | [Screen saver layout unification](044-screen-saver-layout-unification/000-plan.md) | Implemented | [Action](044-screen-saver-layout-unification/001-action.md), [layout notes](044-screen-saver-layout-unification/layout-notes.md), [Poster line caps](044-screen-saver-layout-unification/002-poster-line-limits.md) |
 | 045 | 2026-11-28 | [App icon Liquid Glass appearances](045-app-icon-liquid-glass/000-plan.md) | Implemented | [Action](045-app-icon-liquid-glass/001-action.md), [tinted contrast](045-app-icon-liquid-glass/002-tinted-contrast.md), [flat artwork and vector mask](045-app-icon-liquid-glass/003-flat-artwork-vector-mask.md) |
+| 046 | 2026-12-01 | [Mac Find refiltering](046-mac-find-refiltering/000-plan.md) | Implemented | [Action](046-mac-find-refiltering/001-action.md) |
 
 ## Find a contract or source
 

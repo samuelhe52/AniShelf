@@ -32,6 +32,30 @@
             #expect(selection.ids == Set(layout[0...2]))
         }
 
+        // Find keeps its filtered result across window updates; an edit that changes what
+        // matches must still reach it.
+        @Test func findResultFollowsEditsToMatchedText() async throws {
+            let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
+            let scope = LibraryBrowseScope(store: store)
+            let lantern = makeLibraryEntry(name: "Lantern Tale", tmdbID: 101, daySaved: 1)
+            let harbor = makeLibraryEntry(name: "Harbor Song", tmdbID: 102, daySaved: 2)
+            try store.repository.newEntry(lantern)
+            try store.repository.newEntry(harbor)
+            try store.refreshLibrary()
+            let find = MacLibraryFind()
+
+            find.text = "lantern"
+            try await Task.sleep(for: .milliseconds(400))  // The query follows typing after 200 ms.
+            #expect(find.visibleItems(in: scope).map(\.id) == [lantern.libraryIdentity])
+
+            harbor.notes = "Lantern festival episode"
+            #expect(Set(find.visibleItems(in: scope).map(\.id)) == [lantern.libraryIdentity, harbor.libraryIdentity])
+
+            lantern.notes = ""
+            lantern.name = "Renamed"
+            #expect(find.visibleItems(in: scope).map(\.id) == [harbor.libraryIdentity])
+        }
+
         @Test func extendWithoutAnAnchorSelectsOnlyTheClickedEntry() {
             let selection = MacLibrarySelection()
 

@@ -42,10 +42,6 @@
         @State private var inspectorLayout = MacLibraryInspectorLayout()
         /// Whether this window shows its inspector, independent of the selection.
         @SceneStorage("libraryInspectorShown") var isInspectorShown = true
-        /// This window's selection as newline-separated raw IDs; `nil` until the window first
-        /// saves one, so a new window falls back to the last-inspected entry.
-        @SceneStorage("librarySelection") var storedSelection: String?
-        @SceneStorage("libraryFind") var storedFindText = ""
         /// Find text and selection as the window started or last restored them.
         ///
         /// Scene storage can arrive after the window appears; it applies until the user changes the
@@ -93,21 +89,20 @@
             .modifier(
                 MacLibrarySelectionObservers(
                     selection: selection,
-                    makeCommandActions: { commandActions },
+                    makeCommandActions: { commandActions }
+                )
+            )
+            .modifier(
+                MacLibrarySceneStorage(
+                    find: find,
+                    selection: selection,
+                    restoreWindowState: restoreWindowState,
+                    findTextDidChange: findTextDidChange,
+                    restoreFindText: restoreFindText,
+                    restoreSelection: { restoreSelection(fromStored: $0) },
                     persistSelection: persistSelection
                 )
             )
-            .onAppear(perform: restoreWindowState)
-            .onChange(of: find.text) { _, text in
-                if text != lastAppliedFindText { findAcceptsRestoration = false }
-                storedFindText = text
-            }
-            // Scene storage is restored a moment after the window appears.
-            .onChange(of: storedFindText) { _, text in restoreFindText(text) }
-            .onChange(of: storedSelection) { _, stored in
-                guard let stored else { return }
-                restoreSelection(fromStored: stored)
-            }
             .onAppear { MacLibraryWindows.provideOpenWindow(openWindow) }
             .alert("Refresh all anime infos?", isPresented: $showRefreshAllMetadataAlert) {
                 Button("Refresh") { LibraryProfileSettingsActions(store: store).refreshInfos() }
@@ -156,7 +151,6 @@
 
         private var libraryBrowserStack: some View {
             let displayItems = visibleDisplayItems
-            @Bindable var find = find
             return NavigationStack {
                 libraryPage(displayItems: displayItems)
                     .toolbar {
@@ -168,12 +162,7 @@
                         )
                     }
                     .environment(actions)
-                    .searchable(
-                        text: $find.text,
-                        isPresented: $isLibraryFindFocused,
-                        placement: .toolbar,
-                        prompt: Text("Find in Library")
-                    )
+                    .modifier(MacLibraryFindField(find: find, isFocused: $isLibraryFindFocused))
                     .navigationTitle(windowTitle)
                     .modifier(MacLibrarySubtitle(selection: selection, visibleCount: displayItems.count))
                     .animation(LibraryViewTransitions.libraryViewStyleAnimation(), value: libraryViewStyle)
@@ -252,10 +241,7 @@
 
         /// The entries this window shows: its scope, narrowed by the toolbar Find.
         var visibleDisplayItems: [LibraryEntryDisplayItem] {
-            let query = find.query
-            guard !query.isEmpty else { return scope.displayItems }
-            let matches = LibrarySearchService.matcher(for: query)
-            return scope.displayItems.filter { matches($0.entry) }
+            find.visibleItems(in: scope)
         }
 
         /// Keeps the selection to the entries this window still shows.

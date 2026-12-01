@@ -8,6 +8,7 @@
 #if os(macOS)
     import Foundation
     import Observation
+    import SwiftUI
 
     /// A library window's toolbar Find.
     ///
@@ -37,6 +38,52 @@
             text = ""
         }
 
+        /// The scope's display items that match `query`.
+        ///
+        /// The window body reads this on every update, including selection changes, so the
+        /// result is kept until the query, the display list, or an entry property the match
+        /// read changes. Reading a kept result observes none of the entries.
+        func visibleItems(in scope: LibraryBrowseScope) -> [LibraryEntryDisplayItem] {
+            let items = scope.displayItems
+            guard !query.isEmpty else { return items }
+            _ = resultRevision
+            let displayRevision = scope.displayRevision
+            if let result, result.query == query, result.displayRevision == displayRevision {
+                return result.items
+            }
+            resultToken &+= 1
+            let token = resultToken
+            let matches = LibrarySearchService.matcher(for: query)
+            let filtered = withObservationTracking {
+                items.filter { matches($0.entry) }
+            } onChange: { [weak self] in
+                // Runs in the changed property's `willSet`, usually on the main thread.
+                let invalidate: @MainActor () -> Void = {
+                    guard let self, self.resultToken == token else { return }
+                    self.result = nil
+                    self.resultRevision &+= 1
+                }
+                if Thread.isMainThread {
+                    MainActor.assumeIsolated(invalidate)
+                } else {
+                    Task { @MainActor in invalidate() }
+                }
+            }
+            result = FilteredResult(query: query, displayRevision: displayRevision, items: filtered)
+            return filtered
+        }
+
+        private struct FilteredResult {
+            let query: String
+            let displayRevision: Int
+            let items: [LibraryEntryDisplayItem]
+        }
+
+        @ObservationIgnored private var result: FilteredResult?
+        @ObservationIgnored private var resultToken = 0
+        /// Bumped when a kept result goes stale, so the window reads a fresh one.
+        private var resultRevision = 0
+
         private func scheduleQuery() {
             pendingQuery?.cancel()
             let next = storedText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -51,6 +98,24 @@
                 guard !Task.isCancelled else { return }
                 self?.query = next
             }
+        }
+    }
+
+    /// The toolbar Find field.
+    ///
+    /// The field reads its text through the body that creates the binding, so a binding
+    /// created in `MacLibraryView` would update the whole window on every keystroke.
+    struct MacLibraryFindField: ViewModifier {
+        @Bindable var find: MacLibraryFind
+        @Binding var isFocused: Bool
+
+        func body(content: Content) -> some View {
+            content.searchable(
+                text: $find.text,
+                isPresented: $isFocused,
+                placement: .toolbar,
+                prompt: Text("Find in Library")
+            )
         }
     }
 #endif

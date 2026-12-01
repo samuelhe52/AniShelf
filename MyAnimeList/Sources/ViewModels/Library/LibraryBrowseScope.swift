@@ -161,6 +161,12 @@ final class LibraryBrowseScope {
 
     var displayItems: [LibraryEntryDisplayItem] { display.items }
 
+    /// Changes whenever the display list is rebuilt; caches derived from `displayItems` key on it.
+    var displayRevision: Int {
+        _ = display
+        return displayGeneration
+    }
+
     var displayIDs: [LibraryEntryIdentity] { display.ids }
 
     var entriesOnDisplay: [AnimeEntry] { display.items.map(\.entry) }
