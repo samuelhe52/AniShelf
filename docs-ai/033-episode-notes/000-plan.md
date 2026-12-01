@@ -58,3 +58,4 @@ Per-viewing journals, arbitrary tags, recent-note feeds, cross-library episode-n
 - Updated 2026-10-27: Add a bottom-right All return button to inline episode and Global/Overall editors on both platforms — see [006-return-to-all.md](006-return-to-all.md)
 - Updated 2026-10-27: Remove the All chip, show the overview with no selected chip, and let selected-chip taps return to All — see [007-unselected-overview.md](007-unselected-overview.md)
 - Updated 2026-11-01: Discard reverts only the episode notes its detail session edited, so it can no longer delete or revert notes synced from elsewhere; corrected the Discard requirement in place — see [008-discard-session-edits.md](008-discard-session-edits.md)
+- Updated 2026-12-01: The iOS inline editor reveals its caret above the keyboard by scrolling the detail page the least amount — see [009-inline-caret-reveal.md](009-inline-caret-reveal.md)

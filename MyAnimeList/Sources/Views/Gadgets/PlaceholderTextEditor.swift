@@ -28,6 +28,11 @@ struct PlaceholderTextEditor: View {
     ///
     /// The flag reports whether the editor had the keyboard when swiped.
     var onHorizontalSwipe: ((HorizontalEdge, _ wasEditing: Bool) -> Void)? = nil
+    /// Optional on iOS: the insertion point while editing, in the editor's own coordinates and
+    /// kept within its visible bounds, or `nil` when the editor has no collapsed selection.
+    ///
+    /// Reported after selection changes and keyboard frame changes, so the host can reveal it.
+    var onCaretChange: ((CGRect?) -> Void)? = nil
 
     var body: some View {
         #if os(macOS)
@@ -51,7 +56,8 @@ struct PlaceholderTextEditor: View {
                 placeholder: String(localized: placeholder),
                 isLiteralInput: isLiteralInput,
                 autofocus: autofocus,
-                onHorizontalSwipe: onHorizontalSwipe
+                onHorizontalSwipe: onHorizontalSwipe,
+                onCaretChange: onCaretChange
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         #endif
@@ -92,6 +98,7 @@ struct PlaceholderTextEditor: View {
         let isLiteralInput: Bool
         let autofocus: Bool
         let onHorizontalSwipe: ((HorizontalEdge, Bool) -> Void)?
+        let onCaretChange: ((CGRect?) -> Void)?
 
         func makeCoordinator() -> Coordinator {
             Coordinator(text: $text)
@@ -130,6 +137,8 @@ struct PlaceholderTextEditor: View {
             }
             context.coordinator.onHorizontalSwipe = onHorizontalSwipe
             context.coordinator.lastSyncedText = text
+            context.coordinator.textView = textView
+            context.coordinator.onCaretChange = onCaretChange
             return textView
         }
 
@@ -137,6 +146,7 @@ struct PlaceholderTextEditor: View {
             let coordinator = context.coordinator
             coordinator.text = $text
             coordinator.onHorizontalSwipe = onHorizontalSwipe
+            coordinator.onCaretChange = onCaretChange
             textView.placeholder = placeholder
             // Apply only changes made outside the editor. The model can reject a keystroke (a
             // whitespace-only episode note stays empty), and echoing that back would erase it.
@@ -152,6 +162,11 @@ struct PlaceholderTextEditor: View {
             var onHorizontalSwipe: ((HorizontalEdge, Bool) -> Void)?
             /// The binding's value as of the last update, to tell outside changes from typing.
             var lastSyncedText = ""
+            weak var textView: UITextView?
+            var onCaretChange: ((CGRect?) -> Void)? {
+                didSet { observesKeyboard = onCaretChange != nil }
+            }
+            private var isCaretReportPending = false
 
             init(text: Binding<String>) {
                 self.text = text
@@ -160,6 +175,63 @@ struct PlaceholderTextEditor: View {
             func textViewDidChange(_ textView: UITextView) {
                 (textView as? PlaceholderUITextView)?.updatePlaceholderVisibility()
                 text.wrappedValue = textView.text
+            }
+
+            func textViewDidBeginEditing(_ textView: UITextView) {
+                scheduleCaretReport()
+            }
+
+            func textViewDidChangeSelection(_ textView: UITextView) {
+                scheduleCaretReport()
+            }
+
+            func textViewDidEndEditing(_ textView: UITextView) {
+                onCaretChange?(nil)
+            }
+
+            // MARK: Caret
+
+            /// The keyboard's final frame is the first point where the host's viewport excludes it.
+            private var observesKeyboard = false {
+                didSet {
+                    guard observesKeyboard != oldValue else { return }
+                    let center = NotificationCenter.default
+                    let name = UIResponder.keyboardDidChangeFrameNotification
+                    if observesKeyboard {
+                        center.addObserver(self, selector: #selector(keyboardDidChangeFrame), name: name, object: nil)
+                    } else {
+                        center.removeObserver(self, name: name, object: nil)
+                    }
+                }
+            }
+
+            @objc private func keyboardDidChangeFrame(_ notification: Notification) {
+                scheduleCaretReport()
+            }
+
+            /// Waits a turn so the report follows the text view's own scroll to the selection.
+            private func scheduleCaretReport() {
+                guard onCaretChange != nil, !isCaretReportPending, textView?.isFirstResponder == true else {
+                    return
+                }
+                isCaretReportPending = true
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    isCaretReportPending = false
+                    guard let textView, textView.isFirstResponder else { return }
+                    onCaretChange?(Self.visibleCaretRect(in: textView))
+                }
+            }
+
+            private static func visibleCaretRect(in textView: UITextView) -> CGRect? {
+                guard let range = textView.selectedTextRange, range.isEmpty else { return nil }
+                let caret = textView.caretRect(for: range.start)
+                let bounds = textView.bounds
+                guard !caret.isNull, !caret.isInfinite, bounds.height > 0 else { return nil }
+                // The text view scrolls its own content; past its edges the caret lands at that edge.
+                let height = min(caret.height, bounds.height)
+                let y = min(max(caret.minY, bounds.minY), bounds.maxY - height)
+                return CGRect(x: caret.minX - bounds.minX, y: y - bounds.minY, width: caret.width, height: height)
             }
 
             func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

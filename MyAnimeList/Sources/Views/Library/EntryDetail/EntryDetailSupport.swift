@@ -167,6 +167,27 @@ enum EntryDetailL10n {
 enum EntryDetailScrollTarget: Hashable {
     case editingSection
     case episodesSection
+    /// The insertion point of the inline notes editor.
+    case notesCaret
+}
+
+/// Scrolls the entry detail page the least amount that reveals a target.
+struct EntryDetailRevealAction {
+    fileprivate let reveal: (EntryDetailScrollTarget) -> Void
+
+    init(_ proxy: ScrollViewProxy) {
+        reveal = { target in
+            withAnimation(.snappy) { proxy.scrollTo(target) }
+        }
+    }
+
+    func callAsFunction(_ target: EntryDetailScrollTarget) {
+        reveal(target)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var entryDetailReveal: EntryDetailRevealAction?
 }
 
 extension EntryDetailL10n {

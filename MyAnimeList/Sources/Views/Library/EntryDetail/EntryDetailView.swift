@@ -126,6 +126,7 @@ struct EntryDetailView: View {
                             macInspectorContent(proxy)
                         #else
                             iOSPageContent(proxy)
+                                .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
                         #endif
                     }
                 }
