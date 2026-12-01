@@ -155,6 +155,22 @@ struct EntryDetailSessionTests {
         #expect(entry.isEpisodeBookmarked(at: added))
     }
 
+    @Test @MainActor func discardPublishesTheRevertAfterATrackingEditSaved() throws {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let entry = AnimeEntry(name: "Movie", type: .movie, tmdbID: 44)
+        try repository.newEntry(entry)
+        let session = EntryDetailSession(entry: entry, repository: repository)
+
+        // An autosave can upload the edit with this clock before the user taps Discard.
+        session.toggleFavorite()
+        try session.save()
+        let uploadedClock = try #require(entry.trackingUpdatedAt)
+        try session.discardUserEdits()
+
+        #expect(!entry.favorite)
+        #expect(try #require(entry.trackingUpdatedAt) > uploadedClock)
+    }
+
     @Test @MainActor func airingSeriesRefreshesPersistedSeasonCountWithoutRepeatingTheRequest()
         async throws
     {

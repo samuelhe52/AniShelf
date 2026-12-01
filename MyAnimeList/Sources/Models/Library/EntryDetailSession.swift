@@ -197,7 +197,7 @@ final class EntryDetailSession {
 
     /// Restores the baseline.
     ///
-    /// Restored episode notes and bookmarks get new clocks. Only replay anchors this
+    /// Restored tracking, episode notes, and bookmarks get new clocks. Only replay anchors this
     /// session edited so changes from sync or other windows survive.
     func discardUserEdits() throws {
         var userInfo = originalUserInfo
@@ -212,7 +212,11 @@ final class EntryDetailSession {
         for anchor in editedEpisodeBookmarkAnchors {
             entry.setEpisodeBookmarked(originalBookmarks.contains(anchor), at: anchor)
         }
-        entry.trackingUpdatedAt = originalTrackingUpdatedAt
+        // A tracking edit may already have autosaved and synced, so restoring the old clock
+        // would let that edit win the next merge. Publish the revert as a newer change.
+        if entry.trackingUpdatedAt != originalTrackingUpdatedAt {
+            entry.markTrackingModified()
+        }
         editedEpisodeNoteAnchors.removeAll()
         editedEpisodeBookmarkAnchors.removeAll()
         try save()
