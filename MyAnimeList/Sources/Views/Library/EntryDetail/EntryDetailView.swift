@@ -40,6 +40,7 @@ struct EntryDetailView: View {
 
     @State private var conversionTask: Task<Void, Never>?
     @State private var conversionTaskID: UUID?
+    @State private var isConfirmingDiscard = false
 
     private var currentLanguage: Language { followsSystemLanguage ? .current : preferredLanguage }
     /// The hero shows the title logo and centers the quick actions below it.
@@ -162,9 +163,13 @@ struct EntryDetailView: View {
             .toolbar { toolbarContent }
         #endif
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(
-            session.entry.userInfoHasChanges(comparedTo: session.originalUserInfo)
-        )
+        .interactiveDismissDisabled(hasUnsavedUserInfoChanges)
+        #if os(iOS)
+            // A blocked swipe asks the same question as the X button.
+            .onSheetDismissAttempt {
+                if hasUnsavedUserInfoChanges { isConfirmingDiscard = true }
+            }
+        #endif
     }
 
     /// The page with its sheets and the season conversion dialogs.
@@ -656,8 +661,17 @@ struct EntryDetailView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .platformTrailing) {
-            doneToolbarControl
+        // There is nothing to cancel until something changes.
+        if hasUnsavedUserInfoChanges {
+            ToolbarItem(placement: .cancellationAction) {
+                EntryDetailCancelButton(isConfirmingDiscard: $isConfirmingDiscard) {
+                    discardUserEdits()
+                    closePresentation()
+                }
+            }
+        }
+        ToolbarItem(placement: .sheetTrailing) {
+            EntryDetailDoneButton(action: saveAndDismissIfNeeded)
         }
     }
 
@@ -695,31 +709,6 @@ struct EntryDetailView: View {
 
     private var dropActionSystemImage: String {
         session.entry.watchStatus == .dropped ? "arrow.uturn.backward.circle" : "xmark.circle"
-    }
-
-    @ViewBuilder
-    private var doneToolbarControl: some View {
-        if !shouldConfirmBeforeSaving {
-            Button(String(localized: EntryDetailL10n.done)) {
-                closePresentation()
-            }
-            .font(.headline.weight(.semibold))
-            .foregroundStyle(.primary)
-        } else {
-            Menu {
-                Button(EntryDetailL10n.save) {
-                    saveAndDismissIfNeeded()
-                }
-                Button(EntryDetailL10n.discardChanges, role: .destructive) {
-                    discardUserEdits()
-                    closePresentation()
-                }
-            } label: {
-                Text(String(localized: EntryDetailL10n.done))
-                    .font(.headline.weight(.semibold))
-                    .foregroundStyle(.primary)
-            }
-        }
     }
 
     private var hasUnsavedUserInfoChanges: Bool {
@@ -806,14 +795,6 @@ struct EntryDetailView: View {
             ifCurrent: isCurrentHostPresentation,
             update
         )
-    }
-
-    private var shouldConfirmBeforeSaving: Bool {
-        // Only non-incremental note changes require confirmation.
-        !session.entry.notes.hasPrefix(session.originalUserInfo.notes)
-            || session.originalUserInfo.episodeNotes.contains { note in
-                !note.isEmpty && !(session.entry.episodeNote(at: note.anchor)?.text ?? "").hasPrefix(note.text)
-            }
     }
 
     private func saveAndDismissIfNeeded() {
@@ -1034,5 +1015,44 @@ struct EntryDetailView: View {
 
     private static func isCancellation(_ error: Error) -> Bool {
         error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+}
+
+/// The sheet's X, shown only with unsaved edits. It asks before discarding them; a blocked
+/// swipe presents the same dialog.
+fileprivate struct EntryDetailCancelButton: View {
+    @Binding var isConfirmingDiscard: Bool
+    let discard: () -> Void
+
+    var body: some View {
+        Button {
+            isConfirmingDiscard = true
+        } label: {
+            SheetCloseLabel(title: EntryDetailL10n.cancel)
+        }
+        .accessibilityLabel(Text(EntryDetailL10n.cancel))
+        .confirmationDialog(
+            EntryDetailL10n.discardChanges,
+            isPresented: $isConfirmingDiscard,
+            titleVisibility: .hidden
+        ) {
+            Button(EntryDetailL10n.discardChanges, role: .destructive, action: discard)
+            Button(EntryDetailL10n.keepEditing, role: .cancel) {}
+        } message: {
+            Text(EntryDetailL10n.discardChangesMessage)
+        }
+    }
+}
+
+/// The sheet's checkmark: saves and closes.
+fileprivate struct EntryDetailDoneButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        // A plain glass button; the system confirm role draws a tinted, prominent one.
+        Button(action: action) {
+            Image(systemName: "checkmark")
+        }
+        .accessibilityLabel(Text(EntryDetailL10n.done))
     }
 }

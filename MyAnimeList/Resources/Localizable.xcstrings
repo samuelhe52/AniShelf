@@ -7556,6 +7556,22 @@
         }
       }
     },
+    "Keep Editing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編集を続ける"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续编辑"
+          }
+        }
+      }
+    },
     "Keep Reminders" : {
       "localizations" : {
         "ja" : {
@@ -15227,6 +15243,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的Apple账户需要处理。请打开“设置”进行验证，然后重试。"
+          }
+        }
+      }
+    },
+    "Your changes to this entry haven’t been saved." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この項目への変更はまだ保存されていません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对此条目的更改尚未保存。"
           }
         }
       }
