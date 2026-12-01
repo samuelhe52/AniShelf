@@ -70,6 +70,14 @@
             lantern.notes = ""
             #expect(find.visibleResult(in: scope).items.map(\.id) == [harbor.libraryIdentity])
 
+            // Each entry's registration outlives the query that made it.
+            find.text = "festival"
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(find.visibleResult(in: scope).items.map(\.id) == [harbor.libraryIdentity])
+            lantern.notes = "Festival night"
+            #expect(
+                find.visibleResult(in: scope).items.map(\.id) == [harbor.libraryIdentity, lantern.libraryIdentity])
+
             find.clear()
             let clearedResult = find.visibleResult(in: scope)
             #expect(clearedResult.items.map(\.id) == scope.displayIDs)

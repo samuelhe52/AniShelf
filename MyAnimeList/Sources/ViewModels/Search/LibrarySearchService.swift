@@ -105,9 +105,31 @@ class LibrarySearchService {
         return { entry in predicates.first { $0.predicate(entry) }?.kind }
     }
 
+    /// Reads every entry property `firstMatch` and `LibrarySearchMatch.describe` can read,
+    /// whatever the query, so observing this sees any change that could alter a result.
+    ///
+    /// Keep it in step with `matchPredicates`.
+    static func readSearchedFields(of entry: AnimeEntry) {
+        _ = entry.type
+        _ = entry.displayName
+        _ = entry.nameTranslations
+        _ = entry.overview
+        _ = entry.overviewTranslations
+        _ = entry.notes
+        _ = entry.onAirDate
+        _ = entry.episodeNoteOwner?.episodeNotesData
+        if let parentSeries = entry.parentSeriesEntry {
+            _ = parentSeries.displayName
+            _ = parentSeries.nameTranslations
+            _ = parentSeries.overview
+            _ = parentSeries.overviewTranslations
+        }
+    }
+
     private static func matchPredicates(
         lowercasedQuery: String
     ) -> [(kind: MatchKind, predicate: (AnimeEntry) -> Bool)] {
+        // A new field read here also belongs in `readSearchedFields(of:)`.
         let dateFormatter = DateFormatter()
         dateFormatter.dateStyle = .medium
         let predicates: [(AnimeEntry) -> Bool] = [
