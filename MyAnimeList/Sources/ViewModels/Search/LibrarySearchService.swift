@@ -66,7 +66,7 @@ class LibrarySearchService {
         var processedIdentities = Set<LibraryEntryIdentity>()
 
         // Earlier predicates rank higher: name, translations, parent series, overview,
-        // overview translations, notes, then air date.
+        // overview translations, notes, episode notes, then air date.
         for predicate in Self.matchPredicates(lowercasedQuery: lowercasedQuery) {
             for entry in entries where !processedIdentities.contains(entry.libraryIdentity) {
                 guard entry.onDisplay else { continue }
@@ -118,11 +118,52 @@ class LibrarySearchService {
             },
             // Priority 6: Notes matches
             { $0.notes.lowercased().contains(lowercasedQuery) },
-            // Priority 7: Date matches
+            // Priority 7: Episode notes, scoped to the entry's own season
+            { entry in
+                guard let owner = entry.episodeNoteOwner else { return false }
+                let textsBySeason = EpisodeNoteSearchText.textsBySeason(of: owner)
+                let matches: ([String]) -> Bool = { $0.contains { $0.contains(lowercasedQuery) } }
+                guard let seasonNumber = entry.type.seasonNumber else {
+                    return textsBySeason.values.contains(where: matches)
+                }
+                return textsBySeason[seasonNumber].map(matches) ?? false
+            },
+            // Priority 8: Date matches
             { entry in
                 guard let onAirDate = entry.onAirDate else { return false }
                 return dateFormatter.string(from: onAirDate).lowercased().contains(lowercasedQuery)
             }
         ]
+    }
+}
+
+/// Lowercased episode-note text per note owner, kept across searches.
+///
+/// Mac Find re-filters the library on every view update, and `AnimeEntry` caches only the last
+/// decoded notes, so decoding on every pass would repeat work for every series with notes.
+/// An entry is rebuilt when its stored notes change.
+@MainActor
+fileprivate enum EpisodeNoteSearchText {
+    private struct Cached {
+        let data: Data
+        let textsBySeason: [Int: [String]]
+    }
+
+    private static var cache: [ObjectIdentifier: Cached] = [:]
+    /// Rows for deleted entries are never evicted individually; this bounds them.
+    private static let capacity = 4096
+
+    static func textsBySeason(of owner: AnimeEntry) -> [Int: [String]] {
+        guard let data = owner.episodeNotesData else { return [:] }
+        let key = ObjectIdentifier(owner)
+        // A reused identifier with different data simply rebuilds.
+        if let cached = cache[key], cached.data == data { return cached.textsBySeason }
+        let textsBySeason = Dictionary(
+            grouping: owner.storedEpisodeNotes.filter { !$0.isEmpty },
+            by: \.anchor.seasonNumber
+        ).mapValues { $0.map { $0.text.lowercased() } }
+        if cache.count >= capacity { cache.removeAll(keepingCapacity: true) }
+        cache[key] = Cached(data: data, textsBySeason: textsBySeason)
+        return textsBySeason
     }
 }

@@ -71,4 +71,27 @@ extension LibraryMetadataRefreshTests {
         #expect(service.results.map(\.tmdbID) == [500_002])
     }
 
+    @Test @MainActor func testLibrarySearchMatchesEpisodeNotesWithinTheirSeason() {
+        let series = AnimeEntry(name: "Series", type: .series, tmdbID: 500_010)
+        let seasonOne = AnimeEntry(
+            name: "Season 1", type: .season(seasonNumber: 1, parentSeriesID: 500_010), tmdbID: 500_011)
+        let seasonTwo = AnimeEntry(
+            name: "Season 2", type: .season(seasonNumber: 2, parentSeriesID: 500_010), tmdbID: 500_012)
+        seasonOne.parentSeriesEntry = series
+        seasonTwo.parentSeriesEntry = series
+        seasonOne.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 3), text: "The Lighthouse twist")
+        seasonTwo.updateEpisodeNote(at: .init(seasonNumber: 2, episodeNumber: 1), text: "Deleted thought")
+        seasonTwo.updateEpisodeNote(at: .init(seasonNumber: 2, episodeNumber: 1), text: "")
+
+        let lighthouse = LibrarySearchService.matcher(for: "lighthouse")
+        #expect([series, seasonOne, seasonTwo].filter(lighthouse) == [series, seasonOne])
+
+        // Search text is cached across queries; an edit must invalidate it.
+        seasonOne.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 3), text: "The harbor twist")
+        #expect([series, seasonOne, seasonTwo].filter(LibrarySearchService.matcher(for: "lighthouse")).isEmpty)
+        #expect(
+            [series, seasonOne, seasonTwo].filter(LibrarySearchService.matcher(for: "harbor")) == [series, seasonOne])
+        #expect([series, seasonOne, seasonTwo].filter(LibrarySearchService.matcher(for: "deleted")).isEmpty)
+    }
+
 }
