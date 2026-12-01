@@ -101,8 +101,10 @@ struct AiringReminderOffsetSummary: View {
                         .accessibilityLabel(Text("Cancel"))
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
+                        Button {
                             saveTiming(useDefault: useDefault)
+                        } label: {
+                            SheetConfirmLabel()
                         }
                         .disabled(airingReminders.isRefreshing)
                     }

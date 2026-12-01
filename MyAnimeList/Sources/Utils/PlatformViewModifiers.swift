@@ -236,6 +236,20 @@ struct SheetCloseLabel: View {
     }
 }
 
+/// Label for a sheet's save button: a checkmark on iOS, and the text button macOS sheets use.
+struct SheetConfirmLabel: View {
+    var title: LocalizedStringResource = "Save"
+
+    var body: some View {
+        #if os(macOS)
+            Text(title)
+        #else
+            Image(systemName: "checkmark")
+                .accessibilityLabel(Text(title))
+        #endif
+    }
+}
+
 extension View {
     /// A menu whose label draws its own chevron. macOS would add a second indicator.
     @ViewBuilder func customLabeledMenu() -> some View {
