@@ -26,6 +26,7 @@ import SwiftUI
         let deleteSelectedEntries: () -> Void
         let openProfileSettings: () -> Void
         let openCategoryManager: () -> Void
+        let openAiringTimeline: () -> Void
 
         @ToolbarContentBuilder
         var body: some ToolbarContent {
@@ -139,6 +140,12 @@ import SwiftUI
                     if supportsMultiSelection {
                         LibrarySelectButton(action: enterMultiSelection)
                     }
+                }
+                ToolbarItem(placement: .platformTrailing) {
+                    Button(action: openAiringTimeline) {
+                        Image(systemName: "calendar.badge.clock")
+                    }
+                    .accessibilityLabel(Text("Airing Timeline"))
                 }
                 ToolbarItem(placement: .platformTrailing) {
                     LibraryProfileSettingsButton(action: openProfileSettings)

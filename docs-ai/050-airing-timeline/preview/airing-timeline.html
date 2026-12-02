@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AniShelf · 最近播出</title>
+    <link rel="stylesheet" href="airing-timeline.css" />
+  </head>
+  <body data-platform="iphone" data-theme="light">
+    <div class="page">
+      <header class="board-bar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3.2" y="5" width="17.6" height="15.8" rx="4.2" />
+              <path d="M7.6 2.8v4M16.4 2.8v4M3.2 9.4h17.6" />
+              <path d="M12 12.4v3.2l2.1 1.2" />
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <strong>AniShelf</strong>
+            <small>Feature 046 · Prototype · 示意数据</small>
+          </span>
+        </div>
+
+        <div class="board-controls">
+          <div class="seg" role="group" aria-label="预览设备">
+            <button type="button" data-platform-choice="iphone" aria-pressed="true">iPhone</button>
+            <button type="button" data-platform-choice="ipad" aria-pressed="false">iPad</button>
+            <button type="button" data-platform-choice="mac" aria-pressed="false">Mac</button>
+          </div>
+          <div class="seg" role="group" aria-label="外观">
+            <button type="button" data-theme-choice="light" aria-pressed="true">浅色</button>
+            <button type="button" data-theme-choice="dark" aria-pressed="false">深色</button>
+          </div>
+          <span class="hint">iPhone / iPad 右上角 · Mac 侧边栏</span>
+        </div>
+      </header>
+
+      <main class="board">
+        <aside class="notes">
+          <p class="eyebrow">LIBRARY · NEXT 7 DAYS</p>
+          <h1>最近播出，<br /><em>抬眼就能看见。</em></h1>
+          <p class="intro">
+            把资料库中正在更新的作品收进一张按天排列的时间表。iPhone / iPad 从右上角打开，Mac 从侧边栏的专门 Tab 进入；它只负责“看见”，不会替你订阅通知。
+          </p>
+
+          <div class="points">
+            <article>
+              <span class="point-index">01</span>
+              <div>
+                <h2>纵向时间表</h2>
+                <p>未来 7 天按日期分组，今天与明天使用相对标签。开启历史后，可在今天之前回看前 3 天或前 7 天。</p>
+              </div>
+            </article>
+            <article>
+              <span class="point-index">02</span>
+              <div>
+                <h2>铃铛是状态，不是入口</h2>
+                <p>只有你主动开启提醒的作品才带铃铛；时间表本身不会创建任何通知。</p>
+              </div>
+            </article>
+            <article>
+              <span class="point-index">03</span>
+              <div>
+                <h2>下一集，像 TMDB 那样展开</h2>
+                <p>剧照、标题、简介与集数；缺少当前语言时回退原产地语言，再缺则只保留时间。</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="state-card">
+            <p class="state-title">数据状态</p>
+            <div class="state-row">
+              <span class="state-chip green">TVmaze 确认</span>
+              <span>精确到分钟的播出时间，可开启提醒。</span>
+            </div>
+            <div class="state-row">
+              <span class="state-chip amber">TMDB 预计</span>
+              <span>只有日期；不排具体时间，也不允许通知。</span>
+            </div>
+            <div class="state-row">
+              <span class="state-chip blue">原文回退</span>
+              <span>缺少当前语言时，显示原产地语言的标题与简介。</span>
+            </div>
+            <div class="state-row">
+              <span class="state-chip gray">仅时间</span>
+              <span>没有可用的 TMDB 剧集资料时，只显示播出时间。</span>
+            </div>
+          </div>
+
+          <p class="research">
+            <strong>研究结论</strong>
+            现有提醒不是只读 TMDB 日期：TMDB 负责门控与剧集内容，TVmaze 提供精确
+            <code>airstamp</code>，两者不一致时界面会标记。
+          </p>
+        </aside>
+
+        <section class="stage" aria-label="设备预览">
+          <div class="device-stack">
+            <div class="device-wrap">
+            <div class="device">
+              <div class="device-screen">
+                <div class="app">
+                  <div class="ambient" aria-hidden="true">
+                    <img class="ambient-a" src="../assets/poster-kimi.jpg" alt="" />
+                    <img class="ambient-b" src="../assets/poster-ojiisan.jpg" alt="" />
+                    <img class="ambient-c" src="../assets/poster-anohana.jpg" alt="" />
+                    <img class="ambient-d" src="../assets/poster-tensei.jpg" alt="" />
+                  </div>
+                  <div class="app-shade" aria-hidden="true"></div>
+
+                  <div class="status-bar">
+                    <span class="status-time">22:08</span>
+                    <svg class="island" viewBox="0 0 126 36" aria-hidden="true">
+                      <rect width="126" height="36" rx="18" fill="#050505" />
+                      <circle cx="96" cy="18" r="5" fill="#15171c" />
+                      <circle cx="96" cy="18" r="2.2" fill="#263247" />
+                    </svg>
+                    <span class="status-icons" aria-hidden="true">
+                      <svg viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" /><rect x="5" y="5" width="3" height="7" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" /></svg>
+                      <svg viewBox="0 0 16 12"><path d="M8 11.2 6.1 9.1a2.8 2.8 0 0 1 3.8 0L8 11.2Zm0-3.6a5.6 5.6 0 0 0-3.9 1.5L2.7 7.7a7.7 7.7 0 0 1 10.6 0l-1.4 1.4A5.6 5.6 0 0 0 8 7.6Zm0-3.7a9.4 9.4 0 0 0-6.5 2.6L0 5.1a11.5 11.5 0 0 1 16 0l-1.5 1.4A9.4 9.4 0 0 0 8 3.9Z" /></svg>
+                      <svg viewBox="0 0 25 12"><rect x="0.5" y="0.8" width="21" height="10.4" rx="3" stroke="currentColor" stroke-opacity=".45" fill="none" /><rect x="2.3" y="2.6" width="17.4" height="6.8" rx="1.6" /><path d="M23.5 4.2v3.6a2 2 0 0 0 0-3.6Z" /></svg>
+                    </span>
+                  </div>
+
+                  <header class="app-bar">
+                    <div class="traffic" aria-hidden="true">
+                      <span class="red"></span><span class="yellow"></span><span class="green"></span>
+                    </div>
+                    <div class="app-title">
+                      <span class="app-count">131</span>
+                      <span class="app-unit">部动画</span>
+                    </div>
+                    <div class="app-actions">
+                      <button type="button" class="bar-text">选择</button>
+                      <button type="button" class="bar-icon" aria-label="筛选">
+                        <svg viewBox="0 0 24 24" class="icon">
+                          <path d="M4 7h9M17 7h3M4 17h4M12 17h8" />
+                          <circle cx="15" cy="7" r="2.2" />
+                          <circle cx="10" cy="17" r="2.2" />
+                        </svg>
+                      </button>
+                      <button type="button" class="bar-icon schedule-button" id="scheduleButton" aria-label="最近播出，今天 2 集" aria-expanded="true">
+                        <svg viewBox="0 0 24 24" class="icon calendar-icon" aria-hidden="true">
+                          <rect x="3" y="4.7" width="18" height="16.3" rx="4" />
+                          <path d="M7.5 2.8v4M16.5 2.8v4M3 9.4h18" />
+                          <circle cx="17.2" cy="16.9" r="4.15" class="clock-face" />
+                          <path d="M17.2 15v2.1l1.45.85" />
+                        </svg>
+                        <span class="entry-badge">2</span>
+                      </button>
+                    </div>
+                  </header>
+
+                  <div class="app-body">
+                    <aside class="sidebar" aria-label="资料库导航">
+                      <p class="side-heading">浏览</p>
+                      <button type="button" class="side-item side-item-view is-active" data-mac-view="library">
+                        <span class="side-item-label">
+                          <svg viewBox="0 0 24 24" class="icon"><rect x="4" y="4" width="6" height="6" rx="1.6" /><rect x="14" y="4" width="6" height="6" rx="1.6" /><rect x="4" y="14" width="6" height="6" rx="1.6" /><rect x="14" y="14" width="6" height="6" rx="1.6" /></svg>
+                          资料库
+                        </span>
+                        <b>131</b>
+                      </button>
+                      <button type="button" class="side-item side-item-view" data-mac-view="timeline">
+                        <span class="side-item-label">
+                          <svg viewBox="0 0 24 24" class="icon"><rect x="3" y="4.7" width="18" height="16.3" rx="4" /><path d="M7.5 2.8v4M16.5 2.8v4M3 9.4h18" /><path d="M12 12.6v3.1l2 1.2" /></svg>
+                          最近播出
+                        </span>
+                        <b>2</b>
+                      </button>
+                      <div class="side-rule"></div>
+                      <p class="side-heading">状态</p>
+                      <button type="button" class="side-item"><span>在看</span><b>9</b></button>
+                      <button type="button" class="side-item"><span>想看</span><b>12</b></button>
+                      <button type="button" class="side-item"><span>已看</span><b>98</b></button>
+                      <button type="button" class="side-item"><span>搁置</span><b>8</b></button>
+                      <button type="button" class="side-item"><span>放弃</span><b>4</b></button>
+                      <p class="side-heading side-heading-secondary">分类</p>
+                      <button type="button" class="side-item"><span>本季新番</span><b>9</b></button>
+                      <button type="button" class="side-item"><span>剧场版</span><b>7</b></button>
+                    </aside>
+
+                    <main class="library">
+                      <div class="library-view" id="libraryView">
+                        <div class="library-heading">
+                          <h2>正在追</h2>
+                          <span>9 部</span>
+                        </div>
+                        <div class="poster-grid" id="posterGrid"></div>
+                      </div>
+
+                      <section class="mac-timeline" id="macTimelineView" hidden aria-label="最近播出">
+                        <header class="mac-timeline-head">
+                          <div class="mac-title-block">
+                            <p class="mac-kicker" id="macKicker">资料库 · 接下来 7 天</p>
+                            <h1>最近播出</h1>
+                            <p class="mac-sub"><span id="macDateRange">12月6日 – 12月12日</span> · <span id="macWorkCount">8</span> 部作品</p>
+                          </div>
+                          <div class="mac-head-actions">
+                            <button type="button" class="history-chip" id="macHistoryChip" hidden>
+                              <svg viewBox="0 0 24 24" class="icon"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+                              <span id="macHistoryChipLabel">前 3 天历史</span>
+                            </button>
+                            <button type="button" class="panel-icon" id="macSettingsButton" aria-label="时间表设置" aria-expanded="false">
+                              <svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="12" r="3.2" /><path d="M19.2 13.4a7.7 7.7 0 0 0 0-2.8l2-1.5-2-3.4-2.4 1a7.9 7.9 0 0 0-2.4-1.4L14 2.7h-4l-.4 2.6a7.9 7.9 0 0 0-2.4 1.4l-2.4-1-2 3.4 2 1.5a7.7 7.7 0 0 0 0 2.8l-2 1.5 2 3.4 2.4-1a7.9 7.9 0 0 0 2.4 1.4l.4 2.6h4l.4-2.6a7.9 7.9 0 0 0 2.4-1.4l2.4 1 2-3.4-2-1.5Z" /></svg>
+                            </button>
+                            <button type="button" class="panel-icon" id="macManageButton" aria-label="管理提醒">
+                              <svg viewBox="0 0 24 24" class="icon"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+                              <span class="manage-count" id="macManageCount">2</span>
+                            </button>
+                          </div>
+                        </header>
+
+                        <div class="mac-body">
+                          <div class="mac-main-column">
+                            <nav class="week mac-week" id="macWeek" aria-label="选择日期"></nav>
+                            <div class="mac-list-scroll" id="macTimelineScroll">
+                              <div class="mac-list" id="macTimelineList"></div>
+                            </div>
+                          </div>
+                          <aside class="mac-detail" id="macDetail" aria-live="polite"></aside>
+                        </div>
+                        <p class="mac-source">示意数据 · 时间来自 TVmaze（如有）· 剧集内容来自 TMDB · 铃铛表示已开启提醒</p>
+                      </section>
+                    </main>
+                  </div>
+
+                  <div class="app-dock" aria-hidden="true">
+                    <span class="dock-square">
+                      <svg viewBox="0 0 24 24" class="icon"><rect x="4" y="4" width="6" height="6" rx="1.6" /><rect x="14" y="4" width="6" height="6" rx="1.6" /><rect x="4" y="14" width="6" height="6" rx="1.6" /><rect x="14" y="14" width="6" height="6" rx="1.6" /></svg>
+                    </span>
+                    <span class="dock-pill">
+                      <svg viewBox="0 0 24 24" class="icon"><path d="M4 7h16M7 12h10M10 17h4" /></svg>
+                      <span>全部</span>
+                      <svg viewBox="0 0 24 24" class="icon"><path d="M8 9l4-4 4 4M8 15l4 4 4-4" /></svg>
+                    </span>
+                    <span class="dock-circle">
+                      <svg viewBox="0 0 24 24" class="icon"><circle cx="10.8" cy="10.8" r="6.3" /><path d="M15.4 15.4 20 20" /></svg>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="scrim" id="scrim"></div>
+
+                <section class="popover" id="popover" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+                  <header class="panel-head">
+                    <div class="panel-heading">
+                      <p class="panel-kicker" id="panelKicker">资料库 · 接下来 7 天</p>
+                      <h2 id="panelTitle">最近播出</h2>
+                      <p class="panel-sub"><span id="dateRange">12月6日 – 12月12日</span> · <span id="workCount">8</span> 部作品</p>
+                      <button type="button" class="history-chip" id="historyChip" hidden>
+                        <svg viewBox="0 0 24 24" class="icon"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+                        <span id="historyChipLabel">前 3 天历史</span>
+                      </button>
+                    </div>
+                    <div class="panel-actions">
+                      <button type="button" class="panel-icon" id="manageButton" aria-label="管理提醒">
+                        <svg viewBox="0 0 24 24" class="icon"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+                        <span class="manage-count" id="manageCount">2</span>
+                      </button>
+                      <button type="button" class="panel-icon" id="timelineSettingsButton" aria-label="时间表设置" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="12" r="3.2" /><path d="M19.2 13.4a7.7 7.7 0 0 0 0-2.8l2-1.5-2-3.4-2.4 1a7.9 7.9 0 0 0-2.4-1.4L14 2.7h-4l-.4 2.6a7.9 7.9 0 0 0-2.4 1.4l-2.4-1-2 3.4 2 1.5a7.7 7.7 0 0 0 0 2.8l-2 1.5 2 3.4 2.4-1a7.9 7.9 0 0 0 2.4 1.4l.4 2.6h4l.4-2.6a7.9 7.9 0 0 0 2.4-1.4l2.4 1 2-3.4-2-1.5Z" /></svg>
+                      </button>
+                      <button type="button" class="panel-icon" id="closeButton" aria-label="关闭最近播出">
+                        <svg viewBox="0 0 24 24" class="icon"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+                      </button>
+                    </div>
+                  </header>
+
+                  <nav class="week" id="week" aria-label="选择日期"></nav>
+
+                  <div class="panel-scroll" id="panelScroll">
+                    <div id="timeline"></div>
+                    <div class="scroll-fade" aria-hidden="true"></div>
+                  </div>
+
+                  <footer class="panel-foot">
+                    <div class="foot-row">
+                      <span class="legend"><svg viewBox="0 0 24 24" class="icon"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>铃铛 = 已开启提醒 · <b id="bellCount">2</b> 部</span>
+                      <button type="button" class="manage-link" id="manageLink">管理提醒</button>
+                    </div>
+                    <p class="source-caption">示意数据 · 时间来自 TVmaze（如有）· 剧集内容来自 TMDB</p>
+                  </footer>
+
+                </section>
+
+                <div class="settings-dismiss" id="settingsDismiss"></div>
+                <section class="timeline-settings" id="timelineSettings" role="dialog" aria-labelledby="settingsTitle">
+                  <header class="settings-head">
+                    <div>
+                      <p class="settings-kicker">TIMELINE</p>
+                      <h2 id="settingsTitle">时间表设置</h2>
+                    </div>
+                    <button type="button" class="panel-icon" id="settingsClose" aria-label="关闭设置">
+                      <svg viewBox="0 0 24 24" class="icon"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+                    </button>
+                  </header>
+                  <p class="settings-copy">在“今天”之前显示已播出的剧集，方便回看。</p>
+                  <div class="settings-toggle-row">
+                    <div>
+                      <b>显示历史播出</b>
+                      <span>今天之前，前 3 天或前 7 天</span>
+                    </div>
+                    <button type="button" class="switch" id="historyToggle" role="switch" aria-checked="false"><span></span></button>
+                  </div>
+                  <div class="settings-range" id="historyRange">
+                    <span>历史范围</span>
+                    <div class="range-options">
+                      <button type="button" data-history-option="3">前 3 天</button>
+                      <button type="button" data-history-option="7">前 7 天</button>
+                    </div>
+                  </div>
+                  <p class="settings-note">仅影响时间表，不会更改或自动开启任何提醒。</p>
+                </section>
+                <div class="toast" id="toast" role="status" aria-live="polite"></div>
+              </div>
+            </div>
+            </div>
+            <p class="device-caption"><span id="deviceCaption">iPhone · 390 × 844</span><span>浅色外观 · 示意数据</span></p>
+          </div>
+        </section>
+
+        <aside class="board-aside">
+          <p class="aside-kicker">Presentation</p>
+          <div class="platform-list">
+            <div><span>iPhone</span><small>top-right overlay · scrim</small></div>
+            <div><span>iPad</span><small>anchored popover · no scrim</small></div>
+            <div><span>Mac</span><small>dedicated sidebar tab · history 3/7</small></div>
+          </div>
+
+          <div class="aside-rule"></div>
+
+          <p class="aside-kicker">Data flow</p>
+          <ol class="data-flow">
+            <li><b>TMDB</b><span>identity, eligibility, localized episode content</span></li>
+            <li><b>TVmaze</b><span>exact airstamp via the TVDB / IMDb bridge</span></li>
+            <li><b>Reminders</b><span>opt-in only; device-local, one-shot</span></li>
+          </ol>
+
+          <p class="aside-note">原型使用示意数据，未改动生产代码。时间与语言回退规则按现有接口设计。</p>
+        </aside>
+      </main>
+    </div>
+
+    <script src="airing-timeline.js"></script>
+  </body>
+</html>

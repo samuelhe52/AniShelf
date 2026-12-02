@@ -96,6 +96,7 @@
         }
 
         func applicationDidFinishLaunching(_ notification: Notification) {
+            AiringEpisodeNotification.register()
             NSApplication.shared.registerForRemoteNotifications()
         }
 
@@ -138,6 +139,15 @@
     }
 
     extension LibrarySyncNotificationBridge {
+        nonisolated func openAiringEpisodeDetails(
+            route: AiringEpisodeNotificationRoute,
+            response: UNNotificationResponse
+        ) async {
+            // The Mac timeline page is not implemented yet; keep the notification useful by
+            // opening the containing library entry.
+            await openAiringReminder(entryIdentityRawID: route.entryIdentityRawID, response: response)
+        }
+
         nonisolated func openAiringReminder(
             entryIdentityRawID: String,
             response: UNNotificationResponse

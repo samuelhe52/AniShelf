@@ -16,6 +16,7 @@ import SwiftUI
         @State private var showRemoveAllConfirmation = false
         @State private var showReminderManagement = false
         @State private var isRefreshFeedbackVisible = false
+        @AppStorage(.airingReminderShowEpisodeSynopsis) private var showEpisodeSynopsis = false
 
         var body: some View {
             LibraryProfileSettingsGroup(
@@ -61,6 +62,18 @@ import SwiftUI
                     }
                     .customLabeledMenu()
                     .disabled(airingReminders.isRefreshing)
+                }
+
+                LibraryProfileSettingsToggleRow(
+                    title: "Show Episode Synopsis in Notifications",
+                    subtitle: "Off by default to avoid spoilers or untranslated text. Long-pressing a notification always opens the full episode details.",
+                    isOn: $showEpisodeSynopsis,
+                    tint: LibraryProfileSettingsDestination.reminders.tint
+                )
+                .onChange(of: showEpisodeSynopsis) {
+                    Task {
+                        await AiringReminderCoordinator.shared.refreshAll()
+                    }
                 }
 
                 remindersManagementButton

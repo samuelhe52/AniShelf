@@ -38,6 +38,11 @@ extension String {
     static let airingReminderDefaultTimingOffsetMinutes = "AiringReminderDefaultTimingOffsetMinutes"
     static let legacyAiringReminderLeadTimeMinutes = "AiringReminderLeadTimeMinutes"
     static let airingReminderWarning = "AiringReminderWarning"
+    static let airingReminderShowEpisodeSynopsis = "AiringReminderShowEpisodeSynopsis"
+    // Device-local timeline presentation. Not backed up or synced.
+    static let airingTimelineHistoryDays = "AiringTimelineHistoryDays"
+    // Device-local AI preference; translations are cached separately on this device.
+    static let airingTimelineEpisodeTranslationEnabled = "AiringTimelineEpisodeTranslationEnabled"
     static let libraryPosterProgressBarOverlayEnabled = "LibraryPosterProgressBarOverlayEnabled"
     static let libraryHideDroppedByDefault = "LibraryHideDroppedByDefault"
     static let libraryDefaultWatchStatus = "LibraryDefaultWatchStatus"
