@@ -1335,7 +1335,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lldエピソード"
+            "value" : "%lld話"
           }
         },
         "zh-Hans" : {

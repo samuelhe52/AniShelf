@@ -11,6 +11,7 @@
 | 2026-12-04 | At the maintainer's request, Claude Code set the maximum turn to 45° portrait and 42° landscape. Layout-policy tests pass, and a portrait simulator screenshot was checked. | Committed with this record |
 | 2026-12-04 | Claude Code hid the poster badges when the card is narrower than 180 pt (`Layout.showsPosterBadges`; the landscape shelf card is about 107 pt) and tightened the badge insets for the small corner radius: one 10 pt inset for the dot and score, and the favorite's 34 pt tap frame sits in the corner so the heart lines up with the dot. | Committed with this record |
 | 2026-12-04 | Maintainer accepted the result and asked for the commit. | Committed with this record |
+| 2026-12-04 | Follow-ups [002](002-visualeffect-transforms.md) (render-only transforms), [003](003-watch-dates-header.md) (watch dates header) and [004](004-gallery-style-choice.md) (classic or carousel). The Japanese `%lld episodes` became `%lld話`, matching the caption and the rest of the app. | `83264eeb`, `683770a6`, `1a99fa91`, this commit |
 
 ## Outcome and current state (as of 2026-12-04)
 
@@ -105,5 +106,6 @@ Not run: a physical device, and any scroll benchmark.
 - **Scroll smoothness on a device.** Resolved in part by
   [002](002-visualeffect-transforms.md), which removed per-frame card body runs. No
   device run or hitch measurement has been made.
-- **Website.** The light and dark Gallery screenshots in `../anishelf-site` will be
-  out of date once this ships.
+- **Website.** The marketing Gallery screenshots were recaptured with the carousel
+  (`1571852a`). `../anishelf-site` has the new images and updated copy locally; it is
+  not committed or deployed yet. The site does not mention Gallery Style.
