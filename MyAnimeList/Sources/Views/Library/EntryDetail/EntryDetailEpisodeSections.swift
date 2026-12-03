@@ -291,20 +291,28 @@ struct EpisodePreviewCard: View {
     let card: EntryDetailEpisodeCard
     let context: EpisodePreviewContext
     var entry: AnimeEntry? = nil
+    var onDismiss: (() -> Void)? = nil
+    @Binding private var containerWidth: CGFloat
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(EntryDetailSession.self) private var session: EntryDetailSession?
     @State private var previewModel = EpisodePreviewViewModel()
     @State private var translation: AiringTimelineTranslationModel?
     @State private var noteDraft: String
     @State private var showsCredits = false
-    @State private var availableWidth: CGFloat = 0
 
-    init(card: EntryDetailEpisodeCard, context: EpisodePreviewContext, entry: AnimeEntry? = nil) {
+    init(
+        card: EntryDetailEpisodeCard,
+        context: EpisodePreviewContext,
+        entry: AnimeEntry? = nil,
+        containerWidth: Binding<CGFloat>,
+        onDismiss: (() -> Void)? = nil
+    ) {
         self.card = card
         self.context = context
         self.entry = entry
+        self.onDismiss = onDismiss
+        _containerWidth = containerWidth
         let anchor = EpisodeNoteAnchor(
             seasonNumber: context.seasonNumber,
             episodeNumber: card.episodeNumber
@@ -351,7 +359,6 @@ struct EpisodePreviewCard: View {
                     .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(widthReader)
         }
     #else
         private var macBody: some View {
@@ -368,7 +375,6 @@ struct EpisodePreviewCard: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(widthReader)
         }
     #endif
 
@@ -378,7 +384,11 @@ struct EpisodePreviewCard: View {
 
             Button {
                 saveNoteIfNeeded()
-                dismiss()
+                if let onDismiss {
+                    onDismiss()
+                } else {
+                    dismiss()
+                }
             } label: {
                 Text("Done")
                     .font(.subheadline.weight(.semibold))
@@ -413,21 +423,7 @@ struct EpisodePreviewCard: View {
     // MARK: - Rich episode card
 
     private var usesWideLayout: Bool {
-        #if os(iOS)
-            UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
-        #else
-            availableWidth >= 560
-        #endif
-    }
-
-    private var widthReader: some View {
-        GeometryReader { proxy in
-            Color.clear
-                .onAppear { availableWidth = proxy.size.width }
-                .onChange(of: proxy.size.width) { _, width in
-                    availableWidth = width
-                }
-        }
+        containerWidth >= 620
     }
 
     private var episodeCard: some View {

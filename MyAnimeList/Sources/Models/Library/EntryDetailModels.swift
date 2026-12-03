@@ -88,7 +88,7 @@ struct EpisodePreviewGuestRow: Identifiable, Equatable {
     let character: String?
 }
 
-struct EpisodePreviewContext {
+struct EpisodePreviewContext: Equatable {
     let seriesTMDbID: Int
     let seasonNumber: Int
     let language: Language

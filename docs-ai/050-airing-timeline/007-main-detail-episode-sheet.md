@@ -47,3 +47,12 @@ The season episode rows can render the TMDb episode overview beneath the date (t
 lines). This is controlled by **Settings → Tracking → Show Episode Synopsis** and is
 off by default, so the compact list and its note presentation stay unchanged unless
 the user opts in.
+
+## In-place presentation
+
+The preview is owned by the entry-detail page instead of each episode row. The row
+only sends a selection to the detail session; the page overlays the preview card and
+uses a single measured page-width binding. This removes a second modal presentation
+that could conflict with the library's inspector-to-sheet migration while a Stage
+Manager window is being resized. The card width switches between compact and wide
+layouts live, without dismissing the preview.

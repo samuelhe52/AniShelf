@@ -83,8 +83,6 @@ struct EpisodeRowView: View {
     let entry: AnimeEntry?
     @AppStorage(.episodeListOverviewEnabled) private var showsEpisodeOverview = false
     @State private var editingNote: EpisodeNoteAnchor?
-    @State private var editAfterPreview = false
-    @State private var showPreview = false
     @State private var previewHapticTrigger = false
     @State private var retainedNoteText: String?
     @State private var isNoteVisible = true
@@ -161,8 +159,7 @@ struct EpisodeRowView: View {
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(verbatim: accessibilityStatus))
         .previewTrigger(isEnabled: previewContext != nil) {
-            previewHapticTrigger.toggle()
-            showPreview = true
+            presentPreview()
         }
         .swipeActions(edge: .leading) {
             bookmarkAction.tint(.orange)
@@ -182,7 +179,7 @@ struct EpisodeRowView: View {
         #if os(macOS)
             .contextMenu {
                 if previewContext != nil {
-                    Button("Preview", systemImage: "eye") { showPreview = true }
+                    Button("Preview", systemImage: "eye") { presentPreview() }
                 }
                 bookmarkAction
                 if noteAnchor != nil {
@@ -192,7 +189,7 @@ struct EpisodeRowView: View {
                 }
             }
         #endif
-        // Long press stays the iOS preview gesture; the preview offers the note.
+        // The preview is presented by the detail page so resizing cannot tear down a nested sheet.
         .accessibilityActions {
             bookmarkAction
             if noteAnchor != nil {
@@ -212,17 +209,13 @@ struct EpisodeRowView: View {
                     .onAppear { isNoteEditorPresented = true }
             }
         }
-        .sheet(isPresented: $showPreview) {
-            if let previewContext {
-                EpisodePreviewCard(card: card, context: previewContext, entry: entry)
-                    #if os(iOS)
-                        .presentationDetents([.large])
-                        .presentationDragIndicator(.visible)
-                        .presentationCornerRadius(30)
-                    #endif
-                    .presentationBackground(Color.platformSystemGroupedBackground)
-            }
-        }
+
+    }
+
+    private func presentPreview() {
+        previewHapticTrigger.toggle()
+        guard let previewContext, let session else { return }
+        session.episodePreview = EntryDetailEpisodePreview(card: card, context: previewContext)
     }
 
     private func updateNotePresentation(_ text: String?) {
