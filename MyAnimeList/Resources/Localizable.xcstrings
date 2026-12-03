@@ -52,6 +52,40 @@
         }
       }
     },
+    "Carousel" : {
+      "comment" : "Gallery style: posters turn toward the centered one.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カルーセル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轮播"
+          }
+        }
+      }
+    },
+    "Classic" : {
+      "comment" : "Gallery style: the original paging shelf.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クラシック"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经典"
+          }
+        }
+      }
+    },
     "Episode %lld note" : {
       "comment" : "Search match label: an episode note matched",
       "localizations" : {
@@ -65,6 +99,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第%lld集笔记"
+          }
+        }
+      }
+    },
+    "Gallery Style" : {
+      "comment" : "Settings menu that picks the Gallery's look.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ギャラリーのスタイル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库样式"
           }
         }
       }

@@ -20,6 +20,7 @@ import SwiftUI
         @Environment(LibraryBrowseScope.self) var scope
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
+        @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
         @Environment(AppReviewPromptController.self) var appReview
 
         @State var interaction = LibraryEntryInteractionState()
@@ -364,14 +365,27 @@ import SwiftUI
             switch libraryViewStyle {
             case .gallery:
                 LibraryEntryPage(id: .gallery, layoutIDs: layoutIDs) {
-                    LibraryGalleryView(
-                        bookmark: browse.bookmark,
-                        scrollInputs: scrollInputs,
-                        displayIDs: layoutIDs,
-                        detailActions: detailActions
-                    )
-                    .scenePadding(verticalSizeClass == .compact ? [] : .vertical)
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    switch galleryStyle {
+                    case .carousel:
+                        LibraryGalleryView(
+                            bookmark: browse.bookmark,
+                            scrollInputs: scrollInputs,
+                            displayIDs: layoutIDs,
+                            detailActions: detailActions
+                        )
+                        // The landscape shelf needs the full height.
+                        .scenePadding(verticalSizeClass == .compact ? [] : .vertical)
+                        .ignoresSafeArea(.keyboard, edges: .bottom)
+                    case .classic:
+                        LibraryClassicGalleryView(
+                            bookmark: browse.bookmark,
+                            scrollInputs: scrollInputs,
+                            displayIDs: layoutIDs,
+                            detailActions: detailActions
+                        )
+                        .scenePadding(.vertical)
+                        .ignoresSafeArea(.keyboard, edges: .bottom)
+                    }
                 }
             case .list:
                 LibraryEntryPage(id: .list, layoutIDs: layoutIDs) {

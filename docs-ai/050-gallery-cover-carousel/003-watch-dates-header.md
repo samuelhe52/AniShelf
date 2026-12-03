@@ -25,7 +25,7 @@ next to that picker.
   practice the landscape iPhone shelf hides it, and portrait and iPad show it. The
   wide-or-narrow decision uses the full height, so reserving the header never flips
   the arrangement. The reserve is a `@ScaledMetric`, so it grows with Dynamic Type.
-- **Setting.** "Show Watch Dates" (`LibraryGalleryWatchDatesEnabled`, default on)
+- **Setting.** "Show Watch Dates" (`LibraryGalleryWatchDatesEnabled`, default on at first; changed to off in [004](004-gallery-style-choice.md))
   sits in Settings › Appearance › Library on iOS. It is included in backups and
   CloudKit sync, like the other library display preferences.
 

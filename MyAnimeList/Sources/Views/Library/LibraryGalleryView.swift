@@ -16,7 +16,7 @@ import SwiftUI
         @Environment(LibraryBrowseScope.self) private var scope
         @Environment(LibraryEntryInteractionState.self) var interaction
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-        @AppStorage(.libraryGalleryWatchDatesEnabled) private var watchDatesEnabled = true
+        @AppStorage(.libraryGalleryWatchDatesEnabled) private var watchDatesEnabled = false
         /// Room for the `AnimeEntryDates` pill and its gap to the poster.
         @ScaledMetric(relativeTo: .caption2) private var watchDatesHeight: CGFloat = 72
         let bookmark: LibraryScrollBookmark
@@ -174,9 +174,6 @@ import SwiftUI
     fileprivate struct GalleryCaption: View {
         @AppStorage(.episodeProgressTrackingEnabled) private var tracksEpisodes = false
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-        @AppStorage(.libraryGalleryWatchDatesEnabled) private var watchDatesEnabled = true
-        /// Room for the `AnimeEntryDates` pill and its gap to the poster.
-        @ScaledMetric(relativeTo: .caption2) private var watchDatesHeight: CGFloat = 72
 
         let entry: AnimeEntry?
 

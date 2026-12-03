@@ -31,3 +31,16 @@ enum LibraryViewStyle: String, CaseIterable, Codable {
         }
     }
 }
+
+/// How the iOS Gallery looks: the perspective carousel or the classic paging shelf.
+enum LibraryGalleryStyle: String, CaseIterable {
+    case carousel
+    case classic
+
+    var nameResource: LocalizedStringResource {
+        switch self {
+        case .carousel: "Carousel"
+        case .classic: "Classic"
+        }
+    }
+}
