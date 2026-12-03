@@ -13,6 +13,7 @@ import SwiftUI
     import UIKit
 #endif
 
+
 @MainActor
 @Observable
 final class SeriesSeasonEpisodeLoader {
@@ -298,6 +299,7 @@ struct EpisodePreviewCard: View {
     @State private var translation: AiringTimelineTranslationModel?
     @State private var noteDraft: String
     @State private var showsCredits = false
+    @State private var availableWidth: CGFloat = 0
 
     init(card: EntryDetailEpisodeCard, context: EpisodePreviewContext, entry: AnimeEntry? = nil) {
         self.card = card
@@ -349,6 +351,7 @@ struct EpisodePreviewCard: View {
                     .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(widthReader)
         }
     #else
         private var macBody: some View {
@@ -365,6 +368,7 @@ struct EpisodePreviewCard: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(widthReader)
         }
     #endif
 
@@ -410,10 +414,20 @@ struct EpisodePreviewCard: View {
 
     private var usesWideLayout: Bool {
         #if os(iOS)
-            horizontalSizeClass == .regular || UIDevice.current.userInterfaceIdiom == .pad
+            UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
         #else
-            horizontalSizeClass == .regular
+            availableWidth >= 560
         #endif
+    }
+
+    private var widthReader: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { availableWidth = proxy.size.width }
+                .onChange(of: proxy.size.width) { _, width in
+                    availableWidth = width
+                }
+        }
     }
 
     private var episodeCard: some View {

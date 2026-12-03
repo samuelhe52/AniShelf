@@ -642,6 +642,7 @@ import TMDb
         @State private var showsWatchedConfirmation = false
         @State private var showsUnwatchedConfirmation = false
         @State private var markedWatched = false
+        @State private var availableWidth: CGFloat = 0
 
         init(item: AiringTimelineItem, onDismiss: (() -> Void)? = nil) {
             self.item = item
@@ -654,11 +655,20 @@ import TMDb
             )
         }
 
-        /// On an iPad the sheet can report a compact horizontal size class even though it is
-        /// a large page sheet. Use the device idiom as well so the still gets its compact,
-        /// side-by-side treatment instead of covering the whole sheet.
+        /// Use the measured sheet width rather than the device idiom so a narrow iPad
+        /// window keeps the compact phone layout instead of squeezing the wide card.
         private var usesWideLayout: Bool {
-            horizontalSizeClass == .regular || UIDevice.current.userInterfaceIdiom == .pad
+            UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
+        }
+
+        private var widthReader: some View {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { availableWidth = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, width in
+                        availableWidth = width
+                    }
+            }
         }
 
         var body: some View {
@@ -697,8 +707,8 @@ import TMDb
                     .frame(maxWidth: .infinity)
             }
             .background(Color(.systemGroupedBackground))
+            .background(widthReader)
             .presentationDetents([.large])
-            .presentationSizing(.page)
             .presentationDragIndicator(.visible)
             .presentationBackground(Color(.systemGroupedBackground))
             .alert(
@@ -759,11 +769,11 @@ import TMDb
         }
 
         private var topBarControlWidth: CGFloat {
-            horizontalSizeClass == .regular ? 88 : 64
+            usesWideLayout ? 88 : 64
         }
 
         private var topBarControlHeight: CGFloat {
-            horizontalSizeClass == .regular ? 46 : 36
+            usesWideLayout ? 46 : 36
         }
 
         private var topBar: some View {

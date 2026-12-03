@@ -217,7 +217,6 @@ struct EpisodeRowView: View {
                 EpisodePreviewCard(card: card, context: previewContext, entry: entry)
                     #if os(iOS)
                         .presentationDetents([.large])
-                        .presentationSizing(.page)
                         .presentationDragIndicator(.visible)
                         .presentationCornerRadius(30)
                     #endif
