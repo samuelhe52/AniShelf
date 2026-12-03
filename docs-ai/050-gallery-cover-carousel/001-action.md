@@ -29,12 +29,13 @@ otherwise the episode count. Movies show no episode text.
   fractional distance from center to the card's angle, scale, offset and opacity.
   It packs each card against the projected edges of the cards nearer the center, so
   the gaps stay equal at every point in a swipe. Cards beyond the visible count fade
-  out and stop receiving hits.
+  out and are parked far outside the viewport, so they never receive hits.
 - **Card.** `AnimeEntryCard` was rewritten as the Gallery carousel card. It is used
-  only by `LibraryGalleryView`. Each card reads its own position in a
-  `GeometryReader` against the named viewport coordinate space
-  (`LibraryGalleryLayoutPolicy.viewportSpace`), then applies `rotation3DEffect`,
-  `scaleEffect` and `.position` from the pose. The reflection reuses the poster
+  only by `LibraryGalleryView`. A `visualEffect` reads the card's layout position
+  against the named viewport coordinate space
+  (`LibraryGalleryLayoutPolicy.viewportSpace`) and applies `rotation3DEffect`,
+  `scaleEffect`, `offset` and `opacity` from the pose, so scrolling runs no card body
+  (corrected 2026-12-04; see [002](002-visualeffect-transforms.md)). The reflection reuses the poster
   image and has a gradient mask. It does not receive hits.
 - **Interaction.** The status, favorite, score and progress overlays are visible and
   hit-testable only on the centered card, and only when the card is at least 180 pt
@@ -63,8 +64,9 @@ Key files:
   simulator that cards transformed with `visualEffect`, including invisible ones,
   still received taps at their layout positions. It switched to a `GeometryReader`
   per card, with the pose applied in the view body, so hit testing follows what is
-  drawn. As a trade-off, each visible card's body is now re-evaluated on every
-  scroll frame. See Open questions.
+  drawn. That re-evaluated each visible card's body on every scroll frame. The
+  `visualEffect` approach was restored on 2026-12-04 once the actual cause was found;
+  see [002-visualeffect-transforms.md](002-visualeffect-transforms.md).
 - **Paging.** The plan left one-at-a-time versus free paging to experiment; the
   result uses `.alwaysByOne` in both orientations.
 - **Reused card type.** `AnimeEntryCard` was reshaped into the carousel card rather
@@ -103,8 +105,8 @@ Not run: a physical device, and any scroll benchmark.
 - **Caption customization (on hold).** The maintainer wants the caption's secondary
   line to be customizable, choosing among year, episode progress and start–end dates.
   How to expose that setting is undecided, so it is deliberately not implemented.
-- **Scroll cost.** The `GeometryReader` approach re-evaluates every visible card's
-  body during scrolling, about 11 cards in landscape. It was checked only by eye on
-  the simulator. A device check or a hitch measurement would confirm it.
+- **Scroll smoothness on a device.** Resolved in part by
+  [002](002-visualeffect-transforms.md), which removed per-frame card body runs. No
+  device run or hitch measurement has been made.
 - **Website.** The light and dark Gallery screenshots in `../anishelf-site` will be
   out of date once this ships.

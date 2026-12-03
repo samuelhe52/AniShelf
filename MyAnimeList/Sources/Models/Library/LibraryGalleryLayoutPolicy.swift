@@ -21,6 +21,7 @@ struct LibraryGalleryLayoutPolicy {
 
         /// Below this card width, such as on the landscape shelf, the badges crowd the poster.
         static let minimumBadgeCardWidth: CGFloat = 180
+        static let hiddenCardOffset: CGFloat = 10_000
 
         var reflectionHeight: CGFloat { cardSize.height * Self.reflectionFraction }
         var showsPosterBadges: Bool { cardSize.width >= Self.minimumBadgeCardWidth }
@@ -41,7 +42,10 @@ struct LibraryGalleryLayoutPolicy {
             let limit = CGFloat(visibleNeighbors)
             let opacity = 1 - min(max((magnitude - limit) * 2, 0), 1)
             guard opacity > 0 else {
-                return Pose(angle: 0, scale: 1, offset: 0, opacity: 0)
+                // A hidden card's layout slot lies under the visible neighbors, and a
+                // render-only transform cannot turn off its hit testing. Park it far
+                // outside the viewport so it never takes a touch.
+                return Pose(angle: 0, scale: 1, offset: side * Self.hiddenCardOffset, opacity: 0)
             }
 
             // At any scroll phase the innermost pair straddles the viewport center.

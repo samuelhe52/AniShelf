@@ -72,6 +72,7 @@ import SwiftUI
                             isCentered: currentEntryID == item.id,
                             layout: layout,
                             viewportWidth: size.width,
+                            slotHeight: size.height,
                             detailActions: detailActions,
                             onToggleFavorite: toggleFavorite,
                             onCenter: {
@@ -79,7 +80,6 @@ import SwiftUI
                                 withAnimation(.smooth) { currentEntryID = item.id }
                             }
                         )
-                        .frame(width: layout.slotWidth, height: size.height)
                     }
                 }
                 .scrollTargetLayout()

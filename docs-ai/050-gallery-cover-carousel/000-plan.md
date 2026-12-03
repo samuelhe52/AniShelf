@@ -110,3 +110,4 @@ would never rotate.
 ## Amendments
 
 - Updated 2026-12-04: implemented and accepted by the maintainer after visual passes. Per-card transforms use a `GeometryReader` instead of `visualEffect` so hit testing follows the drawn card — see [001-action.md](001-action.md#deviations-from-plan)
+- Updated 2026-12-04: per-card transforms moved back to `visualEffect`, with hidden cards parked outside the viewport so they take no touches; scrolling no longer re-runs card bodies — see [002-visualeffect-transforms.md](002-visualeffect-transforms.md)

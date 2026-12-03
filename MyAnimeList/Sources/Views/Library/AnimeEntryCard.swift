@@ -22,6 +22,7 @@ import SwiftUI
         let isCentered: Bool
         let layout: LibraryGalleryLayoutPolicy.Layout
         let viewportWidth: CGFloat
+        let slotHeight: CGFloat
         let detailActions: LibraryEntryDetailActions
         let onToggleFavorite: (AnimeEntry) -> Void
         let onCenter: () -> Void
@@ -35,33 +36,35 @@ import SwiftUI
         }
 
         var body: some View {
-            GeometryReader { slot in
-                let distance = distance(from: slot)
-                let pose = layout.pose(at: distance)
-                let anchor = UnitPoint(x: 0.5, y: layout.cardSize.height / 2 / max(1, layout.renderedHeight))
+            let anchor = UnitPoint(x: 0.5, y: layout.cardSize.height / 2 / max(1, layout.renderedHeight))
+            let layout = layout
+            let viewportWidth = viewportWidth
 
-                // A view transform moves the touch region with the poster. VisualEffect
-                // leaves unpainted neighbors able to intercept taps on the visible card.
-                VStack(spacing: LibraryGalleryLayoutPolicy.Layout.reflectionGap) {
-                    poster(overlayOpacity: Double(max(0, 1 - abs(distance) * 2)))
-                    reflection
-                }
-                .frame(width: layout.cardSize.width, height: layout.renderedHeight)
-                .rotation3DEffect(
-                    .radians(pose.angle), axis: (x: 0, y: 1, z: 0), anchor: anchor, perspective: layout.perspective
-                )
-                .scaleEffect(pose.scale, anchor: anchor)
-                .position(
-                    x: slot.size.width / 2 + pose.offset,
-                    y: slot.size.height / 2 + max(0, slot.size.height - layout.renderedHeight) * 0.32
-                )
-                .opacity(pose.opacity)
-                .allowsHitTesting(pose.opacity > 0)
-                .accessibilityHidden(true, isEnabled: pose.opacity == 0)
+            VStack(spacing: LibraryGalleryLayoutPolicy.Layout.reflectionGap) {
+                poster
+                reflection
             }
+            .frame(width: layout.cardSize.width, height: layout.renderedHeight)
+            // Render-only: scrolling updates no view state and runs no body. Hidden cards
+            // are parked outside the viewport (see `Layout.pose(at:)`), so the transformed
+            // posters are the only touch targets.
+            .visualEffect { content, proxy in
+                let pose = layout.pose(at: Self.distance(of: proxy, layout: layout, viewportWidth: viewportWidth))
+                return
+                    content
+                    .rotation3DEffect(
+                        .radians(pose.angle), axis: (x: 0, y: 1, z: 0), anchor: anchor,
+                        perspective: layout.perspective
+                    )
+                    .scaleEffect(pose.scale, anchor: anchor)
+                    .offset(x: pose.offset)
+                    .opacity(pose.opacity)
+            }
+            .offset(y: max(0, slotHeight - layout.renderedHeight) * 0.32)
+            .frame(width: layout.slotWidth, height: slotHeight)
         }
 
-        private func poster(overlayOpacity: Double) -> some View {
+        private var poster: some View {
             posterImage(loaded: $imageLoaded)
                 .overlay {
                     posterShape
@@ -74,10 +77,15 @@ import SwiftUI
                 }
                 .overlay {
                     if layout.showsPosterBadges {
+                        let layout = layout
+                        let viewportWidth = viewportWidth
                         decorations
                             .allowsHitTesting(isCentered)
                             .accessibilityHidden(!isCentered)
-                            .opacity(overlayOpacity)
+                            .visualEffect { content, proxy in
+                                let distance = Self.distance(of: proxy, layout: layout, viewportWidth: viewportWidth)
+                                return content.opacity(max(0, 1 - abs(distance) * 2))
+                            }
                     }
                 }
                 .contentShape(.contextMenuPreview, posterShape)
@@ -151,7 +159,13 @@ import SwiftUI
             }
         }
 
-        private func distance(from geometry: GeometryProxy) -> CGFloat {
+        /// The signed distance of the slot from the viewport center, in slots. Effects read
+        /// layout geometry, so the transforms applied to this card do not feed back into it.
+        nonisolated private static func distance(
+            of geometry: GeometryProxy,
+            layout: LibraryGalleryLayoutPolicy.Layout,
+            viewportWidth: CGFloat
+        ) -> CGFloat {
             (geometry.frame(in: .named(LibraryGalleryLayoutPolicy.viewportSpace)).midX - viewportWidth / 2)
                 / layout.slotWidth
         }
