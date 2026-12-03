@@ -18,12 +18,14 @@ struct LibraryProfileSmartFeaturesSettings: View {
     @State private var showsKeySaveFailure = false
     @State private var showsKeyRemovalFailure = false
     @State private var keyRemoval: AIBackend?
+    @AppStorage(.airingTimelineEpisodeTranslationEnabled) private var translateAiringTimeline = false
 
     private var tint: Color { LibraryProfileSettingsDestination.smartFeatures.tint }
 
     var body: some View {
         // One stack animates every card, so a card that grows or shrinks moves the ones below.
         LibraryProfileSettingsRows(alignment: .center, spacing: 16) {
+            translationSection
             backendSection
             ForEach(model.listedBackends.filter(\.isProvider), id: \.self) { backend in
                 providerSection(backend)
@@ -36,6 +38,42 @@ struct LibraryProfileSmartFeaturesSettings: View {
     }
 
     private static let stateAnimation = Animation.spring(response: 0.34, dampingFraction: 0.88)
+
+    // MARK: - Airing Timeline translation
+
+    private var translationSection: some View {
+        LibraryProfileSettingsGroup(
+            "Episode Translation",
+            subtitle: "Use Smart Features to translate airing-timeline episode titles and synopses into your anime-info language.",
+            systemImage: "translate",
+            tint: tint
+        ) {
+            LibraryProfileSettingsToggleRow(
+                title: "Translate Airing Timeline Episodes",
+                subtitle: "When TMDb returns another language, show a Translate button on the episode card. Translation only runs when you tap it.",
+                isOn: $translateAiringTimeline,
+                tint: tint
+            )
+
+            if translateAiringTimeline {
+                Text(
+                    "Uses the selected Smart Features backend. Only the episode title and synopsis are sent. Results are cached on this device and are not translated again unless you choose Translate Again."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                if model.activeBackend == nil {
+                    Label(
+                        "Configure a Smart Features backend to use translation.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                }
+            }
+        }
+    }
 
     // MARK: - Backend
 

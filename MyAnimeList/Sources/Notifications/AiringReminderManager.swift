@@ -137,11 +137,55 @@ enum AiringReminderManagerError: Error {
     case schedulingFailed
 }
 
+struct AiringReminderEpisodeContent: Equatable, Sendable {
+    let title: String?
+    let overview: String?
+    let stillPath: String?
+    let languageCode: String?
+}
+
 struct AiringReminderRequest: Equatable, Sendable {
     let identifier: String
     let title: String
+    let subtitle: String
     let body: String
     let subscriptionID: String
+    let episodeTitle: String?
+    let episodeOverview: String?
+    let episodeStillPath: String?
+    let episodeLanguageCode: String?
+
+    init(
+        identifier: String,
+        title: String,
+        subtitle: String = "",
+        body: String,
+        subscriptionID: String,
+        tvMazeShowID: Int,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+        airStamp: Date,
+        fireDate: Date,
+        episodeTitle: String? = nil,
+        episodeOverview: String? = nil,
+        episodeStillPath: String? = nil,
+        episodeLanguageCode: String? = nil
+    ) {
+        self.identifier = identifier
+        self.title = title
+        self.subtitle = subtitle
+        self.body = body
+        self.subscriptionID = subscriptionID
+        self.episodeTitle = episodeTitle
+        self.episodeOverview = episodeOverview
+        self.episodeStillPath = episodeStillPath
+        self.episodeLanguageCode = episodeLanguageCode
+        self.tvMazeShowID = tvMazeShowID
+        self.seasonNumber = seasonNumber
+        self.episodeNumber = episodeNumber
+        self.airStamp = airStamp
+        self.fireDate = fireDate
+    }
     let tvMazeShowID: Int
     /// TVMaze's season number for the scheduled episode; provider numbering is authoritative when
     /// TMDb and TVMaze use different season numbering.
@@ -212,6 +256,20 @@ struct SystemAiringReminderCenter: AiringReminderCenter {
         ]
         payload[AiringReminderPayloadKey.seasonNumber] = request.seasonNumber
         payload[AiringReminderPayloadKey.episodeNumber] = request.episodeNumber
+        if let episodeTitle = request.episodeTitle {
+            payload[AiringReminderPayloadKey.episodeTitle] = episodeTitle
+        }
+        if let overview = request.episodeOverview {
+            // Local notification payloads are size-limited; the card shows this preview and
+            // the app opens the complete synopsis.
+            payload[AiringReminderPayloadKey.overview] = String(overview.prefix(1_200))
+        }
+        if let stillPath = request.episodeStillPath {
+            payload[AiringReminderPayloadKey.stillPath] = stillPath
+        }
+        if let languageCode = request.episodeLanguageCode {
+            payload[AiringReminderPayloadKey.languageCode] = languageCode
+        }
         content.userInfo = payload
 
         try await center.add(
@@ -226,8 +284,17 @@ struct SystemAiringReminderCenter: AiringReminderCenter {
     static func notificationContent(for request: AiringReminderRequest) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = request.title
+        content.subtitle =
+            request.subtitle.isEmpty
+            ? AiringEpisodeNotification.subtitle(
+                seasonNumber: request.seasonNumber,
+                episodeNumber: request.episodeNumber,
+                airDate: request.airStamp
+            )
+            : request.subtitle
         content.body = request.body
         content.sound = .default
+        content.categoryIdentifier = AiringEpisodeNotification.categoryIdentifier
         return content
     }
 
@@ -269,13 +336,18 @@ struct SystemAiringReminderCenter: AiringReminderCenter {
         return AiringReminderRequest(
             identifier: request.identifier,
             title: request.content.title,
+            subtitle: request.content.subtitle,
             body: request.content.body,
             subscriptionID: subscriptionID,
             tvMazeShowID: tvMazeShowID,
             seasonNumber: payload[AiringReminderPayloadKey.seasonNumber] as? Int,
             episodeNumber: payload[AiringReminderPayloadKey.episodeNumber] as? Int,
             airStamp: Date(timeIntervalSince1970: airStampInterval),
-            fireDate: fireDate
+            fireDate: fireDate,
+            episodeTitle: payload[AiringReminderPayloadKey.episodeTitle] as? String,
+            episodeOverview: payload[AiringReminderPayloadKey.overview] as? String,
+            episodeStillPath: payload[AiringReminderPayloadKey.stillPath] as? String,
+            episodeLanguageCode: payload[AiringReminderPayloadKey.languageCode] as? String
         )
     }
 }
@@ -286,6 +358,10 @@ enum AiringReminderPayloadKey {
     static let seasonNumber = "seasonNumber"
     static let episodeNumber = "episodeNumber"
     static let airStamp = "airStamp"
+    static let episodeTitle = "episodeTitle"
+    static let overview = "overview"
+    static let stillPath = "stillPath"
+    static let languageCode = "languageCode"
 }
 
 actor AiringReminderManager {
@@ -312,6 +388,7 @@ actor AiringReminderManager {
     private let defaults: UserDefaults
     private let notificationCenter: any AiringReminderCenter
     private let fetchNextEpisode: @Sendable (Int) async throws -> TVMazeNextEpisodeAiring?
+    private let fetchEpisodeContent: @Sendable (String, Int?, Int?) async -> AiringReminderEpisodeContent?
     private let now: @Sendable () -> Date
     private var subscriptions: [String: AiringReminderSubscription]
 
@@ -319,6 +396,7 @@ actor AiringReminderManager {
         defaults: UserDefaults = .standard,
         notificationCenter: any AiringReminderCenter = SystemAiringReminderCenter(),
         tvMazeClient: TVMazeClient = TVMazeClient(),
+        fetchEpisodeContent: @escaping @Sendable (String, Int?, Int?) async -> AiringReminderEpisodeContent? = { _, _, _ in nil },
         now: @escaping @Sendable () -> Date = Date.init
     ) {
         Self.migrateLegacyDefaultTiming(in: defaults)
@@ -327,6 +405,7 @@ actor AiringReminderManager {
         self.fetchNextEpisode = { showID in
             try await tvMazeClient.show(id: showID)?.nextEpisodeAiring
         }
+        self.fetchEpisodeContent = fetchEpisodeContent
         self.now = now
         self.subscriptions = Self.loadSubscriptions(from: defaults)
     }
@@ -335,12 +414,14 @@ actor AiringReminderManager {
         defaults: UserDefaults,
         notificationCenter: any AiringReminderCenter,
         now: @escaping @Sendable () -> Date = Date.init,
-        fetchNextEpisode: @escaping @Sendable (Int) async throws -> TVMazeNextEpisodeAiring?
+        fetchNextEpisode: @escaping @Sendable (Int) async throws -> TVMazeNextEpisodeAiring?,
+        fetchEpisodeContent: @escaping @Sendable (String, Int?, Int?) async -> AiringReminderEpisodeContent? = { _, _, _ in nil }
     ) {
         Self.migrateLegacyDefaultTiming(in: defaults)
         self.defaults = defaults
         self.notificationCenter = notificationCenter
         self.fetchNextEpisode = fetchNextEpisode
+        self.fetchEpisodeContent = fetchEpisodeContent
         self.now = now
         self.subscriptions = Self.loadSubscriptions(from: defaults)
     }
@@ -696,12 +777,13 @@ actor AiringReminderManager {
                 && $0.fireDate > now()
                 && currentSubscription(for: $0) != nil
         }
-        let replacementRequests = candidates.values
-            .filter {
-                subscriptions[$0.subscription.id] == $0.subscription
-                    && !delayedSubscriptionIDs.contains($0.subscription.id)
-            }
-            .map(makeRequest)
+        var replacementRequests: [AiringReminderRequest] = []
+        for candidate in candidates.values where
+            subscriptions[candidate.subscription.id] == candidate.subscription
+            && !delayedSubscriptionIDs.contains(candidate.subscription.id)
+        {
+            replacementRequests.append(await makeRequest(candidate))
+        }
         let requestedQueue = (retainedRequests + replacementRequests)
             .sorted(by: Self.requestOrdering)
         let selectedRequests = Array(requestedQueue.prefix(Self.maximumPendingRequestCount))
@@ -761,25 +843,44 @@ actor AiringReminderManager {
         let pendingRequests = await notificationCenter.pendingRequests().filter {
             subscriptionID == nil || $0.subscriptionID == subscriptionID
         }
-        let rebuilt = pendingRequests.compactMap { request -> AiringReminderRequest? in
-            guard let subscription = currentSubscription(for: request) else { return nil }
+        var rebuilt: [AiringReminderRequest] = []
+        for request in pendingRequests {
+            guard let subscription = currentSubscription(for: request) else { continue }
             let offset = subscription.effectiveTimingOffsetMinutes(defaultTiming: defaultTiming)
             let fireDate = request.airStamp.addingTimeInterval(TimeInterval(offset * 60))
-            guard fireDate > now() else { return nil }
-            return AiringReminderRequest(
-                identifier: request.identifier,
-                title: request.title,
-                body: Self.notificationBody(
+            guard fireDate > now() else { continue }
+            let shouldShowSynopsis = defaults.bool(forKey: .airingReminderShowEpisodeSynopsis)
+            let episodeContent = await fetchEpisodeContent(
+                request.subscriptionID,
+                request.seasonNumber,
+                request.episodeNumber
+            )
+            let synopsis = episodeContent?.overview
+            rebuilt.append(
+                AiringReminderRequest(
+                    identifier: request.identifier,
+                    title: request.title,
+                    subtitle: AiringEpisodeNotification.subtitle(
+                        seasonNumber: request.seasonNumber,
+                        episodeNumber: request.episodeNumber,
+                        airDate: request.airStamp
+                    ),
+                    body: AiringEpisodeNotification.body(
+                        timingOffsetMinutes: offset,
+                        synopsis: synopsis,
+                        includesSynopsis: shouldShowSynopsis
+                    ),
+                    subscriptionID: request.subscriptionID,
+                    tvMazeShowID: request.tvMazeShowID,
                     seasonNumber: request.seasonNumber,
                     episodeNumber: request.episodeNumber,
-                    timingOffsetMinutes: offset
-                ),
-                subscriptionID: request.subscriptionID,
-                tvMazeShowID: request.tvMazeShowID,
-                seasonNumber: request.seasonNumber,
-                episodeNumber: request.episodeNumber,
-                airStamp: request.airStamp,
-                fireDate: fireDate
+                    airStamp: request.airStamp,
+                    fireDate: fireDate,
+                    episodeTitle: episodeContent?.title,
+                    episodeOverview: episodeContent?.overview,
+                    episodeStillPath: episodeContent?.stillPath,
+                    episodeLanguageCode: episodeContent?.languageCode
+                )
             )
         }
         await notificationCenter.removePendingRequests(
@@ -825,48 +926,38 @@ actor AiringReminderManager {
         return subscription
     }
 
-    private func makeRequest(_ candidate: Candidate) -> AiringReminderRequest {
-        AiringReminderRequest(
+    private func makeRequest(_ candidate: Candidate) async -> AiringReminderRequest {
+        let timingOffset = timingOffset(for: candidate.subscription)
+        let shouldShowSynopsis = defaults.bool(forKey: .airingReminderShowEpisodeSynopsis)
+        let episodeContent = await fetchEpisodeContent(
+            candidate.subscription.id,
+            candidate.episode.seasonNumber,
+            candidate.episode.episodeNumber
+        )
+        let synopsis = episodeContent?.overview
+        return AiringReminderRequest(
             identifier: candidate.identifier,
             title: candidate.subscription.displayTitle,
-            body: Self.notificationBody(
+            subtitle: AiringEpisodeNotification.subtitle(
                 seasonNumber: candidate.episode.seasonNumber,
                 episodeNumber: candidate.episode.episodeNumber,
-                timingOffsetMinutes: timingOffset(for: candidate.subscription)
+                airDate: candidate.episode.airStamp
+            ),
+            body: AiringEpisodeNotification.body(
+                timingOffsetMinutes: timingOffset,
+                synopsis: synopsis,
+                includesSynopsis: shouldShowSynopsis
             ),
             subscriptionID: candidate.subscription.id,
             tvMazeShowID: candidate.subscription.tvMazeShowID,
             seasonNumber: candidate.episode.seasonNumber,
             episodeNumber: candidate.episode.episodeNumber,
             airStamp: candidate.episode.airStamp,
-            fireDate: candidate.fireDate
-        )
-    }
-
-    private static func notificationBody(
-        seasonNumber: Int?,
-        episodeNumber: Int?,
-        timingOffsetMinutes: Int
-    ) -> String {
-        let episodeLabel: String
-        if let seasonNumber, let episodeNumber {
-            episodeLabel = String(format: "S%02dE%02d", seasonNumber, episodeNumber)
-        } else {
-            episodeLabel = String(localized: "New episode")
-        }
-
-        if timingOffsetMinutes == 0 {
-            return String.localizedStringWithFormat(
-                String(localized: "%@ is airing now."),
-                episodeLabel
-            )
-        }
-        return String.localizedStringWithFormat(
-            timingOffsetMinutes > 0
-                ? String(localized: "%@ aired %lld minutes ago.")
-                : String(localized: "%@ airs in %lld minutes."),
-            episodeLabel,
-            Int64(abs(timingOffsetMinutes))
+            fireDate: candidate.fireDate,
+            episodeTitle: episodeContent?.title,
+            episodeOverview: episodeContent?.overview,
+            episodeStillPath: episodeContent?.stillPath,
+            episodeLanguageCode: episodeContent?.languageCode
         )
     }
 
@@ -915,6 +1006,14 @@ struct AiringReminderNotificationRoute: Equatable {
     let targetSceneIdentifier: String?
 }
 
+/// An episode-detail route carried by the airing-episode notification action.
+struct AiringEpisodeDetailNotificationRoute: Equatable {
+    let route: AiringEpisodeNotificationRoute
+    /// Persistent identifier of the scene the system activated for the notification response.
+    /// `nil` lets whichever library window claims the route first open it.
+    let targetSceneIdentifier: String?
+}
+
 @MainActor
 @Observable
 final class AiringReminderCoordinator {
@@ -929,7 +1028,36 @@ final class AiringReminderCoordinator {
                 return fixture.makeAiringReminderManager()
             }
         #endif
-        return AiringReminderManager()
+        return AiringReminderManager(
+            fetchEpisodeContent: { entryIdentityRawID, seasonNumber, episodeNumber in
+                guard
+                    let identity = LibraryEntryIdentity(rawID: entryIdentityRawID),
+                    let seasonNumber,
+                    let episodeNumber
+                else { return nil }
+                let seriesID = identity.entryType.parentSeriesID ?? identity.tmdbID
+                guard let seriesID else { return nil }
+                do {
+                    let language = Language.resolvedAnimeInfoLanguage()
+                    let episodes = try await InfoFetcher().airingTimelineEpisodes(
+                        parentSeriesID: seriesID,
+                        seasonNumber: seasonNumber,
+                        language: language
+                    )
+                    guard let episode = episodes.first(where: { $0.episodeNumber == episodeNumber }) else {
+                        return nil
+                    }
+                    return AiringReminderEpisodeContent(
+                        title: episode.title,
+                        overview: episode.overview,
+                        stillPath: episode.stillPath,
+                        languageCode: language.rawValue
+                    )
+                } catch {
+                    return nil
+                }
+            }
+        )
     }
 
     private let manager: AiringReminderManager
@@ -937,6 +1065,7 @@ final class AiringReminderCoordinator {
     private(set) var isRefreshing = false
     private(set) var lastRefreshFailed = false
     private(set) var pendingRoute: AiringReminderNotificationRoute?
+    private(set) var pendingEpisodeDetailRoute: AiringEpisodeDetailNotificationRoute?
     var presentedWarning: AiringReminderWarning?
 
     private init(manager: AiringReminderManager) {
@@ -1090,6 +1219,31 @@ final class AiringReminderCoordinator {
             entryIdentityRawID: entryIdentityRawID,
             targetSceneIdentifier: targetSceneIdentifier
         )
+    }
+
+    func receiveEpisodeDetailRoute(
+        _ route: AiringEpisodeNotificationRoute,
+        targetSceneIdentifier: String?
+    ) {
+        pendingEpisodeDetailRoute = AiringEpisodeDetailNotificationRoute(
+            route: route,
+            targetSceneIdentifier: targetSceneIdentifier
+        )
+    }
+
+    /// Consumes the pending episode-detail route when it belongs to the given scene.
+    func claimPendingEpisodeDetailRoute(
+        forSceneIdentifier sceneIdentifier: String?,
+        isSceneConnected: (String) -> Bool
+    ) -> AiringEpisodeNotificationRoute? {
+        guard let pendingEpisodeDetailRoute else { return nil }
+        if let targetSceneIdentifier = pendingEpisodeDetailRoute.targetSceneIdentifier,
+            isSceneConnected(targetSceneIdentifier)
+        {
+            guard sceneIdentifier == targetSceneIdentifier else { return nil }
+        }
+        self.pendingEpisodeDetailRoute = nil
+        return pendingEpisodeDetailRoute.route
     }
 
     /// Consumes the pending route when it belongs to the given scene, so exactly one window opens it.

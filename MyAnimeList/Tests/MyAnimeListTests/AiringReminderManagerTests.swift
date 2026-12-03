@@ -27,7 +27,12 @@ struct AiringReminderManagerTests {
         let request = AiringReminderRequest(
             identifier: "AniShelf.AiringReminder.series-100",
             title: "Reminder Anime",
-            body: "S01E06 airs in 15 minutes.",
+            subtitle: AiringEpisodeNotification.subtitle(
+                seasonNumber: 1,
+                episodeNumber: 6,
+                airDate: now.addingTimeInterval(86_400)
+            ),
+            body: AiringEpisodeNotification.body(timingOffsetMinutes: -15),
             subscriptionID: "series:100",
             tvMazeShowID: 70,
             seasonNumber: 1,
@@ -39,8 +44,54 @@ struct AiringReminderManagerTests {
         let content = SystemAiringReminderCenter.notificationContent(for: request)
 
         #expect(content.title == "Reminder Anime")
-        #expect(content.subtitle.isEmpty)
-        #expect(content.body == "S01E06 airs in 15 minutes.")
+        #expect(
+            content.subtitle
+                == AiringEpisodeNotification.subtitle(
+                    seasonNumber: 1,
+                    episodeNumber: 6,
+                    airDate: now.addingTimeInterval(86_400)
+                ))
+        #expect(content.body == AiringEpisodeNotification.body(timingOffsetMinutes: -15))
+    }
+
+    @Test func reminderRequestCarriesRichNotificationEpisodeContent() async throws {
+        let defaults = makeDefaults()
+        defer { removeDefaults(defaults) }
+        let center = AiringReminderCenterProbe(authorizationStatus: .authorized)
+        let airStamp = now.addingTimeInterval(86_400)
+        let provider = EpisodeProviderProbe(
+            nextEpisode: makeEpisode(season: 1, number: 9, airStamp: airStamp)
+        )
+        let content = AiringReminderEpisodeContent(
+            title: "第9集：迷宫深处的回声",
+            overview: "在迷宫最深处，众人发现了一扇被遗忘的门。",
+            stillPath: "/still.jpg",
+            languageCode: "ja"
+        )
+        let manager = AiringReminderManager(
+            defaults: defaults,
+            notificationCenter: center,
+            now: { now },
+            fetchNextEpisode: { showID in
+                try await provider.nextEpisode(showID: showID)
+            },
+            fetchEpisodeContent: { _, _, _ in content }
+        )
+        let identity = LibraryEntryIdentity(entryType: .series, tmdbID: 100)
+
+        _ = try await manager.enable(
+            entryIdentity: identity,
+            showID: 70,
+            displayTitle: "Rich Anime",
+            seasonNumber: nil
+        )
+
+        let request = try #require(await center.allRequests().first)
+        #expect(request.episodeTitle == content.title)
+        #expect(request.episodeOverview == content.overview)
+        #expect(request.episodeStillPath == content.stillPath)
+        #expect(request.episodeLanguageCode == content.languageCode)
+        #expect(request.subtitle.hasPrefix("S01E09"))
     }
 
     @Test func managementItemsRepresentSeriesAndSeasonSubscriptionsWithNextReminders() throws {
@@ -263,9 +314,7 @@ struct AiringReminderManagerTests {
         #expect(requests.first { $0.subscriptionID == inherited.rawID }?.fireDate == airStamp.addingTimeInterval(-3600))
         #expect(
             requests.first { $0.subscriptionID == custom.rawID }?.body
-                == String.localizedStringWithFormat(
-                    String(localized: "%@ aired %lld minutes ago."), "S01E01", Int64(90)
-                ))
+                == AiringEpisodeNotification.body(timingOffsetMinutes: 90))
 
         try await restored.setDefaultTiming(.oneHourAfter)
         #expect(defaults.integer(forKey: .airingReminderDefaultTimingOffsetMinutes) == 60)
@@ -1132,4 +1181,24 @@ fileprivate func makeEpisode(
         episodeNumber: number,
         airStamp: airStamp
     )
+}
+
+struct AiringTimelineContentTests {
+    @Test func genericEpisodeTitlesAreDetected() {
+        #expect(AiringTimelineContent.genericEpisodeNumber(in: "Episode 10") == 10)
+        #expect(AiringTimelineContent.genericEpisodeNumber(in: "episode 3") == 3)
+        #expect(AiringTimelineContent.genericEpisodeNumber(in: "第9集") == 9)
+        #expect(AiringTimelineContent.genericEpisodeNumber(in: "第 12 話") == 12)
+        #expect(AiringTimelineContent.genericEpisodeNumber(in: "第10话") == 10)
+        #expect(AiringTimelineContent.isGenericEpisodeTitle("Episode 10"))
+        #expect(AiringTimelineContent.isGenericEpisodeTitle(nil) == false)
+        #expect(AiringTimelineContent.isGenericEpisodeTitle("") == false)
+    }
+
+    @Test func realEpisodeTitlesAreNotTreatedAsGeneric() {
+        #expect(AiringTimelineContent.genericEpisodeNumber(in: "Episode 10: The Return") == nil)
+        #expect(AiringTimelineContent.genericEpisodeNumber(in: "第9集：迷宫深处的回声") == nil)
+        #expect(AiringTimelineContent.genericEpisodeNumber(in: "The Tenth Episode") == nil)
+        #expect(AiringTimelineContent.isGenericEpisodeTitle("迷宫深处的回声") == false)
+    }
 }

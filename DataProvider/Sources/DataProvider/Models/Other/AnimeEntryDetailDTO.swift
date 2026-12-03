@@ -115,6 +115,7 @@ public struct LegacyAnimeEntryEpisodeSummaryPayload: Codable, Equatable, Sendabl
     public var id: Int
     public var episodeNumber: Int
     public var title: String
+    public var overview: String?
     public var airDate: Date?
     public var imageURL: URL?
 
@@ -122,12 +123,14 @@ public struct LegacyAnimeEntryEpisodeSummaryPayload: Codable, Equatable, Sendabl
         id: Int,
         episodeNumber: Int,
         title: String,
+        overview: String? = nil,
         airDate: Date? = nil,
         imageURL: URL? = nil
     ) {
         self.id = id
         self.episodeNumber = episodeNumber
         self.title = title
+        self.overview = overview
         self.airDate = airDate
         self.imageURL = imageURL
     }
@@ -359,6 +362,7 @@ public struct AnimeEntryEpisodeSummaryDTO: Equatable, Sendable, Identifiable {
     public var id: Int
     public var episodeNumber: Int
     public var title: String
+    public var overview: String?
     public var airDate: Date?
     public var imageURL: URL?
     public var imagePath: String?
@@ -367,6 +371,7 @@ public struct AnimeEntryEpisodeSummaryDTO: Equatable, Sendable, Identifiable {
         id: Int,
         episodeNumber: Int,
         title: String,
+        overview: String? = nil,
         airDate: Date? = nil,
         imageURL: URL? = nil,
         imagePath: String? = nil
@@ -374,6 +379,7 @@ public struct AnimeEntryEpisodeSummaryDTO: Equatable, Sendable, Identifiable {
         self.id = id
         self.episodeNumber = episodeNumber
         self.title = title
+        self.overview = overview
         self.airDate = airDate
         self.imageURL = imageURL
         self.imagePath =

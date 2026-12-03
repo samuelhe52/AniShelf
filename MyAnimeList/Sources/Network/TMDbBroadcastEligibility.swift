@@ -62,6 +62,17 @@ struct TMDbCalendarDate: Equatable, Sendable, Comparable {
 struct TMDbNextEpisodeSchedule: Equatable, Sendable {
     let seasonNumber: Int
     let airDate: TMDbCalendarDate?
+    let episodeNumber: Int?
+
+    init(
+        seasonNumber: Int,
+        airDate: TMDbCalendarDate?,
+        episodeNumber: Int? = nil
+    ) {
+        self.seasonNumber = seasonNumber
+        self.airDate = airDate
+        self.episodeNumber = episodeNumber
+    }
 }
 
 struct TMDbSeriesBroadcastSchedule: Equatable, Sendable {
@@ -355,13 +366,15 @@ fileprivate struct TMDbSeriesBroadcastResponse: Decodable {
                 nextEpisode: nextEpisodeToAir.map {
                     TMDbNextEpisodeSchedule(
                         seasonNumber: $0.seasonNumber,
-                        airDate: TMDbCalendarDate(providerValue: $0.airDate)
+                        airDate: TMDbCalendarDate(providerValue: $0.airDate),
+                        episodeNumber: $0.episodeNumber
                     )
                 },
                 lastEpisode: lastEpisodeToAir.map {
                     TMDbNextEpisodeSchedule(
                         seasonNumber: $0.seasonNumber,
-                        airDate: TMDbCalendarDate(providerValue: $0.airDate)
+                        airDate: TMDbCalendarDate(providerValue: $0.airDate),
+                        episodeNumber: $0.episodeNumber
                     )
                 },
                 seasonAirDates: Dictionary(
@@ -391,10 +404,12 @@ fileprivate struct TMDbSeriesBroadcastResponse: Decodable {
 
 fileprivate struct TMDbNextEpisodeResponse: Decodable {
     let seasonNumber: Int
+    let episodeNumber: Int?
     let airDate: String?
 
     private enum CodingKeys: String, CodingKey {
         case seasonNumber = "season_number"
+        case episodeNumber = "episode_number"
         case airDate = "air_date"
     }
 }

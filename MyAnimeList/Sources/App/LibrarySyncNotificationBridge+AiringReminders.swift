@@ -24,6 +24,11 @@ extension LibrarySyncNotificationBridge: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
+        if notification.request.content.categoryIdentifier
+            == AiringEpisodeNotification.categoryIdentifier
+        {
+            return [.banner, .list, .sound]
+        }
         guard
             notification.request.identifier.hasPrefix(
                 AiringReminderManager.requestIdentifierPrefix
@@ -38,10 +43,26 @@ extension LibrarySyncNotificationBridge: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        let request = response.notification.request
+
+        if response.actionIdentifier == AiringEpisodeNotification.viewDetailsActionIdentifier,
+            let route = AiringEpisodeNotification.route(from: request)
+        {
+            await openAiringEpisodeDetails(route: route, response: response)
+            return
+        }
+
+        if let route = AiringEpisodeNotification.route(from: request) {
+            // Long-pressing shows the rich episode card. Tapping the notification opens the
+            // full native episode detail page.
+            await openAiringEpisodeDetails(route: route, response: response)
+            return
+        }
+
         guard
             let entryIdentityRawID = Self.airingReminderRoute(
-                requestIdentifier: response.notification.request.identifier,
-                userInfo: response.notification.request.content.userInfo
+                requestIdentifier: request.identifier,
+                userInfo: request.content.userInfo
             )
         else {
             return

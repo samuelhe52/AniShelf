@@ -519,6 +519,7 @@ final class EntryDetailViewModel {
                     ?? String(localized: EntryDetailL10n.episode),
                 stillImage: $0.stillImage,
                 name: $0.title,
+                overview: nil,
                 airDate: $0.airDate
             )
         }
@@ -699,8 +700,13 @@ final class EpisodePreviewViewModel {
     private let detailLoadAnimation: Animation = .easeInOut(duration: 0.3)
     private let fetchEpisodeDetail: @Sendable (EpisodePreviewContext, Int) async throws -> TVEpisode
 
+    private(set) var titleText = ""
     private(set) var overviewText = String(localized: EntryDetailL10n.loading)
+    private(set) var titleLanguageCode: String?
+    private(set) var overviewLanguageCode: String?
+    private(set) var stillImage: TMDbImage?
     private(set) var staffRows: [EpisodePreviewStaffRow] = []
+    private(set) var guestRows: [EpisodePreviewGuestRow] = []
     private(set) var isLoading = false
 
     private var completedRequestKey: String?
@@ -721,18 +727,27 @@ final class EpisodePreviewViewModel {
         self.fetchEpisodeDetail = fetchEpisodeDetail
     }
 
-    func load(card: EntryDetailEpisodeCard, context: EpisodePreviewContext) async {
+    func load(
+        card: EntryDetailEpisodeCard,
+        context: EpisodePreviewContext,
+        originalLanguage: Language? = nil
+    ) async {
         guard !Task.isCancelled else { return }
 
         let requestKey =
-            "\(context.seriesTMDbID)-\(context.seasonNumber)-\(card.episodeNumber)-\(context.language.rawValue)"
+            "\(context.seriesTMDbID)-\(context.seasonNumber)-\(card.episodeNumber)-\(context.language.rawValue)-\(originalLanguage?.rawValue ?? "nil")"
         guard completedRequestKey != requestKey else { return }
 
         loadGeneration += 1
         let generation = loadGeneration
         completedRequestKey = nil
+        titleText = card.name.isEmpty ? card.title : card.name
         overviewText = String(localized: EntryDetailL10n.loading)
+        titleLanguageCode = context.language.rawValue
+        overviewLanguageCode = context.language.rawValue
+        stillImage = card.stillImage
         staffRows = []
+        guestRows = []
         isLoading = true
 
         do {
@@ -743,17 +758,91 @@ final class EpisodePreviewViewModel {
                 return
             }
 
-            let resolvedOverviewText =
-                detail.overview?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-                ? detail.overview!
-                : String(localized: EntryDetailL10n.noOverviewAvailable)
+            let localizedTitle = detail.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let localizedOverview = detail.overview?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            var mergedTitle = localizedTitle
+            var mergedOverview = localizedOverview
+            var mergedTitleLanguage = context.language.rawValue
+            var mergedOverviewLanguage = context.language.rawValue
+            var originalDetail: TVEpisode?
+
+            if let originalLanguage, originalLanguage != context.language {
+                let originalContext = EpisodePreviewContext(
+                    seriesTMDbID: context.seriesTMDbID,
+                    seasonNumber: context.seasonNumber,
+                    language: originalLanguage
+                )
+                originalDetail = try? await fetchEpisodeDetail(originalContext, card.episodeNumber)
+            }
+
+            if let originalDetail {
+                let originalTitle =
+                    originalDetail.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let originalOverview =
+                    originalDetail.overview?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+                let localizedTitleUsable =
+                    !localizedTitle.isEmpty
+                    && !AiringTimelineContent.isGenericEpisodeTitle(localizedTitle)
+                let originalTitleUsable =
+                    !originalTitle.isEmpty
+                    && !AiringTimelineContent.isGenericEpisodeTitle(originalTitle)
+                if !localizedTitleUsable, originalTitleUsable {
+                    mergedTitle = originalTitle
+                    mergedTitleLanguage = originalLanguage?.rawValue ?? context.language.rawValue
+                } else if AiringTimelineContent.isGenericEpisodeTitle(localizedTitle) {
+                    // A localized generic label is not content that needs translation.
+                    mergedTitleLanguage = context.language.rawValue
+                } else if !localizedTitle.isEmpty, localizedTitle != originalTitle {
+                    mergedTitleLanguage = context.language.rawValue
+                } else {
+                    mergedTitleLanguage = originalLanguage?.rawValue ?? context.language.rawValue
+                }
+
+                if localizedOverview.isEmpty, !originalOverview.isEmpty {
+                    mergedOverview = originalOverview
+                    mergedOverviewLanguage = originalLanguage?.rawValue ?? context.language.rawValue
+                } else if !localizedOverview.isEmpty, localizedOverview != originalOverview {
+                    mergedOverviewLanguage = context.language.rawValue
+                } else {
+                    mergedOverviewLanguage = originalLanguage?.rawValue ?? context.language.rawValue
+                }
+            }
+
+            let resolvedTitle = mergedTitle.isEmpty
+                ? (card.name.isEmpty ? card.title : card.name)
+                : mergedTitle
+            let resolvedOverviewText = mergedOverview.isEmpty
+                ? String(localized: EntryDetailL10n.noOverviewAvailable)
+                : mergedOverview
+            let stillSource = detail.stillPath ?? originalDetail?.stillPath
+            let resolvedStillImage: TMDbImage?
+            if let stillURL = stillSource {
+                if stillURL.scheme == nil || stillURL.host == nil {
+                    resolvedStillImage =
+                        TMDbImage(path: stillURL.path, variant: .episodeStill) ?? card.stillImage
+                } else {
+                    resolvedStillImage =
+                        TMDbImage(fallbackURL: stillURL, variant: .episodeStill) ?? card.stillImage
+                }
+            } else {
+                resolvedStillImage = card.stillImage
+            }
             let resolvedStaffRows = Self.makeEpisodePreviewStaffRows(
-                from: detail.crew ?? [],
+                from: detail.crew ?? originalDetail?.crew ?? [],
                 language: context.language
             )
+            let resolvedGuestRows = Self.makeEpisodePreviewGuestRows(
+                from: detail.guestStars ?? originalDetail?.guestStars ?? []
+            )
             withAnimation(detailLoadAnimation) {
+                titleText = resolvedTitle
                 overviewText = resolvedOverviewText
+                titleLanguageCode = mergedTitleLanguage
+                overviewLanguageCode = mergedOverviewLanguage
+                stillImage = resolvedStillImage
                 staffRows = resolvedStaffRows
+                guestRows = resolvedGuestRows
             }
             completedRequestKey = requestKey
             isLoading = false
@@ -764,8 +853,13 @@ final class EpisodePreviewViewModel {
                 return
             }
             withAnimation(detailLoadAnimation) {
+                titleText = card.name.isEmpty ? card.title : card.name
                 overviewText = String(localized: EntryDetailL10n.noOverviewAvailable)
+                titleLanguageCode = context.language.rawValue
+                overviewLanguageCode = context.language.rawValue
+                stillImage = card.stillImage
                 staffRows = []
+                guestRows = []
             }
             isLoading = false
         }
@@ -773,6 +867,22 @@ final class EpisodePreviewViewModel {
 
     private static func isCancellation(_ error: Error) -> Bool {
         error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
+    private static func makeEpisodePreviewGuestRows(
+        from cast: [CastMember]
+    ) -> [EpisodePreviewGuestRow] {
+        var seen: Set<Int> = []
+        return cast.compactMap { member in
+            let name = member.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty, seen.insert(member.id).inserted else { return nil }
+            let character = member.character.trimmingCharacters(in: .whitespacesAndNewlines)
+            return EpisodePreviewGuestRow(
+                id: member.id,
+                name: name,
+                character: character.isEmpty ? nil : character
+            )
+        }
     }
 
     private static func makeEpisodePreviewStaffRows(

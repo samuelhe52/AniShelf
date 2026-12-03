@@ -32,12 +32,18 @@ extension String {
     // Device-local. Keep out of backup and CloudKit allowlists.
     static let entryScoreHalfHintSeen = "EntryScoreHalfHintSeen"
     static let episodeProgressTrackingEnabled = "EpisodeProgressTrackingEnabled"
+    static let episodeListOverviewEnabled = "EpisodeListOverviewEnabled"
     static let broadcastScheduleEnabled = "BroadcastScheduleEnabled"
     // Device-local airing reminder state. Keep these out of backup and CloudKit allowlists.
     static let airingReminderSubscriptions = "AiringReminderSubscriptions"
     static let airingReminderDefaultTimingOffsetMinutes = "AiringReminderDefaultTimingOffsetMinutes"
     static let legacyAiringReminderLeadTimeMinutes = "AiringReminderLeadTimeMinutes"
     static let airingReminderWarning = "AiringReminderWarning"
+    static let airingReminderShowEpisodeSynopsis = "AiringReminderShowEpisodeSynopsis"
+    // Device-local timeline presentation. Not backed up or synced.
+    static let airingTimelineHistoryDays = "AiringTimelineHistoryDays"
+    // Device-local AI preference; translations are cached separately on this device.
+    static let airingTimelineEpisodeTranslationEnabled = "AiringTimelineEpisodeTranslationEnabled"
     static let libraryPosterProgressBarOverlayEnabled = "LibraryPosterProgressBarOverlayEnabled"
     static let libraryHideDroppedByDefault = "LibraryHideDroppedByDefault"
     static let libraryDefaultWatchStatus = "LibraryDefaultWatchStatus"
@@ -100,6 +106,7 @@ extension String {
         .showProductionCompanyInsteadOfRuntime,
         .libraryScoringEnabled,
         .episodeProgressTrackingEnabled,
+        .episodeListOverviewEnabled,
         .broadcastScheduleEnabled,
         .libraryPosterProgressBarOverlayEnabled,
         .libraryHideDroppedByDefault,
@@ -127,6 +134,7 @@ extension String {
         .showProductionCompanyInsteadOfRuntime,
         .libraryScoringEnabled,
         .episodeProgressTrackingEnabled,
+        .episodeListOverviewEnabled,
         .broadcastScheduleEnabled,
         .libraryPosterProgressBarOverlayEnabled,
         .libraryHideDroppedByDefault,

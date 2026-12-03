@@ -63,6 +63,7 @@
             didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
         ) -> Bool {
             UNUserNotificationCenter.current().delegate = self
+            AiringEpisodeNotification.register()
             registerAiringReminderBackgroundRefresh()
             application.registerForRemoteNotifications()
             return true
@@ -138,6 +139,19 @@
     }
 
     extension LibrarySyncNotificationBridge {
+        nonisolated func openAiringEpisodeDetails(
+            route: AiringEpisodeNotificationRoute,
+            response: UNNotificationResponse
+        ) async {
+            nonisolated(unsafe) let response = response
+            await MainActor.run {
+                AiringReminderCoordinator.shared.receiveEpisodeDetailRoute(
+                    route,
+                    targetSceneIdentifier: response.targetScene?.session.persistentIdentifier
+                )
+            }
+        }
+
         nonisolated func openAiringReminder(
             entryIdentityRawID: String,
             response: UNNotificationResponse

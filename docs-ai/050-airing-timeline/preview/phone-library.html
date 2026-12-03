@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=390, initial-scale=1" />
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      html,
+      body {
+        width: 390px;
+        height: 844px;
+        background: #eee;
+      }
+      .screen {
+        width: 390px;
+        height: 844px;
+      }
+      .library-bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .schedule-entry {
+        position: absolute;
+        left: 236px;
+        top: 50px;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: #1c1c1e;
+        background: rgba(255, 255, 255, 0.62);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        backdrop-filter: blur(24px) saturate(180%);
+        border: 0.6px solid rgba(255, 255, 255, 0.85);
+        box-shadow: 0 4px 14px rgba(20, 15, 5, 0.14), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+      }
+      .schedule-entry .icon {
+        width: 19px;
+        height: 19px;
+        stroke-width: 1.7;
+      }
+      .entry-badge {
+        position: absolute;
+        top: -3px;
+        right: -2px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 9px;
+        background: #ff9f0a;
+        color: #fff;
+        font-size: 9.5px;
+        font-weight: 800;
+        line-height: 16px;
+        text-align: center;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+        border: 1.5px solid rgba(255, 255, 255, 0.92);
+      }
+    </style>
+    <title>iPhone — 资料库入口</title>
+  </head>
+  <body>
+    <div class="screen">
+      <img class="library-bg" src="../assets/library-ios-light.jpg" alt="" />
+
+      <button class="schedule-entry" aria-label="播出时间表，今天 2 部">
+        <svg class="icon" viewBox="0 0 24 24">
+          <rect x="2.7" y="4.6" width="17.2" height="16.2" rx="4.2" />
+          <path d="M7.6 2.6v4M14.9 2.6v4M2.7 9.2h17.2" />
+          <circle cx="17.4" cy="17.2" r="4.1" fill="#fff" stroke="currentColor" stroke-width="1.5" />
+          <path d="M17.4 15.4v1.9l1.25.78" />
+        </svg>
+        <span class="entry-badge">2</span>
+      </button>
+    </div>
+  </body>
+</html>

@@ -19,7 +19,9 @@ import SwiftUI
         @Environment(LibraryStore.self) var store
         @Environment(LibraryBrowseScope.self) var scope
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
+        @Environment(\.windowSceneIdentifier) private var windowSceneIdentifier
         @Environment(AppReviewPromptController.self) var appReview
+        private let airingReminders = AiringReminderCoordinator.shared
 
         @State var interaction = LibraryEntryInteractionState()
         @State var detailSessionStore = EntryDetailSessionStore()
@@ -28,6 +30,8 @@ import SwiftUI
         // UI state
         @State private var showProfileSettings = false
         @State private var showCategoryManager = false
+        @State private var isShowingAiringTimeline = false
+        @State private var notificationEpisodeDetail: AiringTimelineItem?
         @State private var isReorderingCategories = false
         @State private var inspectorDetailWorkspaceState = LibraryInspectorDetailWorkspaceState()
         /// The detail sheet still on screen, including its dismissal animation.
@@ -93,6 +97,88 @@ import SwiftUI
                 }
             )
             .onChange(of: scope.displayIDs) { pruneSelection() }
+            .sheet(isPresented: $isShowingAiringTimeline) {
+                LibraryAiringTimelineSheet(store: store)
+                    .environment(store)
+            }
+            .sheet(item: $notificationEpisodeDetail) { item in
+                AiringTimelineEpisodeDetailSheet(item: item)
+                    .environment(store)
+            }
+            .onChange(of: airingReminders.pendingEpisodeDetailRoute, initial: true) {
+                handlePendingEpisodeDetailRoute()
+            }
+            .onChange(of: windowSceneIdentifier) {
+                handlePendingEpisodeDetailRoute()
+            }
+        }
+
+        private func handlePendingEpisodeDetailRoute() {
+            guard
+                let route = airingReminders.claimPendingEpisodeDetailRoute(
+                    forSceneIdentifier: windowSceneIdentifier,
+                    isSceneConnected: WindowScenes.canReceiveRoute
+                )
+            else { return }
+            guard let entry = store.repository.existingEntry(identityRawID: route.entryIdentityRawID) else {
+                return
+            }
+            Task { @MainActor in
+                let item = await makeNotificationEpisodeItem(route: route, entry: entry)
+                showProfileSettings = false
+                isShowingAiringTimeline = false
+                // Let a sheet that was already presenting finish before presenting the episode card.
+                try? await Task.sleep(for: .milliseconds(300))
+                notificationEpisodeDetail = item
+            }
+        }
+
+        private func makeNotificationEpisodeItem(
+            route: AiringEpisodeNotificationRoute,
+            entry: AnimeEntry
+        ) async -> AiringTimelineItem {
+            let seasonNumber = route.seasonNumber ?? entry.type.seasonNumber
+            var content = route.content
+            if content == nil, let seriesID = notificationSeriesID(for: entry), let seasonNumber {
+                let episodes = try? await store.infoFetcher.airingTimelineEpisodes(
+                    parentSeriesID: seriesID,
+                    seasonNumber: seasonNumber,
+                    language: store.language
+                )
+                if let episode = episodes?.first(where: { $0.episodeNumber == route.episodeNumber }) {
+                    content = AiringTimelineContent(
+                        title: episode.title,
+                        overview: episode.overview,
+                        stillPath: episode.stillPath,
+                        languageCode: store.language.rawValue
+                    )
+                }
+            }
+
+            return AiringTimelineItem(
+                id: "notification-\(entry.libraryIdentity.rawID)-\(seasonNumber ?? 0)-\(route.episodeNumber ?? 0)",
+                entry: entry,
+                identity: entry.libraryIdentity,
+                displayTitle: entry.displayName,
+                seasonNumber: seasonNumber,
+                episodeNumber: route.episodeNumber,
+                airDate: route.airDate,
+                source: .tvMaze,
+                content: content,
+                show: nil,
+                isHistory: false
+            )
+        }
+
+        private func notificationSeriesID(for entry: AnimeEntry) -> Int? {
+            switch entry.type {
+            case .series:
+                return entry.tmdbID
+            case .season(_, let parentSeriesID):
+                return parentSeriesID
+            case .movie:
+                return nil
+            }
         }
 
         /// This window's inspector entry, falling back to the shared last-inspected entry for a
@@ -311,7 +397,10 @@ import SwiftUI
                         applyBatchAction: applyBatchAction,
                         deleteSelectedEntries: deleteSelectedEntries,
                         openProfileSettings: openProfileSettings,
-                        openCategoryManager: openCategoryManager
+                        openCategoryManager: openCategoryManager,
+                        openAiringTimeline: {
+                            isShowingAiringTimeline = true
+                        }
                     )
                 }
                 .environment(interaction)

@@ -145,6 +145,7 @@ struct LibraryProfileTrackingSettingsSection: View {
     @Environment(LibraryStore.self) private var store
     @AppStorage(.libraryScoringEnabled) private var scoringEnabled = true
     @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeListOverviewEnabled) private var episodeListOverviewEnabled = false
     @AppStorage(.libraryPosterProgressBarOverlayEnabled)
     private var posterProgressBarOverlayEnabled = true
 
@@ -162,6 +163,12 @@ struct LibraryProfileTrackingSettingsSection: View {
                 title: "Track Episode Progress",
                 subtitle: "Turning this off hides episode progress without deleting saved progress.",
                 isOn: $episodeProgressTrackingEnabled
+            )
+
+            LibraryProfileSettingsToggleRow(
+                title: "Show Episode Synopsis",
+                subtitle: "Show the TMDb synopsis under each episode in the entry detail list.",
+                isOn: $episodeListOverviewEnabled
             )
 
             if episodeProgressTrackingEnabled {

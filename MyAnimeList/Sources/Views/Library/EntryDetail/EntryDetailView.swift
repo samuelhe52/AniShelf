@@ -40,6 +40,7 @@ struct EntryDetailView: View {
 
     @State private var conversionTask: Task<Void, Never>?
     @State private var conversionTaskID: UUID?
+    @State private var detailWidth: CGFloat = 0
     @State private var isConfirmingDiscard = false
 
     private var currentLanguage: Language { followsSystemLanguage ? .current : preferredLanguage }
@@ -156,6 +157,15 @@ struct EntryDetailView: View {
             #endif
             .transition(.opacity)
         }
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { detailWidth = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, width in
+                        detailWidth = width
+                    }
+            }
+        }
         .animation(entryReplacementAnimation, value: session.instanceID)
         .heroIgnoresTopSafeArea(showsHero)
         .hiddenNavigationBarBackground()
@@ -219,6 +229,12 @@ struct EntryDetailView: View {
     /// The page with the tracking prompts that follow status and progress changes.
     private var pageWithPrompts: some View {
         pageWithSheets
+            .overlay {
+                if let preview = session.episodePreview {
+                    episodePreviewOverlay(preview)
+                }
+            }
+            .animation(.snappy, value: session.episodePreview?.id)
             .alert(
                 EntryDetailL10n.markAsWatchedPromptTitle,
                 isPresented: isEpisodeProgressCompletionPromptPresented,
@@ -367,6 +383,37 @@ struct EntryDetailView: View {
             },
             onToggleDroppedStatus: toggleDroppedStatus
         )
+    }
+
+    @ViewBuilder
+    private func episodePreviewOverlay(_ preview: EntryDetailEpisodePreview) -> some View {
+        ZStack {
+            Color.black.opacity(0.28)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    closeEpisodePreview()
+                }
+
+            EpisodePreviewCard(
+                card: preview.card,
+                context: preview.context,
+                entry: session.entry,
+                containerWidth: $detailWidth,
+                onDismiss: closeEpisodePreview
+            )
+            .frame(maxWidth: 700, maxHeight: .infinity)
+            .background(Color.platformSystemGroupedBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .shadow(color: .black.opacity(0.22), radius: 30, y: 12)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 20)
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+        .zIndex(10)
+    }
+
+    private func closeEpisodePreview() {
+        session.episodePreview = nil
     }
 
     // MARK: - Sheets

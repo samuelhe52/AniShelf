@@ -16,6 +16,15 @@ fileprivate let episodeCountRefreshLogger = Logger(
     category: "EpisodeCountRefresh"
 )
 
+struct EntryDetailEpisodePreview: Identifiable, Equatable {
+    let card: EntryDetailEpisodeCard
+    let context: EpisodePreviewContext
+
+    var id: String {
+        "\(context.seriesTMDbID)-\(context.seasonNumber)-\(card.episodeNumber)"
+    }
+}
+
 enum EntryDetailSheet: Identifiable, Equatable {
     case broadcastValidation
     case changePoster
@@ -62,6 +71,8 @@ final class EntryDetailSession {
     @ObservationIgnored private var loadingTasks: [UUID: Task<Void, Never>] = [:]
 
     var presentation = EntryDetailPresentationState()
+    /// Presented in-place so resizing the window cannot tear down a modal sheet.
+    var episodePreview: EntryDetailEpisodePreview?
     /// Whether Tracking is expanded. The Mac inspector opens with it expanded, since tracking
     /// is what the inspector is for; iOS opens collapsed below the hero.
     #if os(macOS)

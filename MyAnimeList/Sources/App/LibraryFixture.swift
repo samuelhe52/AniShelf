@@ -59,6 +59,7 @@
                     id: seriesTMDbID * 1_000 + seasonNumber * 100 + number,
                     episodeNumber: number,
                     title: "Episode \(number)",
+                    overview: "A quiet town hides a secret that only the night shift seems to notice.",
                     // Weekly, like most TMDb seasons, so rows show dates as they would live.
                     airDate: referenceDate.addingTimeInterval(
                         86_400 * Double(seasonNumber * 120 + number * 7 - seriesTMDbID % 1_000 * 10))

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=390, initial-scale=1" />
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      html,
+      body {
+        width: 390px;
+        height: 844px;
+      }
+      .screen {
+        width: 390px;
+        height: 844px;
+      }
+    </style>
+    <title>iPhone — 播出时间表</title>
+  </head>
+  <body class="phone-stage">
+    <div class="screen">
+      <img class="phone-bg" src="../assets/poster-ojiisan.jpg" alt="" />
+      <div class="phone-scrim"></div>
+
+      <div class="status-bar">
+        <span>22:41</span>
+        <span class="status-icons">
+          <svg viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" /><rect x="5" y="5" width="3" height="7" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" /></svg>
+          <svg viewBox="0 0 16 12"><path d="M8 11.2 6.1 9.1a2.8 2.8 0 0 1 3.8 0L8 11.2Zm0-3.6a5.6 5.6 0 0 0-3.9 1.5L2.7 7.7a7.7 7.7 0 0 1 10.6 0l-1.4 1.4A5.6 5.6 0 0 0 8 7.6Zm0-3.7a9.4 9.4 0 0 0-6.5 2.6L0 5.1a11.5 11.5 0 0 1 16 0l-1.5 1.4A9.4 9.4 0 0 0 8 3.9Z" /></svg>
+          <svg viewBox="0 0 25 12"><rect x="0.5" y="0.8" width="21" height="10.4" rx="3" stroke="currentColor" stroke-opacity=".45" fill="none" /><rect x="2.3" y="2.6" width="17.4" height="6.8" rx="1.6" /><path d="M23.5 4.2v3.6a2 2 0 0 0 0-3.6Z" /></svg>
+        </span>
+      </div>
+
+      <section class="sheet">
+        <div class="grabber"></div>
+
+        <header class="sheet-head">
+          <div>
+            <h1>播出时间表</h1>
+            <p class="sub">12月6日 – 12月12日 · 6 部</p>
+          </div>
+          <div class="head-actions">
+            <button class="icon-btn" aria-label="管理提醒">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+            </button>
+            <button class="icon-btn" aria-label="关闭">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="chips">
+          <button class="chip active">在看 <span class="num">5</span></button>
+          <button class="chip">全部 <span class="num">7</span></button>
+          <button class="chip">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+            已提醒 <span class="num">2</span>
+          </button>
+        </div>
+
+        <div class="scroll">
+          <div class="day-head">
+            <span class="today">今天</span>
+            <span class="date">12月6日 周日</span>
+            <span class="count">2 部</span>
+          </div>
+
+          <div class="rows">
+            <div class="row">
+              <div class="time">22:00</div>
+              <div class="rail"><span class="dot live"></span></div>
+              <img class="poster" src="../assets/poster-kore.jpg" alt="" />
+              <div class="info">
+                <h3>これ描いて死ね</h3>
+                <p>第 5 集 · <span class="live">正在播出</span> · 还剩 8 分钟</p>
+              </div>
+              <button class="bell off" aria-label="开启提醒">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+              </button>
+            </div>
+
+            <div class="row hot">
+              <div class="time">23:30</div>
+              <div class="rail"><span class="dot on"></span></div>
+              <img class="poster" src="../assets/poster-ojiisan.jpg" alt="" />
+              <div class="info">
+                <h3>大叔喜欢可爱小玩意</h3>
+                <p>第 10 集 · <span class="remind">23:15 提醒</span></p>
+              </div>
+              <button class="bell on" aria-label="关闭提醒">
+                <svg class="icon fill" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7v3.3c0 1.6-.6 3.1-1.7 4.3L2.1 18a1 1 0 0 0 .7 1.7h18.4a1 1 0 0 0 .7-1.7l-1.2-1.4A6.5 6.5 0 0 1 19 12.3V9a7 7 0 0 0-7-7Zm-2.2 16a2.2 2.2 0 0 0 4.4 0h-4.4Z" /></svg>
+              </button>
+            </div>
+
+            <article class="episode-card">
+              <div class="episode-top">
+                <div class="still-wrap">
+                  <img src="../assets/still-ojiisan.jpg" alt="" />
+                  <span class="still-tag">下一集 · 第 10 集</span>
+                </div>
+                <div class="episode-body">
+                  <div class="episode-kicker">
+                    <svg class="icon fill" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7v3.3c0 1.6-.6 3.1-1.7 4.3L2.1 18a1 1 0 0 0 .7 1.7h18.4a1 1 0 0 0 .7-1.7l-1.2-1.4A6.5 6.5 0 0 1 19 12.3V9a7 7 0 0 0-7-7Zm-2.2 16a2.2 2.2 0 0 0 4.4 0h-4.4Z" /></svg>
+                    今晚 23:30 · 49 分钟后
+                  </div>
+                  <h2>小路课长与巴哥太郎</h2>
+                  <div class="episode-meta">12月6日 · S01E10 · 24 分钟</div>
+                  <p class="episode-desc">某天休假，小路正沉浸在巴哥太郎毛绒玩偶带来的幸福中。原本和健太约好去可爱杂货店，但计划泡汤了，于是改成去健太家……</p>
+                </div>
+              </div>
+              <div class="episode-actions">
+                <button class="pill-primary">
+                  <svg class="icon fill" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7v3.3c0 1.6-.6 3.1-1.7 4.3L2.1 18a1 1 0 0 0 .7 1.7h18.4a1 1 0 0 0 .7-1.7l-1.2-1.4A6.5 6.5 0 0 1 19 12.3V9a7 7 0 0 0-7-7Zm-2.2 16a2.2 2.2 0 0 0 4.4 0h-4.4Z" /></svg>
+                  提醒已开启
+                </button>
+                <span class="timing">提前 15 分钟</span>
+                <button class="pill-link">查看作品 <svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
+              </div>
+            </article>
+          </div>
+
+          <div class="day-head">
+            <span class="today">明天</span>
+            <span class="date">12月7日 周一</span>
+            <span class="count">2 部</span>
+          </div>
+
+          <div class="rows">
+            <div class="row">
+              <div class="time">01:30</div>
+              <div class="rail"><span class="dot"></span></div>
+              <img class="poster" src="../assets/poster-kimi.jpg" alt="" />
+              <div class="info">
+                <h3>きみが死ぬまで恋をしたい</h3>
+                <p>第 7 集 · 深夜档</p>
+              </div>
+              <button class="bell off" aria-label="开启提醒">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+              </button>
+            </div>
+            <div class="row">
+              <div class="time">19:30</div>
+              <div class="rail"><span class="dot on"></span></div>
+              <img class="poster" src="../assets/poster-anohana.jpg" alt="" />
+              <div class="info">
+                <h3>あの日見た花の名前を僕達はまだ知らない</h3>
+                <p>第 3 集 · <span class="remind">19:15 提醒</span></p>
+              </div>
+              <button class="bell on" aria-label="关闭提醒">
+                <svg class="icon fill" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7v3.3c0 1.6-.6 3.1-1.7 4.3L2.1 18a1 1 0 0 0 .7 1.7h18.4a1 1 0 0 0 .7-1.7l-1.2-1.4A6.5 6.5 0 0 1 19 12.3V9a7 7 0 0 0-7-7Zm-2.2 16a2.2 2.2 0 0 0 4.4 0h-4.4Z" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="week-more">
+            <div>
+              <strong>周二至周六还有 2 部</strong>
+              <span>全部提醒 2 部 · 提前 15 分钟</span>
+            </div>
+            <button>查看完整一周 <svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
+          </div>
+        </div>
+
+        <footer class="footnote">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.6v.1" /></svg>
+          <p>提醒只会在你手动开启后发送</p>
+          <button class="manage">管理提醒</button>
+        </footer>
+      </section>
+    </div>
+  </body>
+</html>

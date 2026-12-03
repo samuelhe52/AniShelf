@@ -1,6 +1,547 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Guest Cast" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ゲスト声優" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "客串演员" } }
+      }
+    },
+    "Production Staff & Guest Cast" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "制作スタッフ・ゲスト声優" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "制作人员与客串演员" } }
+      }
+    },
+    "Show Episode Synopsis" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エピソードのあらすじを表示" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示剧集简介" } }
+      }
+    },
+    "Show the TMDb synopsis under each episode in the entry detail list." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "作品詳細の各エピソードの下に TMDb のあらすじを表示します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在作品详情的每集下方显示 TMDb 简介。" } }
+      }
+    },
+    "Translate Episode" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エピソードを翻訳" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "翻译本集" } }
+      }
+    },
+    "%lld episode" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld話" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 集" } }
+      }
+    },
+    "%lld works" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld作品" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 部作品" } }
+      }
+    },
+    "1 episode" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "1話" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "1 集" } }
+      }
+    },
+    "3 Days" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "過去3日" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "前 3 天" } }
+      }
+    },
+    "7 Days" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "過去7日" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "前 7 天" } }
+      }
+    },
+    "A new episode is available." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "新しいエピソードが配信されています。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "有新剧集可以观看。" } }
+      }
+    },
+    "AI Translated" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "AI翻訳済み" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "AI 已翻译" } }
+      }
+    },
+    "Add currently airing series to your library to see them here." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "放送中の作品をライブラリに追加するとここに表示されます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "将在播作品加入资料库后就会显示在这里。" } }
+      }
+    },
+    "Adjust history in Settings › Airing & Reminders." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "設定 ›「放送とリマインダー」で履歴を調整できます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "可在“设置 › 播出与提醒”中调整历史范围。" } }
+      }
+    },
+    "Aired" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "放送済み" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已播出" } }
+      }
+    },
+    "Aired Episode" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "放送済みエピソード" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已播出剧集" } }
+      }
+    },
+    "Airing Timeline" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "放送タイムライン" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "播出时间表" } }
+      }
+    },
+    "Back to Today" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日に戻る" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "回到今天" } }
+      }
+    },
+    "Bells mark shows you opted in to reminders" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ベルはリマインダーを有効にした作品を表します" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "铃铛表示你已开启提醒的作品" } }
+      }
+    },
+    "Choose how much already-aired history appears above today's schedule." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日の予定の上に表示する放送済み履歴の量を選びます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选择在今天时间表上方显示多少已播出历史。" } }
+      }
+    },
+    "Configure a Smart Features backend to use translation." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "翻訳を使うにはスマート機能のバックエンドを設定してください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请先配置智能功能后端以使用翻译。" } }
+      }
+    },
+    "Day After Tomorrow" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "明後日" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "后天" } }
+      }
+    },
+    "Demo data" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "デモデータ" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "演示数据" } }
+      }
+    },
+    "Enable Reminder" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リマインダーを設定" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开启提醒" } }
+      }
+    },
+    "Episode Details" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エピソード詳細" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "剧集详情" } }
+      }
+    },
+    "Episode Translation" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エピソード翻訳" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "剧集翻译" } }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "履歴" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "历史播出" } }
+      }
+    },
+    "History Range" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "履歴の範囲" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "历史范围" } }
+      }
+    },
+    "History appears above today. The timeline still opens at today; scroll up to review it." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "履歴は今日の上に表示されます。タイムラインは今日から開き、上にスクロールすると確認できます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "历史播出显示在今天上方；时间表仍从今天开始，向上滚动即可查看。" } }
+      }
+    },
+    "Library · Next 7 Days" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ライブラリ · 今後7日間" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "资料库 · 接下来 7 天" } }
+      }
+    },
+    "Loading airing schedule…" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "放送スケジュールを読み込み中…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在载入播出时间表…" } }
+      }
+    },
+    "New episode aired %lld minutes ago." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "新エピソードは%lld分前に放送されました。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新剧集已在 %lld 分钟前播出。" } }
+      }
+    },
+    "New episode airs in %lld minutes." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "新エピソードは%lld分後に放送されます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新剧集即将在 %lld 分钟后播出。" } }
+      }
+    },
+    "New episode is airing now." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "新エピソードが放送中です。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新剧集正在播出。" } }
+      }
+    },
+    "Next 7 Days" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今後7日間" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "接下来 7 天" } }
+      }
+    },
+    "Next Episode · %@" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "次のエピソード · %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "下一集 · %@" } }
+      }
+    },
+    "No localized episode details; showing the original language." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "現在の言語のエピソード情報がありません。原語で表示しています。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂无当前语言的剧集资料，显示原产地语言。" } }
+      }
+    },
+    "No upcoming episodes" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "近日公開のエピソードはありません" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "近期没有即将播出的剧集" } }
+      }
+    },
+    "Notifications are disabled. Allow notifications in Settings to test this." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通知が無効です。設定で通知を許可してからテストしてください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "通知已关闭，请在设置中允许通知后再测试。" } }
+      }
+    },
+    "Notifications are disabled. Enable them in Settings to receive reminders." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通知が無効です。設定で通知を有効にしてください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "通知已关闭，请在“设置”中开启后接收提醒。" } }
+      }
+    },
+    "Off by default to avoid spoilers or untranslated text. Long-pressing a notification always opens the full episode details." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ネタバレや未翻訳のテキストを避けるため、初期状態ではオフです。通知を長押しすると常に完全なエピソード詳細を開けます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "默认关闭，避免剧透或未翻译文本。长按通知始终可以打开完整剧集详情。" } }
+      }
+    },
+    "Opening the timeline never enables a reminder. Bells reflect reminders you enabled for a show." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "タイムラインを開いてもリマインダーは有効になりません。ベルは作品ごとに設定したリマインダーを表します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开时间表不会自动开启提醒；铃铛表示你为该作品开启的提醒。" } }
+      }
+    },
+    "Original" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "原文" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "原文" } }
+      }
+    },
+    "Past episodes stay above today; the timeline still opens at today." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "過去のエピソードは今日の上に残ります。タイムラインは今日から開きます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已播出剧集保留在今天上方；时间表仍从今天开始。" } }
+      }
+    },
+    "Previous 3 Days" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "過去3日" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "前 3 天历史" } }
+      }
+    },
+    "Previous 7 Days" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "過去7日" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "前 7 天历史" } }
+      }
+    },
+    "Recently Airing" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最近の放送" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最近播出" } }
+      }
+    },
+    "Reminder" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リマインダー" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "提醒" } }
+      }
+    },
+    "Reminder On" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リマインダーON" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "提醒已开启" } }
+      }
+    },
+    "Reminder unavailable" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リマインダー利用不可" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法开启提醒" } }
+      }
+    },
+    "Reminders become available after the time is confirmed" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "時刻が確定するとリマインダーを設定できます" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "时间确认后可开启提醒" } }
+      }
+    },
+    "Remove Watched?" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "視聴済みを取り消しますか？" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "取消已观看？" } }
+      }
+    },
+    "Send Test Notification" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "テスト通知を送信" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "发送测试通知" } }
+      }
+    },
+    "Show Episode Synopsis in Notifications" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通知にエピソードのあらすじを表示" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在通知中显示剧集简介" } }
+      }
+    },
+    "Show History" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "履歴を表示" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示历史播出" } }
+      }
+    },
+    "Show History?" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "履歴を表示しますか？" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示历史剧集？" } }
+      }
+    },
+    "Show Previous 3 Days" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "過去3日間を表示" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示前 3 日" } }
+      }
+    },
+    "Show Previous 7 Days" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "過去7日間を表示" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示前 7 日" } }
+      }
+    },
+    "Show already aired episodes?" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "放送済みのエピソードを表示しますか？" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "要显示已经播出的剧集吗？" } }
+      }
+    },
+    "TBD" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未定" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "待定" } }
+      }
+    },
+    "TMDb content" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "TMDbの内容" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "TMDb 内容" } }
+      }
+    },
+    "TMDb expected" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "TMDb予定" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "TMDb 预计" } }
+      }
+    },
+    "TMDb expected · time TBD" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "TMDb予定 · 時刻未定" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "TMDb 预计 · 时间待确认" } }
+      }
+    },
+    "TMDb · English" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "TMDb · 英語" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "TMDb · 英语" } }
+      }
+    },
+    "TMDb · Japanese" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "TMDb · 日本語" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "TMDb · 日语" } }
+      }
+    },
+    "TMDb · Simplified Chinese" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "TMDb · 簡体字中国語" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "TMDb · 简体中文" } }
+      }
+    },
+    "TVmaze confirmed" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "TVmaze確認済み" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "TVmaze 确认" } }
+      }
+    },
+    "Tap to remove the watched mark" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "タップして視聴済みを取り消します" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "轻点取消已观看标记" } }
+      }
+    },
+    "Test Notification" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "テスト通知" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "测试通知" } }
+      }
+    },
+    "Test notification scheduled. Background the app, then long-press the notification to open the episode details." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "テスト通知を予約しました。アプリをバックグラウンドにして、通知を長押しするとエピソード詳細を開けます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "测试通知已安排。请将 App 置于后台，长按通知即可查看剧集详情。" } }
+      }
+    },
+    "The timeline still opens at today. Scroll up to review history." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "タイムラインは今日から開きます。上にスクロールすると履歴を確認できます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "时间表仍从今天开始；向上滚动即可查看历史。" } }
+      }
+    },
+    "This will remove the watched mark for “%@” and move progress back to Episode %lld." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」の視聴済みを取り消し、進捗を第%lld話に戻します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "将取消《%@》的已观看标记，并将观看进度回退到第 %lld 集。" } }
+      }
+    },
+    "This will remove the watched mark for “%@”." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」の視聴済みを取り消します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "将取消《%@》的已观看标记。" } }
+      }
+    },
+    "This will set the watched progress for “%@” to Episode %lld." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」の視聴進捗を第%lld話に変更します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "即将把《%@》的观看进度调整至第 %lld 集。" } }
+      }
+    },
+    "Time TBD" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "時刻未定" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "时间待确认" } }
+      }
+    },
+    "Timeline Settings" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "タイムライン設定" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "时间表设置" } }
+      }
+    },
+    "Times from TVmaze when available · Content from TMDb" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "時刻はTVmaze（利用可能な場合）· 内容はTMDb" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "时间来自 TVmaze（如有）· 内容来自 TMDb" } }
+      }
+    },
+    "TodayShort" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "今" } }
+      }
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "明日" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "明天" } }
+      }
+    },
+    "TomorrowShort" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "明日" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "明" } }
+      }
+    },
+    "Translate Again" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "再翻訳" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重新翻译" } }
+      }
+    },
+    "Translate Airing Timeline Episodes" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "放送タイムラインのエピソードを翻訳" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "翻译播出时间表剧集" } }
+      }
+    },
+    "Translate Synopsis" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あらすじを翻訳" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "翻译简介" } }
+      }
+    },
+    "Translating…" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "翻訳中…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "翻译中…" } }
+      }
+    },
+    "Unable to load the airing schedule" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "放送スケジュールを読み込めませんでした" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法载入播出时间表" } }
+      }
+    },
+    "Use Smart Features to translate airing-timeline episode titles and synopses into your anime-info language." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "スマート機能を使って、放送タイムラインのエピソード名とあらすじを作品情報の言語に翻訳します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用智能功能将播出时间表的剧集标题和简介翻译为作品信息语言。" } }
+      }
+    },
+    "Uses the selected Smart Features backend. Only the episode title and synopsis are sent. Results are cached on this device and are not translated again unless you choose Translate Again." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "選択中のスマート機能バックエンドを使用します。送信されるのはエピソード名とあらすじだけです。結果はこのデバイスにキャッシュされ、「再翻訳」を選ばない限り再度翻訳されません。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用当前选择的智能功能后端，仅发送剧集标题和简介。结果缓存在本设备，除非选择“重新翻译”，否则不会再次翻译。" } }
+      }
+    },
+    "View Episode Details" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エピソード詳細を表示" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "查看剧集详情" } }
+      }
+    },
+    "Watch Progress" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "視聴進捗" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "观看进度" } }
+      }
+    },
+    "When TMDb returns another language, show a Translate button on the episode card. Translation only runs when you tap it." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "TMDb が別の言語を返した場合、エピソードカードに翻訳ボタンを表示します。翻訳はタップしたときだけ実行されます。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "当 TMDb 返回其他语言时，在剧集卡片上显示翻译按钮。只有点击时才会执行翻译。" } }
+      }
+    },
+
     "%@: " : {
       "comment" : "Label before the matched text in a library search result",
       "localizations" : {
@@ -8232,34 +8773,14 @@
     },
     "Mark as Watched" : {
       "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "視聴済みにする"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标为已看"
-          }
-        }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "視聴済みにする" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "标记为已看" } }
       }
     },
     "Mark as Watched?" : {
       "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "視聴済みにしますか？"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标为已看？"
-          }
-        }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "視聴済みにしますか？" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "标记为已看？" } }
       }
     },
     "Mark Season Watched" : {
@@ -15069,18 +15590,8 @@
     },
     "Watched" : {
       "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "視聴済"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已看完"
-          }
-        }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "視聴済み" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已观看" } }
       }
     },
     "Watched Runtime" : {

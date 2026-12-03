@@ -218,4 +218,59 @@ extension EntryDetailViewModelTests {
         #expect(!viewModel.isLoading)
     }
 
+
+    @Test @MainActor func testEpisodePreviewMarksTargetLanguageFields() async {
+        let localized = makeEpisodePreviewDetail(
+            name: "本地化标题",
+            overview: "本地化简介",
+            crew: []
+        )
+        let original = makeEpisodePreviewDetail(
+            name: "原本のタイトル",
+            overview: "元のあらすじ",
+            crew: []
+        )
+        let viewModel = EpisodePreviewViewModel { context, _ in
+            context.language == .chinese ? localized : original
+        }
+
+        await viewModel.load(
+            card: makeEpisodePreviewCard(),
+            context: makeEpisodePreviewContext(language: .chinese),
+            originalLanguage: .japanese
+        )
+
+        #expect(viewModel.titleLanguageCode == Language.chinese.rawValue)
+        #expect(viewModel.overviewLanguageCode == Language.chinese.rawValue)
+        #expect(viewModel.titleText == "本地化标题")
+        #expect(viewModel.overviewText == "本地化简介")
+    }
+
+    @Test @MainActor func testEpisodePreviewFillsMissingSynopsisFromOriginalLanguage() async {
+        let localized = makeEpisodePreviewDetail(
+            name: "Episode 1",
+            overview: nil,
+            crew: []
+        )
+        let original = makeEpisodePreviewDetail(
+            name: "本当のタイトル",
+            overview: "日本語のあらすじ",
+            crew: []
+        )
+        let viewModel = EpisodePreviewViewModel { context, _ in
+            context.language == .chinese ? localized : original
+        }
+
+        await viewModel.load(
+            card: makeEpisodePreviewCard(),
+            context: makeEpisodePreviewContext(language: .chinese),
+            originalLanguage: .japanese
+        )
+
+        #expect(viewModel.titleText == "本当のタイトル")
+        #expect(viewModel.overviewText == "日本語のあらすじ")
+        #expect(viewModel.titleLanguageCode == Language.japanese.rawValue)
+        #expect(viewModel.overviewLanguageCode == Language.japanese.rawValue)
+    }
+
 }

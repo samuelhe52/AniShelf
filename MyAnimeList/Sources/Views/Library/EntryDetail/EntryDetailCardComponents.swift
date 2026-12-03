@@ -81,9 +81,8 @@ struct EpisodeRowView: View {
     let previewContext: EpisodePreviewContext?
     let isWatched: Bool
     let entry: AnimeEntry?
+    @AppStorage(.episodeListOverviewEnabled) private var showsEpisodeOverview = false
     @State private var editingNote: EpisodeNoteAnchor?
-    @State private var editAfterPreview = false
-    @State private var showPreview = false
     @State private var previewHapticTrigger = false
     @State private var retainedNoteText: String?
     @State private var isNoteVisible = true
@@ -134,6 +133,12 @@ struct EpisodeRowView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(displayedNoteText == nil ? 2 : 1)
+                if showsEpisodeOverview, let overview = card.overview, !overview.isEmpty {
+                    Text(overview)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
                 if let displayedNoteText {
                     Text("\(Image(systemName: "note.text")) \(displayedNoteText)")
                         .font(.caption)
@@ -154,8 +159,7 @@ struct EpisodeRowView: View {
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(verbatim: accessibilityStatus))
         .previewTrigger(isEnabled: previewContext != nil) {
-            previewHapticTrigger.toggle()
-            showPreview = true
+            presentPreview()
         }
         .swipeActions(edge: .leading) {
             bookmarkAction.tint(.orange)
@@ -175,7 +179,7 @@ struct EpisodeRowView: View {
         #if os(macOS)
             .contextMenu {
                 if previewContext != nil {
-                    Button("Preview", systemImage: "eye") { showPreview = true }
+                    Button("Preview", systemImage: "eye") { presentPreview() }
                 }
                 bookmarkAction
                 if noteAnchor != nil {
@@ -185,7 +189,7 @@ struct EpisodeRowView: View {
                 }
             }
         #endif
-        // Long press stays the iOS preview gesture; the preview offers the note.
+        // The preview is presented by the detail page so resizing cannot tear down a nested sheet.
         .accessibilityActions {
             bookmarkAction
             if noteAnchor != nil {
@@ -205,21 +209,13 @@ struct EpisodeRowView: View {
                     .onAppear { isNoteEditorPresented = true }
             }
         }
-        .popover(isPresented: $showPreview) {
-            if let previewContext {
-                EpisodePreviewCard(card: card, context: previewContext, entry: entry) {
-                    editAfterPreview = true
-                    showPreview = false
-                }
-                .onDisappear {
-                    if editAfterPreview {
-                        editAfterPreview = false
-                        editingNote = noteAnchor
-                    }
-                }
-                .presentationCompactAdaptation(.popover)
-            }
-        }
+
+    }
+
+    private func presentPreview() {
+        previewHapticTrigger.toggle()
+        guard let previewContext, let session else { return }
+        session.episodePreview = EntryDetailEpisodePreview(card: card, context: previewContext)
     }
 
     private func updateNotePresentation(_ text: String?) {
@@ -305,9 +301,12 @@ extension View {
                 self
             }
         #else
-            onLongPressGesture {
-                guard isEnabled else { return }
-                action()
+            if isEnabled {
+                contentShape(Rectangle())
+                    .onTapGesture(perform: action)
+                    .accessibilityAction(named: Text("Preview"), action)
+            } else {
+                self
             }
         #endif
     }

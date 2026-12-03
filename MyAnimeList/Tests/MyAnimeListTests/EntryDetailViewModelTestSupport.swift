@@ -233,17 +233,19 @@ func makeEpisodePreviewCard() -> EntryDetailEpisodeCard {
         subtitle: "Apr 7, 2013",
         stillImage: nil,
         name: "Preview",
+        overview: nil,
         airDate: nil
     )
 }
 
 func makeEpisodePreviewDetail(
+    name: String = "Preview",
     overview: String? = "Episode overview",
     crew: [CrewMember]
 ) -> TVEpisode {
     TVEpisode(
         id: 65_480,
-        name: "Preview",
+        name: name,
         episodeNumber: 1,
         seasonNumber: 1,
         overview: overview,
