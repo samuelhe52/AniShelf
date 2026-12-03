@@ -46,6 +46,17 @@ struct LibraryGalleryLayoutPolicyTests {
         #expect(layout.renderedHeight <= size.height + 0.001)
     }
 
+    @Test func watchDatesHeaderNeedsRoomForBadgeSizedPosters() {
+        let portrait = policy.layout(for: .init(availableSize: CGSize(width: 402, height: 650), headerHeight: 72))
+        #expect(portrait.headerHeight == 72)
+        #expect(portrait.visibleNeighbors == 1)
+        #expect(portrait.renderedHeight + portrait.headerHeight <= 650 + 0.001)
+
+        let landscape = policy.layout(for: .init(availableSize: CGSize(width: 746, height: 235), headerHeight: 72))
+        #expect(!landscape.showsHeader)
+        #expect(landscape == policy.layout(for: .init(availableSize: CGSize(width: 746, height: 235))))
+    }
+
     @Test func sidePostersTurnAndMoveSymmetricallyAtFractionalPositions() {
         let layout = policy.layout(for: .init(availableSize: CGSize(width: 746, height: 235)))
         let left = layout.pose(at: -1.25)

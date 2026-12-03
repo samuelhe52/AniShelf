@@ -16,6 +16,9 @@ import SwiftUI
         @Environment(LibraryBrowseScope.self) private var scope
         @Environment(LibraryEntryInteractionState.self) var interaction
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @AppStorage(.libraryGalleryWatchDatesEnabled) private var watchDatesEnabled = true
+        /// Room for the `AnimeEntryDates` pill and its gap to the poster.
+        @ScaledMetric(relativeTo: .caption2) private var watchDatesHeight: CGFloat = 72
         let bookmark: LibraryScrollBookmark
         let scrollInputs: LibraryScrollInputs
         let detailActions: LibraryEntryDetailActions
@@ -52,15 +55,32 @@ import SwiftUI
             VStack(spacing: 8) {
                 GeometryReader { geometry in
                     let layout = LibraryGalleryLayoutPolicy().layout(
-                        for: .init(availableSize: geometry.size, dynamicTypeSize: dynamicTypeSize)
+                        for: .init(
+                            availableSize: geometry.size,
+                            dynamicTypeSize: dynamicTypeSize,
+                            headerHeight: watchDatesEnabled ? watchDatesHeight : 0
+                        )
                     )
                     galleryScroll(layout: layout, size: geometry.size)
                         // A reflow changes the slot stride. Restore the selected ID in the new layout.
                         .id(layout.slotWidth)
+                        .overlay(alignment: .top) {
+                            if layout.showsHeader, let entry = currentEntry {
+                                AnimeEntryDates(entry: entry)
+                                    .frame(height: layout.headerHeight, alignment: .top)
+                                    .offset(y: layout.headerTop(in: geometry.size.height))
+                                    // Swipes that start on the dates still scroll the posters.
+                                    .allowsHitTesting(false)
+                            }
+                        }
                 }
-                GalleryCaption(entry: currentEntryID.flatMap { scope.displayedEntry(for: $0) })
+                GalleryCaption(entry: currentEntry)
                     .padding(.horizontal, 16)
             }
+        }
+
+        private var currentEntry: AnimeEntry? {
+            currentEntryID.flatMap { scope.displayedEntry(for: $0) }
         }
 
         private func galleryScroll(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
@@ -154,6 +174,9 @@ import SwiftUI
     fileprivate struct GalleryCaption: View {
         @AppStorage(.episodeProgressTrackingEnabled) private var tracksEpisodes = false
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @AppStorage(.libraryGalleryWatchDatesEnabled) private var watchDatesEnabled = true
+        /// Room for the `AnimeEntryDates` pill and its gap to the poster.
+        @ScaledMetric(relativeTo: .caption2) private var watchDatesHeight: CGFloat = 72
 
         let entry: AnimeEntry?
 

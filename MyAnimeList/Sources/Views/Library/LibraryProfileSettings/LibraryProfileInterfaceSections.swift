@@ -15,6 +15,7 @@ struct LibraryProfileInterfaceSettingsSection: View {
     @AppStorage(.entryDetailStaffExpandedByDefault)
     private var entryDetailStaffExpandedByDefault = false
     @AppStorage(.useSoftNavigationBarEdges) private var useSoftNavigationBarEdges = true
+    @AppStorage(.libraryGalleryWatchDatesEnabled) private var galleryWatchDatesEnabled = true
     @AppStorage(.showProductionCompanyInsteadOfRuntime)
     private var showProductionCompanyInsteadOfRuntime = false
     #if os(macOS)
@@ -42,6 +43,12 @@ struct LibraryProfileInterfaceSettingsSection: View {
                         title: "Open Detail with Single Tap",
                         subtitle: "By default, double tap opens detail. Turn this on to use single tap instead.",
                         isOn: $openDetailWithSingleTap
+                    )
+
+                    LibraryProfileSettingsToggleRow(
+                        title: "Show Watch Dates",
+                        subtitle: "Show start and finish dates above the Gallery poster when there is room.",
+                        isOn: $galleryWatchDatesEnabled
                     )
 
                     if #available(iOS 27, *) {

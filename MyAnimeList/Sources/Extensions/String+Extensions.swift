@@ -48,6 +48,7 @@ extension String {
     static let libraryCategories = "LibraryCategories"
     static let libraryAutoPrefetchImagesOnAddAndRestore = "LibraryAutoPrefetchImagesOnAddAndRestore"
     static let libraryLongTermGalleryPosterCachingEnabled = "LibraryLongTermGalleryPosterCachingEnabled"
+    static let libraryGalleryWatchDatesEnabled = "LibraryGalleryWatchDatesEnabled"
     static let useSoftNavigationBarEdges = "UseSoftNavigationBarEdges"
     // Device-local share-sheet settings. Keep these out of the backup and CloudKit allowlists below.
     static let rememberShareSheetSettings = "RememberShareSheetSettings"
@@ -107,6 +108,7 @@ extension String {
         .libraryDefaultFilters,
         .libraryAutoPrefetchImagesOnAddAndRestore,
         .libraryLongTermGalleryPosterCachingEnabled,
+        .libraryGalleryWatchDatesEnabled,
         .libraryCategoriesEnabled,
         .libraryCategoryStripEnabled,
         .libraryCategories,
@@ -129,6 +131,7 @@ extension String {
         .episodeProgressTrackingEnabled,
         .broadcastScheduleEnabled,
         .libraryPosterProgressBarOverlayEnabled,
+        .libraryGalleryWatchDatesEnabled,
         .libraryHideDroppedByDefault,
         .libraryDefaultWatchStatus,
         .libraryDefaultFilters,

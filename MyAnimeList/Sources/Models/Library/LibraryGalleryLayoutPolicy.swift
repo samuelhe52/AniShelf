@@ -18,6 +18,8 @@ struct LibraryGalleryLayoutPolicy {
         let cardSize: CGSize
         let slotWidth: CGFloat
         let visibleNeighbors: Int
+        /// Space held above the centered poster for the watch dates; 0 when there is no room.
+        var headerHeight: CGFloat = 0
 
         /// Below this card width, such as on the landscape shelf, the badges crowd the poster.
         static let minimumBadgeCardWidth: CGFloat = 180
@@ -27,6 +29,23 @@ struct LibraryGalleryLayoutPolicy {
         var showsPosterBadges: Bool { cardSize.width >= Self.minimumBadgeCardWidth }
         var renderedHeight: CGFloat { cardSize.height + Self.reflectionGap + reflectionHeight }
         var perspective: CGFloat { visibleNeighbors == 1 ? 0.5 : 0.26 }
+        var showsHeader: Bool { headerHeight > 0 }
+
+        /// Space left over in a slot of `slotHeight`. The header, poster and reflection sit
+        /// as one group, 32% of the leftover below center, so the posters ride a little low.
+        private func spareHeight(in slotHeight: CGFloat) -> CGFloat {
+            max(0, slotHeight - headerHeight - renderedHeight)
+        }
+
+        /// The top of the header within the slot.
+        func headerTop(in slotHeight: CGFloat) -> CGFloat {
+            spareHeight(in: slotHeight) * 0.82
+        }
+
+        /// How far the poster and reflection move down from the slot's center.
+        func posterOffset(in slotHeight: CGFloat) -> CGFloat {
+            spareHeight(in: slotHeight) * 0.32 + headerHeight / 2
+        }
 
         struct Pose {
             let angle: CGFloat
@@ -86,17 +105,34 @@ struct LibraryGalleryLayoutPolicy {
     struct Input {
         var availableSize: CGSize
         var dynamicTypeSize: DynamicTypeSize = .large
+        /// Height the watch dates header asks for; 0 when it is turned off.
+        var headerHeight: CGFloat = 0
     }
 
     func layout(for input: Input) -> Layout {
         let width = max(0, input.availableSize.width)
         let height = max(0, input.availableSize.height)
+        // Decide the arrangement from the full height, so the header never flips it.
         let isWide = width > height * 1.45
+        let full = layout(width: width, posterHeight: height, isWide: isWide, input: input)
+        guard input.headerHeight > 0 else { return full }
+
+        // Keep the header only while the posters stay large enough to carry badges.
+        var withHeader = layout(
+            width: width, posterHeight: height - input.headerHeight, isWide: isWide, input: input
+        )
+        guard withHeader.showsPosterBadges else { return full }
+        withHeader.headerHeight = input.headerHeight
+        return withHeader
+    }
+
+    private func layout(width: CGFloat, posterHeight: CGFloat, isWide: Bool, input: Input) -> Layout {
         let widthLimit =
             isWide
             ? max(0, width - 24) / 5.1
             : width * (input.dynamicTypeSize.isAccessibilitySize ? 0.74 : 0.68)
-        let heightLimit = max(0, height - Layout.reflectionGap) / (1.5 * (1 + Layout.reflectionFraction))
+        let heightLimit =
+            max(0, posterHeight - Layout.reflectionGap) / (1.5 * (1 + Layout.reflectionFraction))
         let cardWidth = min(widthLimit, heightLimit, 420)
         return Layout(
             cardSize: CGSize(width: cardWidth, height: cardWidth * 1.5),

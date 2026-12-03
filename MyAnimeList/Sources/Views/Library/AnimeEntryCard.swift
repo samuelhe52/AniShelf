@@ -60,7 +60,7 @@ import SwiftUI
                     .offset(x: pose.offset)
                     .opacity(pose.opacity)
             }
-            .offset(y: max(0, slotHeight - layout.renderedHeight) * 0.32)
+            .offset(y: layout.posterOffset(in: slotHeight))
             .frame(width: layout.slotWidth, height: slotHeight)
         }
 

@@ -292,6 +292,40 @@
         }
       }
     },
+    "Show start and finish dates above the Gallery poster when there is room." : {
+      "comment" : "Subtitle of the Show Watch Dates setting.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スペースがあるとき、ギャラリーのポスターの上に視聴開始日と終了日を表示します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空间足够时，在图库海报上方显示开始和完成日期。"
+          }
+        }
+      }
+    },
+    "Show Watch Dates" : {
+      "comment" : "Settings toggle for the start and finish dates above the Gallery poster.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴日を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示观看日期"
+          }
+        }
+      }
+    },
     "Specials, episode %lld note" : {
       "comment" : "Search match label: a specials episode note matched",
       "localizations" : {

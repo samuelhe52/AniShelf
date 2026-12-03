@@ -102,9 +102,6 @@ Not run: a physical device, and any scroll benchmark.
 
 ## Open questions
 
-- **Caption customization (on hold).** The maintainer wants the caption's secondary
-  line to be customizable, choosing among year, episode progress and start–end dates.
-  How to expose that setting is undecided, so it is deliberately not implemented.
 - **Scroll smoothness on a device.** Resolved in part by
   [002](002-visualeffect-transforms.md), which removed per-frame card body runs. No
   device run or hitch measurement has been made.
