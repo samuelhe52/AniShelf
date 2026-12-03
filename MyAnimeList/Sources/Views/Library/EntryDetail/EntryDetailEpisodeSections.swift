@@ -9,6 +9,10 @@ import DataProvider
 import Kingfisher
 import SwiftUI
 
+#if os(iOS)
+    import UIKit
+#endif
+
 @MainActor
 @Observable
 final class SeriesSeasonEpisodeLoader {
@@ -268,6 +272,7 @@ struct SeriesSeasonEpisodeGroupView: View {
                 ?? String(localized: EntryDetailL10n.episode),
             stillImage: dto.resolvedStillImage,
             name: dto.title,
+            overview: dto.overview?.trimmingCharacters(in: .whitespacesAndNewlines),
             airDate: dto.airDate
         )
     }
@@ -282,123 +287,479 @@ struct SeriesSeasonEpisodeGroupView: View {
 }
 
 struct EpisodePreviewCard: View {
-    @Environment(EntryDetailSession.self) private var session: EntryDetailSession?
     let card: EntryDetailEpisodeCard
     let context: EpisodePreviewContext
     var entry: AnimeEntry? = nil
-    var onNote: (() -> Void)? = nil
 
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(EntryDetailSession.self) private var session: EntryDetailSession?
     @State private var previewModel = EpisodePreviewViewModel()
+    @State private var translation: AiringTimelineTranslationModel?
+    @State private var noteDraft: String
+    @State private var showsCredits = false
+
+    init(card: EntryDetailEpisodeCard, context: EpisodePreviewContext, entry: AnimeEntry? = nil) {
+        self.card = card
+        self.context = context
+        self.entry = entry
+        let anchor = EpisodeNoteAnchor(
+            seasonNumber: context.seasonNumber,
+            episodeNumber: card.episodeNumber
+        )
+        _noteDraft = State(initialValue: entry?.episodeNote(at: anchor)?.text ?? "")
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                Group {
-                    if let stillImage = card.stillImage {
-                        KFImageView(image: stillImage, diskCacheExpiration: .transient)
-                            .scaledToFill()
-                            .frame(width: 126, height: 74)
-                            .clipped()
-                    } else {
-                        Rectangle()
-                            .fill(Color.secondary.opacity(0.15))
-                            .overlay {
-                                Image(systemName: "tv")
-                                    .foregroundStyle(.secondary)
-                            }
-                    }
-                }
-                .frame(width: 126, height: 74)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(card.title)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(2)
-                    Text(card.subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if let entry, entry.supportsEpisodeNotes {
-                    EpisodeBookmarkToggle(isOn: entry.episodeBookmarkBinding(at: anchor, recordingIn: session))
-                }
-            }
-
-            Text(previewModel.overviewText)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineSpacing(3)
-                #if os(macOS)
-                    // A Mac popover otherwise proposes a one-line height.
-                    .lineLimit(14)
-                    .fixedSize(horizontal: false, vertical: true)
-                #endif
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentTransition(.opacity)
-                .animation(.easeInOut(duration: 0.2), value: previewModel.overviewText)
-
-            if let entry, entry.supportsEpisodeNotes, let onNote {
-                let note = entry.episodeNote(at: anchor).flatMap { $0.isEmpty ? nil : $0.text }
-                // Matches the Staff section below: a caption header over plain text, no inset box.
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(EntryDetailL10n.notes)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Spacer(minLength: 8)
-                        Button(note == nil ? "Add Note" : "Edit", action: onNote)
-                            .font(.caption.weight(.semibold))
-                            .buttonStyle(.borderless)
-                    }
-                    if let note {
-                        Text(verbatim: note)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(3)
-                            .lineLimit(5)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-
-            if !previewModel.staffRows.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(EntryDetailL10n.staff)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(previewModel.staffRows) { row in
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text(row.role)
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.secondary)
-
-                                Text(row.names)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary.opacity(0.9))
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
-                .transition(.opacity)
-            }
+        Group {
+            #if os(iOS)
+                iOSBody
+            #else
+                macBody
+            #endif
         }
-        .frame(width: 320, alignment: .leading)
-        .padding(18)
         .task(id: taskID) {
-            await previewModel.load(card: card, context: context)
+            await previewModel.load(
+                card: card,
+                context: context,
+                originalLanguage: entry?.originalLanguageCode.flatMap(Language.init(rawValue:))
+            )
+            rebuildTranslationModel()
+        }
+        .onDisappear {
+            saveNoteIfNeeded()
         }
     }
 
+    #if os(iOS)
+        /// The top bar lives in the scroll view's safe area, so the episode card slides
+        /// under it and iOS supplies the progressive top-edge blur while scrolling.
+        private var iOSBody: some View {
+            ScrollView {
+                scrollContent
+            }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollEdgeEffectHidden(true, for: .bottom)
+            .safeAreaBar(edge: .top, spacing: 0) {
+                topBar
+                    .padding(.horizontal, 16)
+                    .padding(.top, 22)
+                    .padding(.bottom, 16)
+                    .frame(maxWidth: 620)
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    #else
+        private var macBody: some View {
+            VStack(spacing: 0) {
+                topBar
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 16)
+                    .frame(maxWidth: 620)
+                    .frame(maxWidth: .infinity)
+
+                ScrollView {
+                    scrollContent
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    #endif
+
+    private var topBar: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Spacer(minLength: 12)
+
+            Button {
+                saveNoteIfNeeded()
+                dismiss()
+            } label: {
+                Text("Done")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(
+                        width: usesWideLayout ? 88 : 64,
+                        height: usesWideLayout ? 46 : 36
+                    )
+            }
+            .buttonStyle(.glass)
+            .tint(.primary)
+        }
+        .overlay {
+            Text("Episode Details")
+                .font(.headline)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var scrollContent: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            episodeCard
+            notesSection
+            creditsSection
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 28)
+        .frame(maxWidth: 620)
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Rich episode card
+
+    private var usesWideLayout: Bool {
+        #if os(iOS)
+            horizontalSizeClass == .regular || UIDevice.current.userInterfaceIdiom == .pad
+        #else
+            horizontalSizeClass == .regular
+        #endif
+    }
+
+    private var episodeCard: some View {
+        Group {
+            if usesWideLayout {
+                wideEpisodeCard
+            } else {
+                compactEpisodeCard
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .popupGlassPanel(cornerRadius: 20)
+    }
+
+    private var compactEpisodeCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            stillHero
+            VStack(alignment: .leading, spacing: 12) {
+                headerContent
+                overviewText
+            }
+            .padding(20)
+        }
+    }
+
+    private var wideEpisodeCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 18) {
+                stillHero
+                    .frame(width: 260)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                headerContent
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            overviewText
+        }
+        .padding(16)
+    }
+
+    private var headerContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(format: String(localized: "Episode %lld"), Int64(card.episodeNumber)))
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.orange)
+
+            Text(displayTitle)
+                .font(.title2.weight(.bold))
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let entry, displayTitle != entry.displayName {
+                Text(entry.displayName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+
+            HStack(spacing: 7) {
+                Image(systemName: "clock")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.orange)
+                Text(airDateText)
+                    .font(.headline)
+                    .foregroundStyle(.orange)
+                Text("·")
+                    .foregroundStyle(.tertiary)
+                Text(String(format: "S%02dE%02d", context.seasonNumber, card.episodeNumber))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            translationControl
+        }
+    }
+
+    private var overviewText: some View {
+        Text(displayOverview)
+            .font(.body)
+            .foregroundStyle(.primary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var stillHero: some View {
+        Color.clear
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .overlay {
+                if let image = previewModel.stillImage {
+                    KFImageView(image: image, diskCacheExpiration: .transient)
+                        .scaledToFill()
+                } else {
+                    ZStack {
+                        Color.secondary.opacity(0.13)
+                        Image(systemName: "photo")
+                            .font(.title2.weight(.light))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+            .clipped()
+    }
+
+    // MARK: - Translation
+
+    @ViewBuilder
+    private var translationControl: some View {
+        if let translation, translation.needsTranslation {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    if translation.isTranslating {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Translating…")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    } else if translation.hasTranslation {
+                        Label("AI Translated", systemImage: "checkmark.seal.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.green)
+                        Button("Translate Again") {
+                            Task { await translation.translate(force: true) }
+                        }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.borderless)
+                    } else {
+                        Button {
+                            Task { await translation.translate() }
+                        } label: {
+                            Label("Translate Episode", systemImage: "translate")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                if let source = translation.sourceLanguageName, !translation.hasTranslation {
+                    Text("Original")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                    + Text(" ")
+                    + Text(source)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+
+                if let error = translation.errorMessage {
+                    Text(error)
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    // MARK: - Staff and guest cast, outside the glass card
+
+    @ViewBuilder
+    private var creditsSection: some View {
+        if !previewModel.staffRows.isEmpty || !previewModel.guestRows.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Button {
+                    withAnimation(.snappy) {
+                        showsCredits.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("Production Staff & Guest Cast")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        Image(systemName: showsCredits ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if showsCredits {
+                    VStack(alignment: .leading, spacing: 18) {
+                        staffSection
+                        guestSection
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var staffSection: some View {
+        if !previewModel.staffRows.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(EntryDetailL10n.staff)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(previewModel.staffRows) { row in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(row.role)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Text(row.names)
+                                .font(.caption)
+                                .foregroundStyle(.secondary.opacity(0.9))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var guestSection: some View {
+        if !previewModel.guestRows.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Guest Cast")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(previewModel.guestRows) { row in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(row.name)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            if let character = row.character {
+                                Text(character)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary.opacity(0.75))
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Notes
+
+    @ViewBuilder
+    private var notesSection: some View {
+        if let entry, entry.supportsEpisodeNotes {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(EntryDetailL10n.notes)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    EpisodeBookmarkToggle(
+                        isOn: entry.episodeBookmarkBinding(at: anchor, recordingIn: session)
+                    )
+                }
+
+                PlaceholderTextEditor(
+                    text: $noteDraft,
+                    placeholder: "Write an episode note…"
+                )
+                .frame(minHeight: 112)
+                .padding(10)
+                .background(
+                    Color.secondary.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
     private var anchor: EpisodeNoteAnchor {
-        .init(seasonNumber: context.seasonNumber, episodeNumber: card.episodeNumber)
+        EpisodeNoteAnchor(
+            seasonNumber: context.seasonNumber,
+            episodeNumber: card.episodeNumber
+        )
+    }
+
+    private var displayTitle: String {
+        let transformed = translation?.resolvedTitle
+        if let transformed, !transformed.isEmpty { return transformed }
+        if !previewModel.titleText.isEmpty { return previewModel.titleText }
+        return card.name.isEmpty ? card.title : card.name
+    }
+
+    private var displayOverview: String {
+        translation?.resolvedOverview ?? previewModel.overviewText
+    }
+
+    private var airDateText: String {
+        if let airDate = card.airDate {
+            return airDate.formatted(.dateTime.month().day().weekday(.abbreviated))
+        }
+        return card.subtitle
     }
 
     private var taskID: String {
         "\(context.seriesTMDbID)-\(context.seasonNumber)-\(card.episodeNumber)-\(context.language.rawValue)"
+    }
+
+    private func rebuildTranslationModel() {
+        guard let entry, !previewModel.overviewText.isEmpty else {
+            translation = nil
+            return
+        }
+        let content = AiringTimelineContent(
+            title: previewModel.titleText.nilIfEmpty,
+            overview: previewModel.overviewText.nilIfEmpty,
+            stillPath: nil,
+            languageCode: previewModel.titleLanguageCode
+                ?? previewModel.overviewLanguageCode
+                ?? context.language.rawValue,
+            titleLanguageCode: previewModel.titleLanguageCode,
+            overviewLanguageCode: previewModel.overviewLanguageCode
+        )
+        let item = AiringTimelineItem(
+            id: "preview-\(entry.libraryIdentity.rawID)-\(context.seasonNumber)-\(card.episodeNumber)",
+            entry: entry,
+            identity: entry.libraryIdentity,
+            displayTitle: entry.displayName,
+            seasonNumber: context.seasonNumber,
+            episodeNumber: card.episodeNumber,
+            airDate: card.airDate ?? .now,
+            source: .tvMaze,
+            content: content,
+            show: nil,
+            isHistory: (card.airDate ?? .now) < .now
+        )
+        translation = AiringTimelineTranslationModel(
+            item: item,
+            targetLanguage: context.language
+        )
+    }
+
+    private func saveNoteIfNeeded() {
+        guard let entry, entry.supportsEpisodeNotes else { return }
+        let anchor = EpisodeNoteAnchor(
+            seasonNumber: context.seasonNumber,
+            episodeNumber: card.episodeNumber
+        )
+        let saved = entry.episodeNote(at: anchor)?.text ?? ""
+        guard noteDraft != saved else { return }
+        _ = entry.updateEpisodeNote(at: anchor, text: noteDraft, recordingIn: session)
     }
 }

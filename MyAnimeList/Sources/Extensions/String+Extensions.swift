@@ -32,6 +32,7 @@ extension String {
     // Device-local. Keep out of backup and CloudKit allowlists.
     static let entryScoreHalfHintSeen = "EntryScoreHalfHintSeen"
     static let episodeProgressTrackingEnabled = "EpisodeProgressTrackingEnabled"
+    static let episodeListOverviewEnabled = "EpisodeListOverviewEnabled"
     static let broadcastScheduleEnabled = "BroadcastScheduleEnabled"
     // Device-local airing reminder state. Keep these out of backup and CloudKit allowlists.
     static let airingReminderSubscriptions = "AiringReminderSubscriptions"
@@ -105,6 +106,7 @@ extension String {
         .showProductionCompanyInsteadOfRuntime,
         .libraryScoringEnabled,
         .episodeProgressTrackingEnabled,
+        .episodeListOverviewEnabled,
         .broadcastScheduleEnabled,
         .libraryPosterProgressBarOverlayEnabled,
         .libraryHideDroppedByDefault,
@@ -132,6 +134,7 @@ extension String {
         .showProductionCompanyInsteadOfRuntime,
         .libraryScoringEnabled,
         .episodeProgressTrackingEnabled,
+        .episodeListOverviewEnabled,
         .broadcastScheduleEnabled,
         .libraryPosterProgressBarOverlayEnabled,
         .libraryHideDroppedByDefault,

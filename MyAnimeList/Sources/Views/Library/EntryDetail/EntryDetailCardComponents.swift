@@ -81,6 +81,7 @@ struct EpisodeRowView: View {
     let previewContext: EpisodePreviewContext?
     let isWatched: Bool
     let entry: AnimeEntry?
+    @AppStorage(.episodeListOverviewEnabled) private var showsEpisodeOverview = false
     @State private var editingNote: EpisodeNoteAnchor?
     @State private var editAfterPreview = false
     @State private var showPreview = false
@@ -134,6 +135,12 @@ struct EpisodeRowView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(displayedNoteText == nil ? 2 : 1)
+                if showsEpisodeOverview, let overview = card.overview, !overview.isEmpty {
+                    Text(overview)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
                 if let displayedNoteText {
                     Text("\(Image(systemName: "note.text")) \(displayedNoteText)")
                         .font(.caption)
@@ -205,19 +212,16 @@ struct EpisodeRowView: View {
                     .onAppear { isNoteEditorPresented = true }
             }
         }
-        .popover(isPresented: $showPreview) {
+        .sheet(isPresented: $showPreview) {
             if let previewContext {
-                EpisodePreviewCard(card: card, context: previewContext, entry: entry) {
-                    editAfterPreview = true
-                    showPreview = false
-                }
-                .onDisappear {
-                    if editAfterPreview {
-                        editAfterPreview = false
-                        editingNote = noteAnchor
-                    }
-                }
-                .presentationCompactAdaptation(.popover)
+                EpisodePreviewCard(card: card, context: previewContext, entry: entry)
+                    #if os(iOS)
+                        .presentationDetents([.large])
+                        .presentationSizing(.page)
+                        .presentationDragIndicator(.visible)
+                        .presentationCornerRadius(30)
+                    #endif
+                    .presentationBackground(Color.platformSystemGroupedBackground)
             }
         }
     }
@@ -305,9 +309,12 @@ extension View {
                 self
             }
         #else
-            onLongPressGesture {
-                guard isEnabled else { return }
-                action()
+            if isEnabled {
+                contentShape(Rectangle())
+                    .onTapGesture(perform: action)
+                    .accessibilityAction(named: Text("Preview"), action)
+            } else {
+                self
             }
         #endif
     }

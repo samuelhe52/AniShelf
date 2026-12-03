@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Guest Cast" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ゲスト声優" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "客串演员" } }
+      }
+    },
+    "Production Staff & Guest Cast" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "制作スタッフ・ゲスト声優" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "制作人员与客串演员" } }
+      }
+    },
+    "Show Episode Synopsis" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エピソードのあらすじを表示" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示剧集简介" } }
+      }
+    },
+    "Show the TMDb synopsis under each episode in the entry detail list." : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "作品詳細の各エピソードの下に TMDb のあらすじを表示します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在作品详情的每集下方显示 TMDb 简介。" } }
+      }
+    },
+    "Translate Episode" : {
+      "localizations" : {
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "エピソードを翻訳" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "翻译本集" } }
+      }
+    },
     "%lld episode" : {
       "localizations" : {
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld話" } },

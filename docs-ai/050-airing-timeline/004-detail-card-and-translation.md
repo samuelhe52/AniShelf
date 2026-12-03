@@ -1,4 +1,4 @@
-# 050.004 — Episode detail card and Smart Features translation
+# 046.004 — Episode detail card and Smart Features translation
 
 | Field | Value |
 | --- | --- |
@@ -62,12 +62,6 @@
 - The button starts the request. There is **no automatic translation on open**.
 - After a successful translation the card shows the translated title and synopsis, an
   **AI 已翻译** label, and **重新翻译**. Tapping that starts a new request.
-- If a localized TMDb response supplies only a generic title such as
-  `Episode 10` / `第10集`, the timeline fetches the original language (falling back to
-  English when needed) and uses its real episode title, while keeping the localized
-  synopsis when available. The title and synopsis keep independent language codes, so
-  both can appear in the original language and both are covered by the translation
-  button.
 - A cached translation is loaded from `UserDefaults` when the card opens, so the user
   does not need to tap again after the first successful translation. Opening a card with
   no cache makes no provider request.

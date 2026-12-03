@@ -27,6 +27,8 @@ enum TMDbImageVariant: CaseIterable, Hashable, Sendable {
     case logo
     case profile
     case still
+    /// Full-resolution episode stills for detail sheets.
+    case episodeStill
 
     var role: TMDbImageRole {
         switch self {
@@ -34,7 +36,7 @@ enum TMDbImageVariant: CaseIterable, Hashable, Sendable {
         case .backdrop: .backdrop
         case .logo: .logo
         case .profile: .profile
-        case .still: .still
+        case .still, .episodeStill: .still
         }
     }
 
@@ -49,6 +51,7 @@ enum TMDbImageVariant: CaseIterable, Hashable, Sendable {
         case .logo: .width(500)
         case .profile: .width(185)
         case .still: .width(300)
+        case .episodeStill: .original
         }
     }
 
@@ -61,6 +64,7 @@ enum TMDbImageVariant: CaseIterable, Hashable, Sendable {
         case .logo: 500
         case .profile: 278
         case .still: 300
+        case .episodeStill: 1_500
         }
     }
 

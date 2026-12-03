@@ -356,6 +356,7 @@ extension InfoFetcher {
                 id: $0.id,
                 episodeNumber: $0.episodeNumber,
                 title: $0.name,
+                overview: $0.overview,
                 airDate: $0.airDate,
                 imagePath: TMDbImagePath.storagePath(from: $0.stillPath)
             )

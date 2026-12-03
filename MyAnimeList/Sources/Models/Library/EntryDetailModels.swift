@@ -71,6 +71,7 @@ struct EntryDetailEpisodeCard: Identifiable, Equatable {
     let stillImage: TMDbImage?
     /// The bare episode title and air date, for lists that format their own rows.
     let name: String
+    let overview: String?
     let airDate: Date?
 }
 
@@ -79,6 +80,12 @@ struct EpisodePreviewStaffRow: Identifiable, Equatable {
     let names: String
 
     var id: String { role }
+}
+
+struct EpisodePreviewGuestRow: Identifiable, Equatable {
+    let id: Int
+    let name: String
+    let character: String?
 }
 
 struct EpisodePreviewContext {

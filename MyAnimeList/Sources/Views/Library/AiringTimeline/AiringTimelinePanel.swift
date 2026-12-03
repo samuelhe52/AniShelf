@@ -662,55 +662,45 @@ import TMDb
         }
 
         var body: some View {
-            NavigationStack {
-                ScrollView {
-                    AiringTimelineCard(
-                        item: item,
-                        subscription: reminders.snapshot.subscription(for: item.identity.rawID),
-                        isRefreshing: reminders.isRefreshing,
-                        translation: translation,
-                        onTranslate: { force in
-                            Task { await translation.translate(force: force) }
-                        },
-                        onToggleReminder: {
-                            Task { await toggleReminder() }
-                        },
-                        canMarkWatched: canMarkWatched,
-                        isMarkedWatched: isEpisodeWatched,
-                        onMarkWatched: { showsWatchedConfirmation = true },
-                        onUnmarkWatched: { showsUnwatchedConfirmation = true },
-                        usesWideLayout: usesWideLayout
-                    )
-                    .padding(16)
-                }
-                .background(Color(.systemGroupedBackground))
-                .navigationTitle(item.isHistory ? "Aired Episode" : "Episode Details")
-                .inlineNavigationTitle()
-                .toolbar {
-                    #if DEBUG
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button {
-                                Task { await scheduleTestNotification() }
-                            } label: {
-                                Image(systemName: "bell.badge")
-                            }
-                            .accessibilityLabel(Text("Send Test Notification"))
-                        }
-                    #endif
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") {
-                            if let onDismiss {
-                                onDismiss()
-                            } else {
-                                dismiss()
-                            }
-                        }
-                        .fontWeight(.semibold)
-                    }
-                }
+            ScrollView {
+                AiringTimelineCard(
+                    item: item,
+                    subscription: reminders.snapshot.subscription(for: item.identity.rawID),
+                    isRefreshing: reminders.isRefreshing,
+                    translation: translation,
+                    onTranslate: { force in
+                        Task { await translation.translate(force: force) }
+                    },
+                    onToggleReminder: {
+                        Task { await toggleReminder() }
+                    },
+                    canMarkWatched: canMarkWatched,
+                    isMarkedWatched: isEpisodeWatched,
+                    onMarkWatched: { showsWatchedConfirmation = true },
+                    onUnmarkWatched: { showsUnwatchedConfirmation = true },
+                    usesWideLayout: usesWideLayout
+                )
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
             }
-            .presentationDetents([.medium, .large])
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollEdgeEffectHidden(true, for: .bottom)
+            .safeAreaBar(edge: .top, spacing: 0) {
+                topBar
+                    .padding(.horizontal, 16)
+                    .padding(.top, 22)
+                    .padding(.bottom, 16)
+                    .frame(maxWidth: 620)
+                    .frame(maxWidth: .infinity)
+            }
+            .background(Color(.systemGroupedBackground))
+            .presentationDetents([.large])
+            .presentationSizing(.page)
             .presentationDragIndicator(.visible)
+            .presentationBackground(Color(.systemGroupedBackground))
             .alert(
                 "Reminder",
                 isPresented: Binding(
@@ -765,6 +755,56 @@ import TMDb
                     try? await Task.sleep(for: .seconds(30))
                     now = .now
                 }
+            }
+        }
+
+        private var topBarControlWidth: CGFloat {
+            horizontalSizeClass == .regular ? 88 : 64
+        }
+
+        private var topBarControlHeight: CGFloat {
+            horizontalSizeClass == .regular ? 46 : 36
+        }
+
+        private var topBar: some View {
+            HStack(alignment: .center, spacing: 12) {
+                #if DEBUG
+                    Button {
+                        Task { await scheduleTestNotification() }
+                    } label: {
+                        Image(systemName: "bell.badge")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: topBarControlWidth, height: topBarControlHeight)
+                    }
+                    .buttonStyle(.glass)
+                    .tint(.primary)
+                    .accessibilityLabel(Text("Send Test Notification"))
+                #else
+                    Color.clear
+                        .frame(width: topBarControlWidth, height: topBarControlHeight)
+                        .accessibilityHidden(true)
+                #endif
+
+                Spacer(minLength: 12)
+
+                Button {
+                    if let onDismiss {
+                        onDismiss()
+                    } else {
+                        dismiss()
+                    }
+                } label: {
+                    Text("Done")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: topBarControlWidth, height: topBarControlHeight)
+                }
+                .buttonStyle(.glass)
+                .tint(.primary)
+            }
+            .overlay {
+                Text(item.isHistory ? "Aired Episode" : "Episode Details")
+                    .font(.headline)
+                    .allowsHitTesting(false)
             }
         }
 
