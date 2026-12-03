@@ -19,6 +19,7 @@ import SwiftUI
         @Environment(LibraryStore.self) var store
         @Environment(LibraryBrowseScope.self) var scope
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
+        @Environment(\.verticalSizeClass) private var verticalSizeClass
         @Environment(AppReviewPromptController.self) var appReview
 
         @State var interaction = LibraryEntryInteractionState()
@@ -369,7 +370,7 @@ import SwiftUI
                         displayIDs: layoutIDs,
                         detailActions: detailActions
                     )
-                    .scenePadding(.vertical)
+                    .scenePadding(verticalSizeClass == .compact ? [] : .vertical)
                     .ignoresSafeArea(.keyboard, edges: .bottom)
                 }
             case .list:

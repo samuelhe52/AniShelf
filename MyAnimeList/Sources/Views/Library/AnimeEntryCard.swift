@@ -9,133 +9,203 @@ import DataProvider
 import Kingfisher
 import SwiftUI
 
-struct AnimeEntryCard: View {
-    @AppStorage(.libraryOpenDetailWithSingleTap) private var openDetailWithSingleTap = false
-    @Environment(\.libraryEntryDetailActivation) private var detailActivation
-    @AppStorage(.libraryLongTermGalleryPosterCachingEnabled)
-    private var longTermGalleryPosterCachingEnabled = false
+#if !os(macOS)
+    struct AnimeEntryCard: View {
+        @AppStorage(.libraryOpenDetailWithSingleTap) private var openDetailWithSingleTap = false
+        @Environment(\.libraryEntryDetailActivation) private var detailActivation
+        @Environment(LibraryEntryInteractionState.self) private var interaction
+        @AppStorage(.libraryLongTermGalleryPosterCachingEnabled)
+        private var longTermGalleryPosterCachingEnabled = false
+        @State private var imageLoaded = false
 
-    var entry: AnimeEntry
-    var snapshot: LibraryEntrySnapshot
-    var onOpenDetails: (() -> Void)? = nil
-    var onToggleFavorite: (AnimeEntry) -> Void = { _ in }
-    @Binding var imageLoaded: Bool
-    var imageMissing: Bool { snapshot.posterMissing }
-    private let posterShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-    private let favoriteButtonTapClearance: CGFloat = 48
+        let item: LibraryEntryDisplayItem
+        let isCentered: Bool
+        let layout: LibraryGalleryLayoutPolicy.Layout
+        let viewportWidth: CGFloat
+        let detailActions: LibraryEntryDetailActions
+        let onToggleFavorite: (AnimeEntry) -> Void
+        let onCenter: () -> Void
 
-    init(
-        entry: AnimeEntry,
-        snapshot: LibraryEntrySnapshot? = nil,
-        onOpenDetails: (() -> Void)? = nil,
-        onToggleFavorite: @escaping (AnimeEntry) -> Void = { _ in },
-        imageLoaded: Binding<Bool>
-    ) {
-        self.entry = entry
-        self.snapshot = snapshot ?? LibraryEntrySnapshot(entry: entry)
-        self.onOpenDetails = onOpenDetails
-        self.onToggleFavorite = onToggleFavorite
-        self._imageLoaded = imageLoaded
-    }
+        private var entry: AnimeEntry { item.entry }
+        private var snapshot: LibraryEntrySnapshot { item.snapshot }
+        /// One inset for every badge, sized for the small poster corner radius.
+        private let badgeInset: CGFloat = 10
+        private var posterShape: RoundedRectangle {
+            RoundedRectangle(cornerRadius: min(8, layout.cardSize.width * 0.035))
+        }
 
-    var body: some View {
-        Color.clear
-            .aspectRatio(2.0 / 3.0, contentMode: .fit)
-            .background {
-                posterShape
-                    .fill(.white.opacity(imageMissing ? 0.06 : 0.001))
+        var body: some View {
+            GeometryReader { slot in
+                let distance = distance(from: slot)
+                let pose = layout.pose(at: distance)
+                let anchor = UnitPoint(x: 0.5, y: layout.cardSize.height / 2 / max(1, layout.renderedHeight))
+
+                // A view transform moves the touch region with the poster. VisualEffect
+                // leaves unpainted neighbors able to intercept taps on the visible card.
+                VStack(spacing: LibraryGalleryLayoutPolicy.Layout.reflectionGap) {
+                    poster(overlayOpacity: Double(max(0, 1 - abs(distance) * 2)))
+                    reflection
+                }
+                .frame(width: layout.cardSize.width, height: layout.renderedHeight)
+                .rotation3DEffect(
+                    .radians(pose.angle), axis: (x: 0, y: 1, z: 0), anchor: anchor, perspective: layout.perspective
+                )
+                .scaleEffect(pose.scale, anchor: anchor)
+                .position(
+                    x: slot.size.width / 2 + pose.offset,
+                    y: slot.size.height / 2 + max(0, slot.size.height - layout.renderedHeight) * 0.32
+                )
+                .opacity(pose.opacity)
+                .allowsHitTesting(pose.opacity > 0)
+                .accessibilityHidden(true, isEnabled: pose.opacity == 0)
             }
-            .overlay { posterImage }
-            .overlay { posterTapSurface }
-            .overlay(alignment: .topLeading) { statusIndicator }
-            .overlay(alignment: .topTrailing) { favoriteIndicator }
-            .overlay(alignment: .bottom) { progressBar }
-            .overlay(alignment: .bottomLeading) { scoreBadge }
-            .overlay {
-                posterShape
-                    .stroke(.white.opacity(0.14), lineWidth: 1)
-            }
-            .clipShape(posterShape)
-            .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
-            .padding(.horizontal, 12)
-    }
+        }
 
-    private var posterImage: some View {
-        KFImageView(
-            image: snapshot.displayPosterImage(.posterFull),
-            diskCacheExpiration: LibraryImageCacheService.galleryPosterDiskCacheExpiration(
-                longTermCachingEnabled: longTermGalleryPosterCachingEnabled
-            ),
-            imageLoaded: $imageLoaded
-        )
-        .scaledToFill()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
-    }
+        private func poster(overlayOpacity: Double) -> some View {
+            posterImage(loaded: $imageLoaded)
+                .overlay {
+                    posterShape
+                        .fill(.clear)
+                        .contentShape(posterShape)
+                        .onTapGesture(count: tapCount, perform: activate)
+                        .accessibilityLabel(snapshot.title)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { activate() }
+                }
+                .overlay {
+                    if layout.showsPosterBadges {
+                        decorations
+                            .allowsHitTesting(isCentered)
+                            .accessibilityHidden(!isCentered)
+                            .opacity(overlayOpacity)
+                    }
+                }
+                .contentShape(.contextMenuPreview, posterShape)
+                .contextMenu {
+                    if isCentered { contextMenu }
+                } preview: {
+                    EntryContextMenuPreview(snapshot: snapshot)
+                        .frame(
+                            width: min(layout.cardSize.width, 160),
+                            height: min(layout.cardSize.height, 240)
+                        )
+                }
+        }
 
-    private var posterTapSurface: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Color.clear
-                    .contentShape(.rect)
-                    .onTapGesture(count: detailTapCount) { onOpenDetails?() }
-
-                Color.clear
-                    .frame(width: favoriteButtonTapClearance, height: favoriteButtonTapClearance)
-                    .allowsHitTesting(false)
-            }
-            .frame(height: favoriteButtonTapClearance, alignment: .top)
-
+        private var reflection: some View {
             Color.clear
-                .contentShape(.rect)
-                .onTapGesture(count: detailTapCount) { onOpenDetails?() }
+                .frame(height: layout.reflectionHeight)
+                .overlay(alignment: .top) {
+                    // The main image has populated the Kingfisher memory cache before
+                    // the reflection appears, so both copies share the decoded bitmap.
+                    if imageLoaded {
+                        posterImage(loaded: .constant(true))
+                            .scaleEffect(x: 1, y: -1)
+                    }
+                }
+                .clipped()
+                .mask {
+                    LinearGradient(
+                        stops: [.init(color: .black.opacity(0.27), location: 0), .init(color: .clear, location: 1)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
 
-    private var detailTapCount: Int {
-        detailActivation.usesSingleTap(userPreference: openDetailWithSingleTap) ? 1 : 2
-    }
-
-    private var statusIndicator: some View {
-        LibraryWatchStatusIndicator(
-            status: snapshot.watchStatus,
-            diameter: 14,
-            strokeColor: .white.opacity(0.9),
-            strokeWidth: 2
-        )
-        .padding(14)
-    }
-
-    private var scoreBadge: some View {
-        LibraryScoreBadge(score: snapshot.score, style: .posterOverlay)
-            .padding(14)
-    }
-
-    private var progressBar: some View {
-        LibraryPosterEpisodeProgressBar(fractionCompleted: snapshot.episodeProgressFraction)
-    }
-
-    private var favoriteIndicator: some View {
-        LibraryFavoriteToggle(
-            entry: entry,
-            displayedIsFavorite: snapshot.isFavorite,
-            onToggleFavorite: onToggleFavorite
-        ) { isFavorite in
-            LibraryFavoriteSymbol(
-                isFavorite: isFavorite,
-                font: .system(size: 15, weight: .bold),
-                emptyColor: .white.opacity(0.9),
-                shadowColor: .black.opacity(0.16),
-                shadowRadius: 4,
-                shadowYOffset: 1
+        private func posterImage(loaded: Binding<Bool>) -> some View {
+            KFImageView(
+                image: snapshot.displayPosterImage(.posterFull),
+                diskCacheExpiration: LibraryImageCacheService.galleryPosterDiskCacheExpiration(
+                    longTermCachingEnabled: longTermGalleryPosterCachingEnabled
+                ),
+                imageLoaded: loaded
             )
-            .frame(width: 34, height: 34)
+            .scaledToFill()
+            .frame(width: layout.cardSize.width, height: layout.cardSize.height)
+            .background(Color.platformSecondarySystemFill)
+            .clipShape(posterShape)
+            .accessibilityHidden(true)
         }
-        .padding(7)
-    }
-}
 
-#Preview {
-    AnimeEntryCard(entry: .template(), imageLoaded: .constant(true))
-}
+        private var decorations: some View {
+            Color.clear
+                .overlay(alignment: .topLeading) { statusIndicator }
+                .overlay(alignment: .topTrailing) { favoriteIndicator }
+                .overlay(alignment: .bottom) { progressBar }
+                .overlay(alignment: .bottomLeading) { scoreBadge }
+                .clipShape(posterShape)
+        }
+
+        private var tapCount: Int {
+            !isCentered || detailActivation.usesSingleTap(userPreference: openDetailWithSingleTap) ? 1 : 2
+        }
+
+        private func activate() {
+            if isCentered {
+                detailActions.open(entry)
+            } else {
+                onCenter()
+            }
+        }
+
+        private func distance(from geometry: GeometryProxy) -> CGFloat {
+            (geometry.frame(in: .named(LibraryGalleryLayoutPolicy.viewportSpace)).midX - viewportWidth / 2)
+                / layout.slotWidth
+        }
+
+        @ViewBuilder
+        private var contextMenu: some View {
+            ControlGroup {
+                interaction.actions.editButton(for: entry, editEntry: detailActions.edit)
+                interaction.actions.shareButton(for: entry)
+            }
+            interaction.actions.categoriesMenu(for: entry)
+            interaction.actions.switchPosterButton(for: entry)
+            interaction.actions.savePosterButton(for: entry)
+            interaction.actions.deleteButton(for: entry)
+        }
+
+        private var statusIndicator: some View {
+            LibraryWatchStatusIndicator(
+                status: snapshot.watchStatus,
+                diameter: 14,
+                strokeColor: .white.opacity(0.9),
+                strokeWidth: 2
+            )
+            .padding(badgeInset)
+        }
+
+        private var scoreBadge: some View {
+            LibraryScoreBadge(score: snapshot.score, style: .posterOverlay)
+                .padding(badgeInset)
+        }
+
+        private var progressBar: some View {
+            LibraryPosterEpisodeProgressBar(fractionCompleted: snapshot.episodeProgressFraction)
+        }
+
+        private var favoriteIndicator: some View {
+            LibraryFavoriteToggle(
+                entry: entry,
+                displayedIsFavorite: snapshot.isFavorite,
+                onToggleFavorite: onToggleFavorite
+            ) { isFavorite in
+                LibraryFavoriteSymbol(
+                    isFavorite: isFavorite,
+                    font: .system(size: 15, weight: .bold),
+                    emptyColor: .white.opacity(0.9),
+                    shadowColor: .black.opacity(0.16),
+                    shadowRadius: 4,
+                    shadowYOffset: 1
+                )
+                // No padding: the 34-point tap frame sits in the corner, which puts the heart's
+                // center 17 points in, level with the status dot's (inset + 14 / 2).
+                .frame(width: 34, height: 34)
+            }
+        }
+    }
+
+#endif

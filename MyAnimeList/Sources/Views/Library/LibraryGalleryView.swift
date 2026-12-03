@@ -32,7 +32,7 @@ import SwiftUI
             self.scrollInputs = scrollInputs
             self.detailActions = detailActions
             // Start on the bookmarked card, so the first frame does not show the first one.
-            self._currentEntryID = State(initialValue: bookmark.target(in: displayIDs))
+            self._currentEntryID = State(initialValue: bookmark.target(in: displayIDs) ?? displayIDs.first)
         }
 
         var body: some View {
@@ -49,62 +49,51 @@ import SwiftUI
         }
 
         private var libraryContent: some View {
-            GeometryReader { geometry in
-                let arrangement = LibraryGalleryLayoutPolicy().arrangement(
-                    for:
-                        .init(
-                            availableSize: geometry.size,
-                            dynamicTypeSize: dynamicTypeSize
-                        )
-                )
-
-                switch arrangement {
-                case .singlePage:
-                    galleryScroll(
-                        itemWidth: geometry.size.width,
-                        itemSpacing: 0,
-                        horizontalContentMargin: 0,
-                        height: geometry.size.height
+            VStack(spacing: 8) {
+                GeometryReader { geometry in
+                    let layout = LibraryGalleryLayoutPolicy().layout(
+                        for: .init(availableSize: geometry.size, dynamicTypeSize: dynamicTypeSize)
                     )
-                case .shelf(let cardWidth):
-                    let itemWidth = min(cardWidth + 52, geometry.size.width)
-                    galleryScroll(
-                        itemWidth: itemWidth,
-                        itemSpacing: 12,
-                        horizontalContentMargin: max((geometry.size.width - itemWidth) / 2, 20),
-                        height: geometry.size.height
-                    )
+                    galleryScroll(layout: layout, size: geometry.size)
+                        // A reflow changes the slot stride. Restore the selected ID in the new layout.
+                        .id(layout.slotWidth)
                 }
+                GalleryCaption(entry: currentEntryID.flatMap { scope.displayedEntry(for: $0) })
+                    .padding(.horizontal, 16)
             }
         }
 
-        private func galleryScroll(
-            itemWidth: CGFloat,
-            itemSpacing: CGFloat,
-            horizontalContentMargin: CGFloat,
-            height: CGFloat
-        ) -> some View {
+        private func galleryScroll(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
             ScrollView(.horizontal) {
-                LazyHStack(spacing: itemSpacing) {
+                LazyHStack(spacing: 0) {
                     ForEach(scope.displayItems) { item in
-                        AnimeEntryCardWrapper(
-                            entry: item.entry,
-                            snapshot: item.snapshot,
+                        AnimeEntryCard(
+                            item: item,
+                            isCentered: currentEntryID == item.id,
+                            layout: layout,
+                            viewportWidth: size.width,
                             detailActions: detailActions,
-                            onToggleFavorite: toggleFavorite
+                            onToggleFavorite: toggleFavorite,
+                            onCenter: {
+                                bookmark.settle(on: item.id, order: scope.displayIDs)
+                                withAnimation(.smooth) { currentEntryID = item.id }
+                            }
                         )
-                        .frame(width: itemWidth, height: height)
+                        .frame(width: layout.slotWidth, height: size.height)
                     }
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, horizontalContentMargin, for: .scrollContent)
+            .contentMargins(.horizontal, max(0, (size.width - layout.slotWidth) / 2), for: .scrollContent)
+            .scrollIndicators(.hidden)
             .accessibilityIdentifier("library-gallery")
             .animation(.default, value: scope.groupStrategy)
             .animation(.default, value: scope.sortReversed)
             .animation(.default, value: scope.sortStrategy)
             .animation(.default, value: scope.filters)
             .scrollClipDisabled()
+            .clipped()
+            .coordinateSpace(name: LibraryGalleryLayoutPolicy.viewportSpace)
             .overlay(alignment: .trailing) {
                 if interaction.inspectorPresentation != nil {
                     LinearGradient(
@@ -118,12 +107,15 @@ import SwiftUI
                 }
             }
             .scrollPosition(id: $currentEntryID)
-            .scrollTargetBehavior(.viewAligned)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             // Hold the restored card until the user swipes.
-            .onAppear { bookmark.settle(on: currentEntryID, order: scope.displayIDs) }
+            .onAppear {
+                if currentEntryID == nil { currentEntryID = scope.displayIDs.first }
+                bookmark.settle(on: currentEntryID, order: scope.displayIDs)
+            }
             .onChange(of: currentEntryID, initial: true) { _, entryID in
                 guard let entryID,
-                    let entry = scope.displayItems.first(where: { $0.id == entryID })?.entry
+                    let entry = scope.displayedEntry(for: entryID)
                 else { return }
                 bookmark.record(entryID, order: scope.displayIDs)
                 interaction.focus(entry)
@@ -159,57 +151,48 @@ import SwiftUI
 
     }
 
-    fileprivate struct AnimeEntryCardWrapper: View {
-        var entry: AnimeEntry
-        var snapshot: LibraryEntrySnapshot
-        let detailActions: LibraryEntryDetailActions
-        let onToggleFavorite: (AnimeEntry) -> Void
+    fileprivate struct GalleryCaption: View {
+        @AppStorage(.episodeProgressTrackingEnabled) private var tracksEpisodes = false
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-        @Environment(LibraryEntryInteractionState.self) private var interaction
-        @State private var imageLoaded: Bool = false
+        let entry: AnimeEntry?
 
         var body: some View {
-            VStack(spacing: 14) {
-                if imageLoaded {
-                    AnimeEntryDates(snapshot: snapshot)
-                }
-                AnimeEntryCard(
-                    entry: entry,
-                    snapshot: snapshot,
-                    onOpenDetails: openDetails,
-                    onToggleFavorite: onToggleFavorite,
-                    imageLoaded: $imageLoaded
-                )
-                .contextMenu {
-                    contextMenu(for: entry)
-                } preview: {
-                    EntryContextMenuPreview(snapshot: snapshot)
-                }
+            VStack(spacing: 3) {
+                Text(entry?.displayName ?? "")
+                    .font(.headline)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1, reservesSpace: true)
+                Text(metadata)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1, reservesSpace: true)
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 4)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .multilineTextAlignment(.center)
+            .accessibilityElement(children: .combine)
         }
 
-        @ViewBuilder
-        func contextMenu(for entry: AnimeEntry) -> some View {
-            ControlGroup {
-                interaction.actions.editButton(for: entry, editEntry: editEntry)
-                interaction.actions.shareButton(for: entry)
+        private var metadata: String {
+            guard let entry else { return "" }
+            let year = entry.onAirDate?.formatted(.dateTime.year())
+            return [year, episodeText(for: entry)].compactMap { $0 }.joined(separator: " · ")
+        }
+
+        private func episodeText(for entry: AnimeEntry) -> String? {
+            guard entry.type != .movie else { return nil }
+            let count = entry.detail?.episodeCount
+            guard tracksEpisodes else {
+                return count.map { String(localized: "\($0) episodes") }
             }
-            interaction.actions.categoriesMenu(for: entry)
-            interaction.actions.switchPosterButton(for: entry)
-            interaction.actions.savePosterButton(for: entry)
-            interaction.actions.deleteButton(for: entry)
-        }
 
-        private func openDetails() {
-            detailActions.open(entry)
-        }
-
-        private func editEntry(_ entry: AnimeEntry) {
-            detailActions.edit(entry)
+            let summaries = entry.episodeProgressSeasonOptions.map(entry.episodeProgressSummary(forSeason:))
+            let watched = summaries.reduce(0) { $0 + $1.watchedThroughEpisode }
+            if let count, count > 0 {
+                return String(localized: "\(watched) / \(count) episodes")
+            }
+            if watched > 0 {
+                return String(localized: "Watched through episode \(watched)")
+            }
+            return nil
         }
     }
 #endif

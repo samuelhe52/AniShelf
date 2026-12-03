@@ -13,58 +13,48 @@ import Testing
 struct LibraryGalleryLayoutPolicyTests {
     private let policy = LibraryGalleryLayoutPolicy()
 
-    @Test func wideGalleryUsesHeightDerivedPosterWidthAndShowsNeighbors() {
-        let arrangement = policy.arrangement(
-            for: .init(
-                availableSize: CGSize(width: 820, height: 560)
-            )
-        )
+    @Test func portraitShowsOneNeighborOnEachSide() {
+        let size = CGSize(width: 402, height: 650)
+        let layout = policy.layout(for: .init(availableSize: size))
 
-        guard case .shelf = arrangement else {
-            Issue.record("Expected a Gallery shelf")
-            return
-        }
+        #expect(layout.visibleNeighbors == 1)
+        #expect(layout.cardSize.width == size.width * 0.68)
+        #expect(layout.slotWidth > 0 && layout.slotWidth < layout.cardSize.width)
+        #expect(layout.pose(at: 0).angle == 0)
+        #expect(layout.pose(at: 0).scale == 1)
+        #expect(layout.pose(at: 1).opacity == 1)
+        #expect(layout.pose(at: 2).opacity == 0)
     }
 
-    @Test func tallButNarrowGalleryRetainsSinglePageLayout() {
-        let arrangement = policy.arrangement(
-            for: .init(
-                availableSize: CGSize(width: 430, height: 932)
-            )
-        )
+    @Test func landscapeShowsFiveNeighborsAndFitsTheReflection() {
+        let size = CGSize(width: 746, height: 235)
+        let layout = policy.layout(for: .init(availableSize: size))
 
-        #expect(arrangement == .singlePage)
+        #expect(layout.visibleNeighbors == 5)
+        #expect(layout.renderedHeight <= size.height + 0.001)
+        #expect(layout.pose(at: 5).opacity == 1)
+        #expect(layout.pose(at: 6).opacity == 0)
+        #expect(layout.pose(at: 5).scale < layout.pose(at: 1).scale)
     }
 
-    @Test func shortGalleryRetainsSinglePageLayout() {
-        let arrangement = policy.arrangement(
-            for: .init(
-                availableSize: CGSize(width: 1_000, height: 390)
-            )
-        )
+    @Test func accessibilityCaptionLeavesRoomForPosterAndReflection() {
+        let size = CGSize(width: 402, height: 420)
+        let layout = policy.layout(for: .init(availableSize: size, dynamicTypeSize: .accessibility2))
 
-        #expect(arrangement == .singlePage)
+        #expect(layout.visibleNeighbors == 1)
+        #expect(layout.cardSize.width > 0)
+        #expect(layout.renderedHeight <= size.height + 0.001)
     }
 
-    @Test func accessibilityDynamicTypeRequiresMoreShelfCapacity() {
-        let availableSize = CGSize(width: 820, height: 560)
-        let standard = policy.arrangement(
-            for: .init(
-                availableSize: availableSize,
-                dynamicTypeSize: .large
-            )
-        )
-        let accessibility = policy.arrangement(
-            for: .init(
-                availableSize: availableSize,
-                dynamicTypeSize: .accessibility2
-            )
-        )
+    @Test func sidePostersTurnAndMoveSymmetricallyAtFractionalPositions() {
+        let layout = policy.layout(for: .init(availableSize: CGSize(width: 746, height: 235)))
+        let left = layout.pose(at: -1.25)
+        let right = layout.pose(at: 1.25)
 
-        guard case .shelf = standard else {
-            Issue.record("Expected the standard-size Gallery to use a shelf")
-            return
-        }
-        #expect(accessibility == .singlePage)
+        #expect(left.angle == -right.angle)
+        #expect(left.offset == -right.offset)
+        #expect(left.scale == right.scale)
+        #expect(right.angle < 0)
+        #expect(right.offset > 0)
     }
 }

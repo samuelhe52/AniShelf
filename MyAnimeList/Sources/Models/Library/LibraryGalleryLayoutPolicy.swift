@@ -7,91 +7,97 @@
 
 import SwiftUI
 
-/// Selects the Gallery arrangement from the space available to Gallery itself.
+/// Sizes the posters within the space remaining above the Gallery caption.
 struct LibraryGalleryLayoutPolicy {
-    struct GeometryTokens: Equatable {
-        var minimumShelfHeight: CGFloat = 480
-        var verticalChromeHeight: CGFloat = 160
-        var minimumCardWidth: CGFloat = 220
-        var maximumCardWidth: CGFloat = 420
-        var cardSpacing: CGFloat = 24
-        var visibleCardSpan: CGFloat = 1.55
+    static let viewportSpace = "gallery-viewport"
 
-        static let standard = GeometryTokens()
-    }
+    struct Layout: Equatable {
+        static let reflectionGap: CGFloat = 1
+        static let reflectionFraction: CGFloat = 0.22
 
-    enum Arrangement: Equatable {
-        case singlePage
-        case shelf(cardWidth: CGFloat)
-    }
+        let cardSize: CGSize
+        let slotWidth: CGFloat
+        let visibleNeighbors: Int
 
-    struct Input: Equatable {
-        var availableSize: CGSize
-        var dynamicTypeSize: DynamicTypeSize
+        /// Below this card width, such as on the landscape shelf, the badges crowd the poster.
+        static let minimumBadgeCardWidth: CGFloat = 180
 
-        init(
-            availableSize: CGSize,
-            dynamicTypeSize: DynamicTypeSize = .large
+        var reflectionHeight: CGFloat { cardSize.height * Self.reflectionFraction }
+        var showsPosterBadges: Bool { cardSize.width >= Self.minimumBadgeCardWidth }
+        var renderedHeight: CGFloat { cardSize.height + Self.reflectionGap + reflectionHeight }
+        var perspective: CGFloat { visibleNeighbors == 1 ? 0.5 : 0.26 }
+
+        struct Pose {
+            let angle: CGFloat
+            let scale: CGFloat
+            let offset: CGFloat
+            let opacity: Double
+        }
+
+        func pose(at distance: CGFloat) -> Pose {
+            let magnitude = abs(distance)
+            let side: CGFloat = distance < 0 ? -1 : 1
+            let current = projection(at: magnitude)
+            let limit = CGFloat(visibleNeighbors)
+            let opacity = 1 - min(max((magnitude - limit) * 2, 0), 1)
+            guard opacity > 0 else {
+                return Pose(angle: 0, scale: 1, offset: 0, opacity: 0)
+            }
+
+            // At any scroll phase the innermost pair straddles the viewport center.
+            // Interpolate between their positions, then pack the rest outwards from
+            // the two projected edges. Every neighboring pair uses the same gap.
+            let steps = Int(magnitude.rounded(.down))
+            let phase = magnitude - CGFloat(steps)
+            var previous = projection(at: phase)
+            let opposite = projection(at: 1 - phase)
+            var center = phase * (previous.inner + opposite.inner + 2)
+            for step in 0..<steps {
+                let next = projection(at: phase + CGFloat(step + 1))
+                center += previous.outer + next.inner + 2
+                previous = next
+            }
+
+            return Pose(
+                angle: -side * current.angle,
+                scale: current.scale,
+                offset: side * center - distance * slotWidth,
+                opacity: Double(opacity)
+            )
+        }
+
+        private func projection(at magnitude: CGFloat) -> (
+            angle: CGFloat, scale: CGFloat, inner: CGFloat, outer: CGFloat
         ) {
-            self.availableSize = availableSize
-            self.dynamicTypeSize = dynamicTypeSize
+            let turn = min(magnitude, 1)
+            let angle = sin(turn * .pi / 2) * (visibleNeighbors == 1 ? 45 : 42) * .pi / 180
+            let scale = 1 - 0.12 * turn - 0.04 * min(max(magnitude - 1, 0), 4)
+            let halfWidth = cardSize.width / 2
+            let projectedHalf = halfWidth * cos(angle) * scale
+            let depth = halfWidth * sin(angle) * perspective / max(renderedHeight, 1)
+            return (angle, scale, projectedHalf / (1 + depth), projectedHalf / (1 - depth))
         }
     }
 
-    var tokens: GeometryTokens
-
-    init(tokens: GeometryTokens = .standard) {
-        self.tokens = tokens
+    struct Input {
+        var availableSize: CGSize
+        var dynamicTypeSize: DynamicTypeSize = .large
     }
 
-    func arrangement(for input: Input) -> Arrangement {
-        let scale = contentScale(for: input.dynamicTypeSize)
-        guard input.availableSize.height >= tokens.minimumShelfHeight * scale else {
-            return .singlePage
-        }
-
-        let availableCardHeight = max(
-            0,
-            input.availableSize.height - tokens.verticalChromeHeight * scale
+    func layout(for input: Input) -> Layout {
+        let width = max(0, input.availableSize.width)
+        let height = max(0, input.availableSize.height)
+        let isWide = width > height * 1.45
+        let widthLimit =
+            isWide
+            ? max(0, width - 24) / 5.1
+            : width * (input.dynamicTypeSize.isAccessibilitySize ? 0.74 : 0.68)
+        let heightLimit = max(0, height - Layout.reflectionGap) / (1.5 * (1 + Layout.reflectionFraction))
+        let cardWidth = min(widthLimit, heightLimit, 420)
+        return Layout(
+            cardSize: CGSize(width: cardWidth, height: cardWidth * 1.5),
+            slotWidth: max(1, cardWidth * 0.46),
+            visibleNeighbors: isWide ? 5 : 1
         )
-        let heightDerivedCardWidth = availableCardHeight * 2 / 3
-        let cardWidth = min(
-            max(heightDerivedCardWidth, tokens.minimumCardWidth * scale),
-            tokens.maximumCardWidth * scale
-        )
-        let requiredWidth =
-            cardWidth * tokens.visibleCardSpan
-            + tokens.cardSpacing * scale
-
-        guard input.availableSize.width >= requiredWidth else {
-            return .singlePage
-        }
-
-        return .shelf(cardWidth: cardWidth)
-    }
-
-    private func contentScale(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        switch dynamicTypeSize {
-        case .xSmall, .small, .medium, .large:
-            1
-        case .xLarge:
-            1.04
-        case .xxLarge:
-            1.08
-        case .xxxLarge:
-            1.14
-        case .accessibility1:
-            1.2
-        case .accessibility2:
-            1.3
-        case .accessibility3:
-            1.42
-        case .accessibility4:
-            1.56
-        case .accessibility5:
-            1.72
-        @unknown default:
-            1
-        }
     }
 }

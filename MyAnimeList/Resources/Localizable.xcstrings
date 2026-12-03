@@ -1228,6 +1228,23 @@
     "%lld entries. Two entries deliberately fail every metadata restoration attempt. Use Retry three times to expose their discard actions." : {
 
 },
+    "%lld / %lld episodes" : {
+      "comment" : "In the Gallery caption, the watched episode count followed by the total episode count.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld集"
+          }
+        }
+      }
+    },
     "%lld episodes" : {
       "localizations" : {
         "ja" : {
