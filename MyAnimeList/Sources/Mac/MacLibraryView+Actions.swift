@@ -29,6 +29,8 @@
             switch scope.macLibraryScope {
             case .all:
                 Text("All Anime")
+            case .airingTimeline:
+                Text("Recently Airing")
             case .filter(let id):
                 if let filter = LibraryStore.AnimeFilter(preferenceID: id) {
                     filter.id == LibraryStore.AnimeFilter.planToWatch.id
@@ -95,6 +97,7 @@
         ///
         /// Scope and Find give way when they hide the entry.
         func revealInInspector(_ id: LibraryEntryIdentity) {
+            scope.showsAiringTimeline = false
             if !visibleDisplayItems.contains(where: { $0.id == id }) {
                 find.clear()
                 scope.leaveCategoryToReveal(id)
@@ -240,7 +243,7 @@
     /// Kept out of `MacLibraryView`'s body so a click does not recompute the library's display items.
     struct MacLibrarySelectionObservers: ViewModifier {
         let selection: MacLibrarySelection
-        let makeCommandActions: () -> MacLibraryCommandActions
+        let makeCommandActions: () -> MacLibraryCommandActions?
 
         func body(content: Content) -> some View {
             content

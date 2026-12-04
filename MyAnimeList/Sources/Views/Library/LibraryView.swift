@@ -29,6 +29,8 @@ import SwiftUI
 
         // UI state
         @State private var showProfileSettings = false
+        @State private var showAiringTimeline = false
+        @State private var timelineEntryToOpen: LibraryEntryIdentity?
         @State private var showCategoryManager = false
         @State private var isReorderingCategories = false
         @State private var inspectorDetailWorkspaceState = LibraryInspectorDetailWorkspaceState()
@@ -163,6 +165,15 @@ import SwiftUI
                 }
                 .sheet(item: activeSheetRoute) { route in
                     sheetContent(for: route, detailSession: detailSession)
+                }
+                .sheet(isPresented: $showAiringTimeline, onDismiss: openTimelineEntry) {
+                    NavigationStack {
+                        AiringTimelinePage { entry in
+                            timelineEntryToOpen = entry.libraryIdentity
+                            showAiringTimeline = false
+                        }
+                    }
+                    .presentationDetents([.large])
                 }
                 .task(id: retiringPresentationID) {
                     guard let retiringPresentationID else { return }
@@ -314,6 +325,7 @@ import SwiftUI
                         exitMultiSelection: exitMultiSelection,
                         applyBatchAction: applyBatchAction,
                         deleteSelectedEntries: deleteSelectedEntries,
+                        openAiringTimeline: { showAiringTimeline = true },
                         openProfileSettings: openProfileSettings,
                         openCategoryManager: openCategoryManager
                     )
@@ -473,6 +485,12 @@ import SwiftUI
             browse.isSearching
                 || showProfileSettings
                 || interaction.actions.workflowPresentation != nil
+        }
+
+        private func openTimelineEntry() {
+            guard let id = timelineEntryToOpen else { return }
+            timelineEntryToOpen = nil
+            if let entry = store.repository.existingEntry(identity: id) { openDetails(entry) }
         }
 
         func openDetails(_ entry: AnimeEntry) {

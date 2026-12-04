@@ -41,13 +41,19 @@
         var deleteSelection: () -> Void
     }
 
+    struct MacAiringTimelineRefreshAction {
+        let perform: @MainActor () -> Void
+    }
+
     extension FocusedValues {
         @Entry var macLibraryCommands: MacLibraryCommandActions?
+        @Entry var refreshAiringTimeline: MacAiringTimelineRefreshAction?
     }
 
     struct MacLibraryCommands: Commands {
         let whatsNew: WhatsNewController
         @FocusedValue(\.macLibraryCommands) private var library
+        @FocusedValue(\.refreshAiringTimeline) private var refreshAiringTimeline
         @Environment(\.openWindow) private var openWindow
 
         var body: some Commands {
@@ -98,6 +104,9 @@
             }
 
             CommandGroup(after: .sidebar) {
+                Button("Refresh Airing Timeline") { refreshAiringTimeline?.perform() }
+                    .keyboardShortcut("r")
+                    .disabled(refreshAiringTimeline == nil)
                 Button(library?.isInspectorPresented == true ? "Hide Inspector" : "Show Inspector") {
                     library?.toggleInspector()
                 }

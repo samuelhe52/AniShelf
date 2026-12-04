@@ -75,13 +75,18 @@
             NavigationSplitView(columnVisibility: $sidebarVisibility) {
                 MacLibrarySidebar(openCategoryManager: openCategoryManager)
             } detail: {
-                // The inspector is attached to the library column inside the split view: attached
-                // outside it, AppKit counted the inspector's width twice in the window's minimum.
-                libraryBrowserStack
-                    .inspector(isPresented: $isInspectorShown) { inspector }
-                    .environment(selection)
-                    .environment(\.macLibraryInspectorLayout, inspectorLayout)
-                    .navigationSplitViewColumnWidth(min: 520, ideal: 900)
+                if scope.showsAiringTimeline {
+                    MacAiringTimelinePage(openEntry: openDetails)
+                        .navigationSplitViewColumnWidth(min: 620, ideal: 900)
+                } else {
+                    // The inspector is attached to the library column inside the split view: attached
+                    // outside it, AppKit counted the inspector's width twice in the window's minimum.
+                    libraryBrowserStack
+                        .inspector(isPresented: $isInspectorShown) { inspector }
+                        .environment(selection)
+                        .environment(\.macLibraryInspectorLayout, inspectorLayout)
+                        .navigationSplitViewColumnWidth(min: 520, ideal: 900)
+                }
             }
             // Escape clears the selection from anywhere in the window. A focused field or open
             // menu consumes Escape first.
@@ -89,7 +94,7 @@
             .modifier(
                 MacLibrarySelectionObservers(
                     selection: selection,
-                    makeCommandActions: { commandActions }
+                    makeCommandActions: { scope.showsAiringTimeline ? nil : commandActions }
                 )
             )
             .modifier(

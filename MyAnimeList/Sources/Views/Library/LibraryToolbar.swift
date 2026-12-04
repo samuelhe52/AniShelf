@@ -24,6 +24,7 @@ import SwiftUI
         let exitMultiSelection: () -> Void
         let applyBatchAction: (LibraryBatchAction) -> Void
         let deleteSelectedEntries: () -> Void
+        let openAiringTimeline: () -> Void
         let openProfileSettings: () -> Void
         let openCategoryManager: () -> Void
 
@@ -139,6 +140,10 @@ import SwiftUI
                     if supportsMultiSelection {
                         LibrarySelectButton(action: enterMultiSelection)
                     }
+                }
+                ToolbarItem(placement: .platformTrailing) {
+                    Button("Recently Airing", systemImage: "calendar.badge.clock", action: openAiringTimeline)
+                        .labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .platformTrailing) {
                     LibraryProfileSettingsButton(action: openProfileSettings)
