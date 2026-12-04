@@ -37,6 +37,8 @@ to every add. A visible editable destination with a stable default supports both
 Implemented locally on 2026-11-13. The maintainer subsequently authorized a local
 commit after validation; pushing was not requested.
 
+Amended by [008](008-search-add-multiple-categories.md): the destination is now a set of categories.
+
 - `SearchAddCategorySelection` snapshots the opening window's category and keeps
   temporary choices in page state. `SearchAddCategoryPicker` is shared by regular
   search and batch add, including the native Mac batch sheet bar.

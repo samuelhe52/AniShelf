@@ -14,7 +14,7 @@ extension LibraryStore {
     func createNewEntry(
         tmdbID id: Int,
         type: AnimeType,
-        categoryID: LibraryCategory.ID? = nil,
+        categoryIDs: Set<LibraryCategory.ID> = [],
         latestInfoFetcher: LibraryEntryLatestInfoFetcher? = nil
     ) async throws -> AnimeEntry? {
         let identity = LibraryEntryIdentity(entryType: type, tmdbID: id)
@@ -60,18 +60,14 @@ extension LibraryStore {
         if let existingEntry = repository.existingEntry(identity: identity) {
             guard !existingEntry.onDisplay else { return try revealExistingEntry(existingEntry) }
             try hydrateExistingEntry(
-                existingEntry, from: latestInfo.0, detail: latestInfo.1, categoryID: categoryID
+                existingEntry, from: latestInfo.0, detail: latestInfo.1, categoryIDs: categoryIDs
             )
             return existingEntry
         }
         let entry = AnimeEntry(fromInfo: latestInfo.0)
         applyNewEntryDefaults(to: entry)
         entry.replaceDetail(from: latestInfo.1)
-        // Resolve after the fetch: another window may delete the destination or disable categories.
-        // Visible duplicates return above; explicitly restored entries use the same rule below.
-        if let categoryID = validCategoryID(categoryID) {
-            entry.updateCategoryMembership(categoryID, isMember: true)
-        }
+        applySearchCategories(categoryIDs, to: entry)
         if let parentSeriesID = entry.parentSeriesID {
             entry.parentSeriesEntry =
                 repository.existingEntry(identity: .init(entryType: .series, tmdbID: parentSeriesID))
@@ -128,22 +124,34 @@ extension LibraryStore {
         _ entry: AnimeEntry,
         from info: EntryMetadata,
         detail: AnimeEntryDetailDTO,
-        categoryID: LibraryCategory.ID? = nil
+        categoryIDs: Set<LibraryCategory.ID> = []
     ) throws {
         entry.replaceMetadata(from: info, preservingCustomPoster: entry.usingCustomPoster)
         entry.replaceDetail(from: detail)
         if entry.userInfo.isEmpty {
             applyNewEntryDefaults(to: entry)
         }
-        if let categoryID = validCategoryID(categoryID) {
-            // The restored entry may still carry IDs of categories deleted while it was hidden.
-            entry.updateCategoryMembership(categoryID, isMember: true, knownCategoryIDs: knownCategoryIDs)
-        }
+        applySearchCategories(categoryIDs, to: entry)
         entry.updateDisplayState(true)
         try repository.save()
         libraryStoreLogger.info(
             "Hydrated hidden entry \(entry.tmdbID, privacy: .public) and set `onDisplay` to `true`."
         )
+    }
+
+    /// Resolve after fetching: another window may have changed the available categories.
+    private func applySearchCategories(_ categoryIDs: Set<LibraryCategory.ID>, to entry: AnimeEntry) {
+        guard categoriesEnabled, !categoryIDs.isEmpty else { return }
+        let destinations = categories.compactMap { categoryIDs.contains($0.id) ? $0.id : nil }
+        guard !destinations.isEmpty else { return }
+        let memberships = entry.categoryIDs
+        if memberships.isEmpty {
+            entry.updateCategoryIDs(destinations)
+        } else {
+            // A restored entry keeps its existing memberships except for deleted categories.
+            let known = knownCategoryIDs
+            entry.updateCategoryIDs(memberships.filter(known.contains) + destinations.filter { !memberships.contains($0) })
+        }
     }
 
     func newEntry(tmdbID id: Int, type: AnimeType) async -> Bool {
@@ -161,14 +169,14 @@ extension LibraryStore {
 
     func newEntryFromSearchResults<Sources: Collection<SearchResult>>(
         _ results: Sources,
-        categoryID: LibraryCategory.ID? = nil,
+        categoryIDs: Set<LibraryCategory.ID> = [],
         latestInfoFetcher: LibraryEntryLatestInfoFetcher? = nil
     ) async -> Bool {
         do {
             var createdEntries: [AnimeEntry] = []
             for result in results {
                 if let entry = try await createNewEntry(
-                    tmdbID: result.tmdbID, type: result.type, categoryID: categoryID,
+                    tmdbID: result.tmdbID, type: result.type, categoryIDs: categoryIDs,
                     latestInfoFetcher: latestInfoFetcher
                 ) {
                     createdEntries.append(entry)

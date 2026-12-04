@@ -606,6 +606,22 @@
         }
       }
     },
+    "%lld Categories" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldカテゴリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld个分组"
+          }
+        }
+      }
+    },
     "%lld selected" : {
       "localizations" : {
         "ja" : {
@@ -16659,7 +16675,7 @@
         }
       }
     },
-    "Add to Category" : {
+    "Add to Categories" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {

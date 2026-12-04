@@ -19,12 +19,15 @@ enum SearchAddCategoryDefault: String, CaseIterable {
     }
 }
 
-/// A search session owns its destination independently of later window or preference changes.
+/// A search session owns its destinations independently of later window or preference changes.
 struct SearchAddCategorySelection {
-    var categoryID: LibraryCategory.ID?
+    var categoryIDs: Set<LibraryCategory.ID>
 
     init(defaultRule: SearchAddCategoryDefault, currentCategoryID: LibraryCategory.ID?) {
-        categoryID = defaultRule == .currentCategory ? currentCategoryID : nil
+        if defaultRule == .currentCategory, let currentCategoryID {
+            categoryIDs = [currentCategoryID]
+        } else {
+            categoryIDs = []
+        }
     }
-
 }

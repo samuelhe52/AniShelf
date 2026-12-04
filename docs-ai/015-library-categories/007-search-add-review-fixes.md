@@ -33,6 +33,8 @@ one selected-category lookup in the picker, and shared settings menu-row layout.
 Implemented locally on 2026-11-13. The maintainer subsequently authorized a local
 commit after validation; pushing was not requested.
 
+Amended by [008](008-search-add-multiple-categories.md) for multiple destinations.
+
 - `LibraryStore+Entries.swift` now fetches and rechecks both missing and hidden
   identities. Explicit restoration adds the valid destination before saving;
   concurrent visible duplicates retain their memberships. The unused alternate
