@@ -146,10 +146,7 @@ import SwiftUI
                             slotHeight: size.height,
                             detailActions: detailActions,
                             onToggleFavorite: toggleFavorite,
-                            onCenter: {
-                                bookmark.settle(on: item.id, order: scope.displayIDs)
-                                withAnimation(.smooth) { currentEntryID = item.id }
-                            }
+                            onCenter: { center(item.id) }
                         )
                     }
                 }
@@ -194,10 +191,15 @@ import SwiftUI
             }
             // One handler for both, so a jump that also leaves a category goes to its entry.
             .onChange(of: scrollInputs) { old, new in
-                let target = new.request != old.request ? new.request?.entryID : scope.displayIDs.first
-                guard let target, target != currentEntryID else { return }
-                bookmark.settle(on: target, order: scope.displayIDs)
-                currentEntryID = target
+                if new.request != old.request {
+                    guard let target = new.request?.entryID, target != currentEntryID else { return }
+                    // A search jump (including after an add) changes the scroll binding in
+                    // this callback, separately from the animation of the inserted cards.
+                    center(target)
+                } else if let first = scope.displayIDs.first, first != currentEntryID {
+                    bookmark.settle(on: first, order: scope.displayIDs)
+                    currentEntryID = first
+                }
             }
             // When the aligned card is deleted or leaves the list, align its nearest neighbor.
             // Settle rather than record: a restore may still hold the bookmark, and a held
@@ -211,6 +213,11 @@ import SwiftUI
             .onScrollPhaseChange { _, phase in
                 if phase.isUserScroll { bookmark.userDidScroll() }
             }
+        }
+
+        private func center(_ id: LibraryEntryIdentity) {
+            bookmark.settle(on: id, order: scope.displayIDs)
+            withAnimation(.smooth) { currentEntryID = id }
         }
 
         private var emptyLibraryResource: LocalizedStringResource {
