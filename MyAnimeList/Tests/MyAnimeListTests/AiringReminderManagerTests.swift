@@ -41,6 +41,115 @@ struct AiringReminderManagerTests {
         #expect(content.title == "Reminder Anime")
         #expect(content.subtitle.isEmpty)
         #expect(content.body == "S01E06 airs in 15 minutes.")
+        #expect(content.categoryIdentifier == "AniShelf.AiringReminder")
+    }
+
+    @Test(
+        arguments: [
+            AiringReminderCardSnapshot(posterPath: "/poster.jpg", watchedEpisodeCount: 6, episodeCount: 12),
+            AiringReminderCardSnapshot(posterPath: nil, watchedEpisodeCount: nil, episodeCount: nil),
+            nil
+        ] as [AiringReminderCardSnapshot?])
+    func systemRequestRoundTripsCardPayloadWithoutAttachmentAsPosterless(card: AiringReminderCardSnapshot?) {
+        let request = AiringReminderRequest(
+            identifier: "AniShelf.AiringReminder.series-100",
+            title: "Reminder Anime",
+            body: "S01E07 airs in 15 minutes.",
+            subscriptionID: "series:100",
+            tvMazeShowID: 70,
+            seasonNumber: 1,
+            episodeNumber: 7,
+            airStamp: Date(timeIntervalSince1970: 2_000_000_900),
+            fireDate: Date(timeIntervalSince1970: 2_000_000_000),
+            card: card
+        )
+        let systemRequest = UNNotificationRequest(
+            identifier: request.identifier,
+            content: SystemAiringReminderCenter.notificationContent(for: request),
+            trigger: SystemAiringReminderCenter.calendarTrigger(for: request.fireDate)
+        )
+
+        // The request carries no attachment, so its poster must read as missing and be retried.
+        var expected = request
+        expected.card = card?.withoutPoster
+        #expect(SystemAiringReminderCenter.request(from: systemRequest) == expected)
+    }
+
+    @Test(
+        arguments: [
+            (8, 12, EpisodeProgressDisplay.progress(watched: 8, episodeCount: 12)),
+            (8, 0, .progress(watched: 8, episodeCount: nil)),
+            (8, nil, .progress(watched: 8, episodeCount: nil)),
+            (0, 12, .total(episodeCount: 12)),
+            (0, nil, nil)
+        ] as [(Int, Int?, EpisodeProgressDisplay?)])
+    func episodeProgressDisplayMatchesGalleryRule(watched: Int, episodeCount: Int?, expected: EpisodeProgressDisplay?) {
+        #expect(EpisodeProgressDisplay(watched: watched, episodeCount: episodeCount) == expected)
+    }
+
+    @Test func refreshAndTimingRebuildCarryForwardCardWithoutProvider() async throws {
+        let defaults = makeDefaults()
+        defer { removeDefaults(defaults) }
+        let center = AiringReminderCenterProbe(authorizationStatus: .authorized)
+        let card = AiringReminderCardSnapshot(posterPath: "/poster.jpg", watchedEpisodeCount: 6, episodeCount: 12)
+        let identity = LibraryEntryIdentity(entryType: .series, tmdbID: 100)
+        let manager = makeManager(defaults: defaults, center: center, cardProvider: { _ in card }) { _ in
+            makeEpisode(season: 1, number: 7, airStamp: now.addingTimeInterval(86_400))
+        }
+        _ = try await manager.enable(
+            entryIdentity: identity, showID: 70, displayTitle: "Reminder Anime", seasonNumber: nil)
+        let restoredManager = makeManager(defaults: defaults, center: center) { _ in
+            makeEpisode(season: 1, number: 8, airStamp: now.addingTimeInterval(172_800))
+        }
+
+        _ = try await restoredManager.refreshAll()
+        let refreshed = try #require(await center.allRequests().first)
+        #expect(refreshed.episodeNumber == 8)
+        #expect(refreshed.card == card)
+
+        try await restoredManager.setTimingOffset(-5, entryIdentityRawID: identity.rawID)
+        let rebuilt = try #require(await center.allRequests().first)
+        #expect(rebuilt.fireDate == refreshed.airStamp.addingTimeInterval(-300))
+        #expect(rebuilt.card == card)
+    }
+
+    @Test @MainActor func refreshReplacesPendingRequestOnlyWhenCardChanges() async throws {
+        @MainActor final class CardSource {
+            var snapshot: AiringReminderCardSnapshot
+
+            init(_ snapshot: AiringReminderCardSnapshot) {
+                self.snapshot = snapshot
+            }
+        }
+
+        let defaults = makeDefaults()
+        defer { removeDefaults(defaults) }
+        let center = AiringReminderCenterProbe(authorizationStatus: .authorized)
+        let card = AiringReminderCardSnapshot(posterPath: nil, watchedEpisodeCount: 6, episodeCount: 12)
+        let updatedCard = AiringReminderCardSnapshot(
+            posterPath: "/poster.jpg", watchedEpisodeCount: 7, episodeCount: 12)
+        let source = CardSource(card)
+        let manager = makeManager(defaults: defaults, center: center, cardProvider: { _ in source.snapshot }) { _ in
+            makeEpisode(season: 1, number: 8, airStamp: now.addingTimeInterval(86_400))
+        }
+        _ = try await manager.enable(
+            entryIdentity: LibraryEntryIdentity(entryType: .series, tmdbID: 100),
+            showID: 70,
+            displayTitle: "Reminder Anime",
+            seasonNumber: nil
+        )
+        let original = try #require(await center.allRequests().first)
+        #expect(original.card == card)
+
+        source.snapshot = updatedCard
+        _ = try await manager.refreshAll()
+        var expected = original
+        expected.card = updatedCard
+        #expect(await center.allRequests() == [expected])
+        #expect(await center.addCount == 2)
+
+        _ = try await manager.refreshAll()
+        #expect(await center.addCount == 2)
     }
 
     @Test func managementItemsRepresentSeriesAndSeasonSubscriptionsWithNextReminders() throws {
@@ -916,12 +1025,14 @@ struct AiringReminderManagerTests {
     private func makeManager(
         defaults: UserDefaults,
         center: AiringReminderCenterProbe,
+        cardProvider: @escaping AiringReminderManager.CardProvider = { _ in nil },
         fetchNextEpisode: @escaping @Sendable (Int) async throws -> TVMazeNextEpisodeAiring?
     ) -> AiringReminderManager {
         AiringReminderManager(
             defaults: defaults,
             notificationCenter: center,
             now: { now },
+            cardProvider: cardProvider,
             fetchNextEpisode: fetchNextEpisode
         )
     }
@@ -978,6 +1089,7 @@ private actor AiringReminderCenterProbe: AiringReminderCenter {
     private let authorizationAfterRequest: AiringReminderAuthorizationStatus
     private let authorizationRequestFails: Bool
     private var requests: [String: AiringReminderRequest] = [:]
+    private(set) var addCount = 0
     private var requestCount = 0
     private var addFailuresRemaining = 0
     private var pausesNextAdd = false
@@ -1011,6 +1123,7 @@ private actor AiringReminderCenterProbe: AiringReminderCenter {
     }
 
     func add(_ request: AiringReminderRequest) async throws {
+        addCount += 1
         if pausesNextAdd {
             pausesNextAdd = false
             isAddPaused = true

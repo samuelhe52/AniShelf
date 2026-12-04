@@ -250,23 +250,16 @@ import SwiftUI
         }
 
         private func episodeText(for entry: AnimeEntry) -> String? {
-            guard entry.type != .movie else { return nil }
-            let count = entry.detail?.episodeCount
-            let watched = tracksEpisodes && entry.watchStatus == .watching ? watchedEpisodeCount(for: entry) : 0
-            guard watched > 0 else {
-                return count.map { String(localized: "\($0) episodes") }
+            switch EpisodeProgressDisplay(entry: entry, tracksEpisodes: tracksEpisodes) {
+            case .progress(let watched, let count?):
+                String(localized: "\(watched) / \(count) episodes")
+            case .progress(let watched, nil):
+                String(localized: "Watched through episode \(watched)")
+            case .total(let count):
+                String(localized: "\(count) episodes")
+            case nil:
+                nil
             }
-
-            if let count, count > 0 {
-                return String(localized: "\(watched) / \(count) episodes")
-            }
-            return String(localized: "Watched through episode \(watched)")
-        }
-
-        private func watchedEpisodeCount(for entry: AnimeEntry) -> Int {
-            entry.episodeProgressSeasonOptions
-                .map(entry.episodeProgressSummary(forSeason:))
-                .reduce(0) { $0 + $1.watchedThroughEpisode }
         }
     }
 #endif

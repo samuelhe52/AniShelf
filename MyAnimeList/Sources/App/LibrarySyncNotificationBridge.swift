@@ -62,7 +62,15 @@
             _ application: UIApplication,
             didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
         ) -> Bool {
-            UNUserNotificationCenter.current().delegate = self
+            let notificationCenter = UNUserNotificationCenter.current()
+            notificationCenter.delegate = self
+            notificationCenter.setNotificationCategories([
+                UNNotificationCategory(
+                    identifier: AiringReminderCardSnapshot.categoryIdentifier,
+                    actions: [],
+                    intentIdentifiers: []
+                )
+            ])
             registerAiringReminderBackgroundRefresh()
             application.registerForRemoteNotifications()
             return true

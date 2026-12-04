@@ -63,6 +63,7 @@ historical runtime scenario was rerun. Entry 010 remains an unimplemented propos
 | 048 | 2026-12-01 | [Episode bookmarks](048-episode-bookmarks/000-plan.md) | Implemented | [Action](048-episode-bookmarks/001-action.md) |
 | 049 | 2026-12-01 | [Detail sheet Cancel and Done](049-detail-sheet-dismissal/000-plan.md) | Implemented | [Action](049-detail-sheet-dismissal/001-action.md) |
 | 050 | 2026-12-03 | [Gallery cover carousel](050-gallery-cover-carousel/000-plan.md) | Implemented | [Action](050-gallery-cover-carousel/001-action.md), [render-only transforms](050-gallery-cover-carousel/002-visualeffect-transforms.md), [watch dates header](050-gallery-cover-carousel/003-watch-dates-header.md), [gallery style choice](050-gallery-cover-carousel/004-gallery-style-choice.md), [iPad layout](050-gallery-cover-carousel/005-ipad-layout.md) |
+| 051 | 2026-12-04 | [Rich airing notification card](051-rich-airing-notification/000-plan.md) | Implemented; device delivery unverified | [Action](051-rich-airing-notification/001-action.md) |
 
 ## Find a contract or source
 

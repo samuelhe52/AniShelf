@@ -203,6 +203,22 @@ class LibraryStore {
         setupUpdateLibrary()
         setupTMDbAPIConfigurationChangeMonitor()
         if !dataProvider.inMemory {
+            AiringReminderCoordinator.shared.cardProvider = { [weak repository] subscription in
+                guard let entry = repository?.existingEntry(identityRawID: subscription.entryIdentityRawID)
+                else { return nil }
+                let watched = EpisodeProgressDisplay.watchedEpisodeCount(
+                    for: entry, tracksEpisodes: UserDefaults.standard.isEpisodeProgressTrackingEnabled
+                )
+                let posterPath = entry.selectedPosterPath.flatMap { path in
+                    AiringReminderPosterAttachment.isCached(posterPath: path) ? path : nil
+                }
+                return AiringReminderCardSnapshot(
+                    posterPath: posterPath,
+                    // The Gallery's rule: whole-entry progress, never the subscribed season's.
+                    watchedEpisodeCount: watched > 0 ? watched : nil,
+                    episodeCount: entry.detail?.episodeCount
+                )
+            }
             setupCloudSyncedPreferencesMonitor()
         }
         do {
