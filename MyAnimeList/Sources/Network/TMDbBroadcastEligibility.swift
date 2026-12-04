@@ -74,6 +74,10 @@ struct TMDbCalendarDate: Equatable, Sendable, Comparable {
 struct TMDbNextEpisodeSchedule: Equatable, Sendable {
     let seasonNumber: Int
     let airDate: TMDbCalendarDate?
+    var episodeNumber: Int? = nil
+    var name: String? = nil
+    var overview: String? = nil
+    var stillPath: String? = nil
 }
 
 struct TMDbSeriesBroadcastSchedule: Equatable, Sendable {
@@ -151,9 +155,9 @@ struct TMDbBroadcastEligibilityChecker: Sendable {
         }
     }
 
-    init(infoFetcher: InfoFetcher) {
+    init(infoFetcher: InfoFetcher, language: Language = .resolvedAnimeInfoLanguage()) {
         self.init { tmdbSeriesID in
-            try await infoFetcher.tvSeriesBroadcastDetails(tmdbID: tmdbSeriesID)
+            try await infoFetcher.tvSeriesBroadcastDetails(tmdbID: tmdbSeriesID, language: language)
         }
     }
 
@@ -194,7 +198,20 @@ struct TMDbBroadcastEligibilityChecker: Sendable {
     ) async throws -> (result: TMDbBroadcastEligibilityResult, details: TMDbSeriesBroadcastDetails?) {
         guard entryType != .movie else { return (.ineligible, nil) }
 
-        let details = try await cache.details(for: tmdbSeriesID, fetch: fetchSeriesDetails)
+        let details = try await seriesDetails(tmdbSeriesID: tmdbSeriesID)
+        return (check(entryType: entryType, details: details, now: now, calendar: calendar), details)
+    }
+
+    func seriesDetails(tmdbSeriesID: Int) async throws -> TMDbSeriesBroadcastDetails {
+        try await cache.details(for: tmdbSeriesID, fetch: fetchSeriesDetails)
+    }
+
+    func check(
+        entryType: AnimeType,
+        details: TMDbSeriesBroadcastDetails,
+        now: Date,
+        calendar: Calendar
+    ) -> TMDbBroadcastEligibilityResult {
         let schedule = details.schedule
         let todayComponents = calendar.dateComponents([.year, .month, .day], from: now)
         guard
@@ -202,7 +219,7 @@ struct TMDbBroadcastEligibilityChecker: Sendable {
             let month = todayComponents.month,
             let day = todayComponents.day
         else {
-            return (.ineligible, details)
+            return .ineligible
         }
         let today = TMDbCalendarDate(year: year, month: month, day: day)
         let isTodayOrLater: (TMDbCalendarDate?) -> Bool = { date in
@@ -278,11 +295,8 @@ struct TMDbBroadcastEligibilityChecker: Sendable {
             airingEvidence = nil
         }
 
-        guard let airingEvidence else { return (.ineligible, details) }
-        return (
-            .eligible(externalIDs: details.externalIDs, airingEvidence: airingEvidence),
-            details
-        )
+        guard let airingEvidence else { return .ineligible }
+        return .eligible(externalIDs: details.externalIDs, airingEvidence: airingEvidence)
     }
 }
 
@@ -334,10 +348,15 @@ private actor TMDbBroadcastDetailsCache {
 }
 
 extension InfoFetcher {
-    func tvSeriesBroadcastDetails(tmdbID: Int) async throws -> TMDbSeriesBroadcastDetails {
+    func tvSeriesBroadcastDetails(
+        tmdbID: Int, language: Language = .resolvedAnimeInfoLanguage()
+    ) async throws -> TMDbSeriesBroadcastDetails {
         let data = try await tmdbResponseData(
             path: "/tv/\(tmdbID)",
-            queryItems: [URLQueryItem(name: "append_to_response", value: "external_ids")]
+            queryItems: [
+                URLQueryItem(name: "language", value: language.rawValue),
+                URLQueryItem(name: "append_to_response", value: "external_ids")
+            ]
         )
         return try JSONDecoder().decode(TMDbSeriesBroadcastResponse.self, from: data).value
     }
@@ -364,18 +383,8 @@ fileprivate struct TMDbSeriesBroadcastResponse: Decodable {
         TMDbSeriesBroadcastDetails(
             schedule: TMDbSeriesBroadcastSchedule(
                 firstAirDate: TMDbCalendarDate(providerValue: firstAirDate),
-                nextEpisode: nextEpisodeToAir.map {
-                    TMDbNextEpisodeSchedule(
-                        seasonNumber: $0.seasonNumber,
-                        airDate: TMDbCalendarDate(providerValue: $0.airDate)
-                    )
-                },
-                lastEpisode: lastEpisodeToAir.map {
-                    TMDbNextEpisodeSchedule(
-                        seasonNumber: $0.seasonNumber,
-                        airDate: TMDbCalendarDate(providerValue: $0.airDate)
-                    )
-                },
+                nextEpisode: nextEpisodeToAir?.value,
+                lastEpisode: lastEpisodeToAir?.value,
                 seasonAirDates: Dictionary(
                     uniqueKeysWithValues: seasons.compactMap { season in
                         TMDbCalendarDate(providerValue: season.airDate).map {
@@ -404,10 +413,28 @@ fileprivate struct TMDbSeriesBroadcastResponse: Decodable {
 fileprivate struct TMDbNextEpisodeResponse: Decodable {
     let seasonNumber: Int
     let airDate: String?
+    let episodeNumber: Int?
+    let name: String?
+    let overview: String?
+    let stillPath: String?
 
     private enum CodingKeys: String, CodingKey {
         case seasonNumber = "season_number"
         case airDate = "air_date"
+        case episodeNumber = "episode_number"
+        case name, overview
+        case stillPath = "still_path"
+    }
+
+    var value: TMDbNextEpisodeSchedule {
+        TMDbNextEpisodeSchedule(
+            seasonNumber: seasonNumber,
+            airDate: TMDbCalendarDate(providerValue: airDate),
+            episodeNumber: episodeNumber,
+            name: name?.nilIfEmpty,
+            overview: overview?.nilIfEmpty,
+            stillPath: stillPath
+        )
     }
 }
 

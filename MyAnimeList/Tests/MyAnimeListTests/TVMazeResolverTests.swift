@@ -100,6 +100,28 @@ struct TVMazeResolverTests {
         )
     }
 
+    @Test func readOnlyResolutionDoesNotReplaceAStaleMapping() async throws {
+        let replacementShow = makeTVMazeResolverTestShow(id: 90)
+        let replacementProbe = TVMazeMappingReplacementProbe()
+        let probe = TVMazeResolverProbe(
+            mappedShowIDs: [10: 70],
+            tvdbShowIDs: [30: 90],
+            shows: [90: replacementShow]
+        )
+        let resolver = makeTVMazeResolver(probe: probe, replacementProbe: replacementProbe)
+
+        let result = try await resolver.resolve(
+            entryType: .series,
+            tmdbID: 10,
+            externalIDs: TMDbSeriesExternalIDs(tvdbID: 30, imdbID: nil),
+            savesMatch: false
+        )
+
+        #expect(result == .resolved(replacementShow))
+        #expect(await probe.savedMappings.isEmpty)
+        #expect(await replacementProbe.replacements.isEmpty)
+    }
+
     @Test func automaticIDMissRequestsUserAssistanceWithoutTitleSearch() async throws {
         let probe = TVMazeResolverProbe()
         let resolver = makeTVMazeResolver(probe: probe)

@@ -33,11 +33,11 @@ enum BroadcastAvailability: Equatable, Sendable {
     /// that timestamp when both describe the same event. The outer menu may also fall back to
     /// TMDb when TVMaze has no concrete airing; confirmation surfaces disable that fallback.
     init(
-        resolvedShow show: TVMazeShow,
+        resolvedShow show: TVMazeShow?,
         tmdbEvidence: TMDbAiringEvidence?,
         allowsTMDbFallback: Bool = true
     ) {
-        guard let airing = show.nextEpisodeAiring else {
+        guard let show, let airing = show.nextEpisodeAiring else {
             guard
                 allowsTMDbFallback,
                 let tmdbEvidence,

@@ -24,11 +24,17 @@ struct InfoFetcherMetadataMappingTests {
                 "first_air_date": "2026-01-01",
                 "next_episode_to_air": {
                     "season_number": 2,
-                    "air_date": "2026-08-13"
+                    "air_date": "2026-08-13",
+                    "episode_number": 3,
+                    "name": "第三話",
+                    "overview": "あらすじ。",
+                    "still_path": "/episode-still.jpg"
                 },
                 "last_episode_to_air": {
                     "season_number": 2,
-                    "air_date": "2026-08-06"
+                    "air_date": "2026-08-06",
+                    "name": "  ",
+                    "overview": null
                 },
                 "seasons": [
                     { "season_number": 1, "air_date": "2026-01-01", "episode_count": 12 },
@@ -52,7 +58,7 @@ struct InfoFetcherMetadataMappingTests {
             configuration: .default
         )
 
-        let details = try await fetcher.tvSeriesBroadcastDetails(tmdbID: 209_867)
+        let details = try await fetcher.tvSeriesBroadcastDetails(tmdbID: 209_867, language: .japanese)
         let requests = await httpClient.requests
 
         #expect(
@@ -64,7 +70,13 @@ struct InfoFetcherMetadataMappingTests {
             details.schedule.nextEpisode?.airDate
                 == TMDbCalendarDate(year: 2026, month: 8, day: 13)
         )
+        #expect(details.schedule.nextEpisode?.episodeNumber == 3)
+        #expect(details.schedule.nextEpisode?.name == "第三話")
+        #expect(details.schedule.nextEpisode?.overview == "あらすじ。")
+        #expect(details.schedule.nextEpisode?.stillPath == "/episode-still.jpg")
         #expect(details.schedule.lastEpisode?.seasonNumber == 2)
+        #expect(details.schedule.lastEpisode?.name == nil)
+        #expect(details.schedule.lastEpisode?.overview == nil)
         #expect(
             details.schedule.lastEpisode?.airDate
                 == TMDbCalendarDate(year: 2026, month: 8, day: 6)
@@ -74,6 +86,7 @@ struct InfoFetcherMetadataMappingTests {
         #expect(details.seasonEpisodeCounts == [1: 12, 2: 24])
         #expect(requests.count == 1)
         #expect(requests.first?.url.queryValue(named: "api_key") == "test-key")
+        #expect(requests.first?.url.queryValue(named: "language") == Language.japanese.rawValue)
         #expect(
             requests.first?.url.queryValue(named: "append_to_response") == "external_ids"
         )

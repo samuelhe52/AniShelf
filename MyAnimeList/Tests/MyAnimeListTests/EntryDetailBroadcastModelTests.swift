@@ -888,7 +888,7 @@ fileprivate func makeBroadcastResolver(
     )
 }
 
-fileprivate func makeBroadcastTestShow(
+func makeBroadcastTestShow(
     id: Int,
     nextEpisodeAiring: TVMazeNextEpisodeAiring? = nil
 ) -> TVMazeShow {
