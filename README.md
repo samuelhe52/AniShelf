@@ -12,6 +12,8 @@
   </p>
 
   <p><a href="README.zh-CN.md">中文</a> · <a href="https://anishelf.konakona.dev">Website</a> · <a href="docs/anishelf_overview.en.md">User Guide</a> · <a href="docs/screenshots.md">Screenshots</a> · <a href="https://testflight.apple.com/join/ns3sR38X">TestFlight Beta</a></p>
+
+  <p>QQ group: 1091018757 (discussion is mainly in Chinese)</p>
 </div>
 
 ---
