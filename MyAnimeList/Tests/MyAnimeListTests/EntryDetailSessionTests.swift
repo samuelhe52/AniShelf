@@ -122,6 +122,52 @@ struct EntryDetailSessionTests {
         #expect(entry.episodeNote(at: syncedAddition)?.text == "Synced addition")
     }
 
+    @Test @MainActor func episodeNoteSuggestionMovesForwardFromTheSelectedEpisode() throws {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let entry = AnimeEntry(
+            name: "Series",
+            type: .series,
+            tmdbID: 44,
+            detail: AnimeEntryDetail(
+                language: Language.english.rawValue,
+                title: "Series",
+                episodeCount: 12,
+                seasons: [AnimeEntrySeasonSummary(id: 45, seasonNumber: 1, title: "Season 1", episodeCount: 12)]
+            )
+        )
+        try repository.newEntry(entry)
+        entry.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 8)
+        let episode = { EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: $0) }
+        // The selected episode counts as taken, like an empty draft chip.
+        let suggestion = { (selected: Int?) in
+            EntryNoteEpisodes.suggestion(
+                for: entry,
+                after: selected.map(episode),
+                excluding: Set(selected.map { [episode($0)] } ?? [])
+            )?.episodeNumber
+        }
+
+        #expect(suggestion(nil) == 8)
+        #expect(suggestion(8) == 9)
+        #expect(suggestion(9) == 10)
+        #expect(suggestion(10) == 11)
+        #expect(suggestion(12) == nil)
+        // An episode behind progress keeps the progress-based suggestion.
+        #expect(suggestion(3) == 8)
+
+        // A finished season wraps to missed episodes and still walks forward.
+        entry.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 12)
+        entry.updateEpisodeNote(at: episode(12), text: "Finale")
+        let finished = { (selected: Int) in
+            EntryNoteEpisodes.suggestion(
+                for: entry, after: episode(selected), excluding: [episode(12), episode(selected)]
+            )?.episodeNumber
+        }
+        #expect(finished(12) == 1)
+        #expect(finished(1) == 2)
+        #expect(finished(11) == nil)
+    }
+
     @Test @MainActor func discardRevertsOnlyEpisodeBookmarksTheSessionEdited() throws {
         let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
         let entry = AnimeEntry(name: "Series", type: .series, tmdbID: 43)

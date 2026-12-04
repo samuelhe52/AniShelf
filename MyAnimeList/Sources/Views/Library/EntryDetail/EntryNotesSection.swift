@@ -61,7 +61,7 @@ struct EntryNotesSection: View {
     }
 
     private var suggestion: EpisodeNoteAnchor? {
-        EntryNoteEpisodes.suggestion(for: entry, excluding: Set(chipAnchors))
+        EntryNoteEpisodes.suggestion(for: entry, after: selectedAnchor, excluding: Set(chipAnchors))
     }
 
     private var currentText: String {
@@ -630,22 +630,37 @@ enum EntryNoteEpisodes {
             ?? 1
     }
 
-    /// The first unwritten episode after watched progress, wrapping to the start of the season.
-    static func suggestion(for entry: AnimeEntry, excluding taken: Set<EpisodeNoteAnchor>) -> EpisodeNoteAnchor? {
+    /// The first unwritten episode from the last watched one, or after the selected episode.
+    ///
+    /// From a selected episode it only moves forward, so repeated taps walk through the season and the chip
+    /// disappears at its end. Once everything after progress has a note, it wraps to the start of the season
+    /// to suggest missed episodes, still moving forward from a selected one.
+    static func suggestion(
+        for entry: AnimeEntry,
+        after selected: EpisodeNoteAnchor?,
+        excluding taken: Set<EpisodeNoteAnchor>
+    ) -> EpisodeNoteAnchor? {
         guard entry.supportsEpisodeNotes else { return nil }
         let season = defaultSeason(for: entry)
         let watched = entry.episodeProgress(forSeason: season)?.watchedThroughEpisode ?? 0
+        let selected = selected.flatMap { $0.seasonNumber == season ? $0.episodeNumber : nil }
         let count = count(in: entry, season: season)
-        let start = min(max(1, watched + 1), count ?? Int.max)
         let isFree = { (episode: Int) in
             !taken.contains(.init(seasonNumber: season, episodeNumber: episode))
         }
         guard let count else {
-            var episode = start
+            var episode = max(1, watched, (selected ?? 0) + 1)
             while !isFree(episode) { episode += 1 }
             return .init(seasonNumber: season, episodeNumber: episode)
         }
-        let episode = (start...count).first(where: isFree) ?? (1..<start).first(where: isFree)
+        let episode: Int?
+        if let selected, selected > watched {
+            episode = selected < count ? (selected + 1...count).first(where: isFree) : nil
+        } else {
+            let start = min(max(1, watched), count)
+            let wrapStart = selected.map { $0 < start ? $0 + 1 : 1 } ?? 1
+            episode = (start...count).first(where: isFree) ?? (wrapStart..<max(wrapStart, start)).first(where: isFree)
+        }
         return episode.map { .init(seasonNumber: season, episodeNumber: $0) }
     }
 }
