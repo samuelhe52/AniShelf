@@ -18,12 +18,14 @@ struct LibraryGalleryLayoutPolicy {
         let cardSize: CGSize
         let slotWidth: CGFloat
         let visibleNeighbors: Int
+        let limitsPosterBias: Bool
         /// Space held above the centered poster for the watch dates; 0 when there is no room.
         var headerHeight: CGFloat = 0
 
         /// Below this card width, such as on the landscape shelf, the badges crowd the poster.
         static let minimumBadgeCardWidth: CGFloat = 180
         static let hiddenCardOffset: CGFloat = 10_000
+        static let roomyHeaderLift: CGFloat = 16
 
         var reflectionHeight: CGFloat { cardSize.height * Self.reflectionFraction }
         var showsPosterBadges: Bool { cardSize.width >= Self.minimumBadgeCardWidth }
@@ -31,20 +33,28 @@ struct LibraryGalleryLayoutPolicy {
         var perspective: CGFloat { visibleNeighbors == 1 ? 0.5 : 0.26 }
         var showsHeader: Bool { headerHeight > 0 }
 
-        /// Space left over in a slot of `slotHeight`. The header, poster and reflection sit
-        /// as one group, 32% of the leftover below center, so the posters ride a little low.
+        /// Space left over after placing the header, poster and reflection as one group.
         private func spareHeight(in slotHeight: CGFloat) -> CGFloat {
             max(0, slotHeight - headerHeight - renderedHeight)
         }
 
-        /// The top of the header within the slot.
+        private func posterBias(for spareHeight: CGFloat) -> CGFloat {
+            let bias = spareHeight * 0.32
+            // Keep the low placement in compact layouts, but cap it in roomy windows.
+            return limitsPosterBias ? min(bias, 24) : bias
+        }
+
+        /// The top of the header within the slot. Roomy windows lift it up to
+        /// `roomyHeaderLift` further from the poster, out of space the posters do not use.
         func headerTop(in slotHeight: CGFloat) -> CGFloat {
-            spareHeight(in: slotHeight) * 0.82
+            let spare = spareHeight(in: slotHeight)
+            let top = spare / 2 + posterBias(for: spare)
+            return limitsPosterBias ? max(0, top - Self.roomyHeaderLift) : top
         }
 
         /// How far the poster and reflection move down from the slot's center.
         func posterOffset(in slotHeight: CGFloat) -> CGFloat {
-            spareHeight(in: slotHeight) * 0.32 + headerHeight / 2
+            posterBias(for: spareHeight(in: slotHeight)) + headerHeight / 2
         }
 
         struct Pose {
@@ -103,10 +113,12 @@ struct LibraryGalleryLayoutPolicy {
     }
 
     struct Input {
+        /// The Gallery's height and the library width before the inspector takes its share.
         var availableSize: CGSize
         var dynamicTypeSize: DynamicTypeSize = .large
         /// Height the watch dates header asks for; 0 when it is turned off.
         var headerHeight: CGFloat = 0
+        var limitsPosterBias = false
     }
 
     func layout(for input: Input) -> Layout {
@@ -137,7 +149,8 @@ struct LibraryGalleryLayoutPolicy {
         return Layout(
             cardSize: CGSize(width: cardWidth, height: cardWidth * 1.5),
             slotWidth: max(1, cardWidth * 0.46),
-            visibleNeighbors: isWide ? 5 : 1
+            visibleNeighbors: isWide ? 5 : 1,
+            limitsPosterBias: input.limitsPosterBias
         )
     }
 }

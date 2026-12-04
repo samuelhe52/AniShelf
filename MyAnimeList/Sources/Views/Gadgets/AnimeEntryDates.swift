@@ -11,10 +11,12 @@ import SwiftUI
 struct AnimeEntryDates: View {
     var snapshot: LibraryEntrySnapshot
     var labelsHidden: Bool = false
+    private var maximumWidth: CGFloat?
 
-    init(entry: AnimeEntry, labelsHidden: Bool = false) {
+    init(entry: AnimeEntry, labelsHidden: Bool = false, maximumWidth: CGFloat? = nil) {
         self.snapshot = LibraryEntrySnapshot(entry: entry)
         self.labelsHidden = labelsHidden
+        self.maximumWidth = maximumWidth
     }
 
     init(snapshot: LibraryEntrySnapshot, labelsHidden: Bool = false) {
@@ -25,14 +27,21 @@ struct AnimeEntryDates: View {
     var body: some View {
         // Narrow shelf cards, such as on iPhone Duo's short inner landscape display, would wrap the
         // long dates in Japanese and Chinese; numeric dates keep each date on one line there.
+        let numericFormat = Date.FormatStyle.dateTime.year().month(.defaultDigits).day()
         ViewThatFits(in: .horizontal) {
             pill(dateFormat: .dateTime.year().month().day())
-            pill(dateFormat: .dateTime.year().month(.defaultDigits).day())
+            pill(dateFormat: numericFormat)
+            if maximumWidth != nil {
+                pill(dateFormat: numericFormat, compact: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
         }
+        .frame(maxWidth: maximumWidth)
     }
 
-    private func pill(dateFormat: Date.FormatStyle) -> some View {
-        HStack(spacing: 18) {
+    private func pill(dateFormat: Date.FormatStyle, compact: Bool = false) -> some View {
+        HStack(spacing: compact ? 6 : 18) {
             dateColumn(label: dateStartedResource, value: snapshot.dateStarted, format: dateFormat)
 
             Image(systemName: "ellipsis")
@@ -44,7 +53,7 @@ struct AnimeEntryDates: View {
 
             dateColumn(label: dateFinishedResource, value: snapshot.dateFinished, format: dateFormat)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, compact ? 8 : 18)
         .padding(.vertical, 12)
         .background {
             RoundedRectangle(cornerRadius: 20, style: .continuous)

@@ -61,10 +61,12 @@ import SwiftUI
 
         var body: some View {
             ZStack {
-                libraryNavigation
-                    .opacity(showProfileSettings ? 0 : 1)
-                    .allowsHitTesting(!showProfileSettings)
-                    .accessibilityHidden(showProfileSettings)
+                GeometryReader { geometry in
+                    libraryNavigation(windowWidth: geometry.size.width)
+                }
+                .opacity(showProfileSettings ? 0 : 1)
+                .allowsHitTesting(!showProfileSettings)
+                .accessibilityHidden(showProfileSettings)
 
                 if showProfileSettings {
                     LibraryProfileSettingsView {
@@ -114,7 +116,7 @@ import SwiftUI
             )
         }
 
-        private var libraryNavigation: some View {
+        private func libraryNavigation(windowWidth: CGFloat) -> some View {
             let detailSession = detailSessionStore.session(
                 for: interaction.presentedDetailEntryID
             )
@@ -139,7 +141,7 @@ import SwiftUI
             )
 
             return
-                libraryBrowserStack
+                libraryBrowserStack(windowWidth: windowWidth)
                 .environment(\.libraryEntryDetailActivation, currentDetailActivation)
                 .inspector(
                     isPresented: Binding(
@@ -280,10 +282,10 @@ import SwiftUI
             }
         }
 
-        private var libraryBrowserStack: some View {
+        private func libraryBrowserStack(windowWidth: CGFloat) -> some View {
             NavigationStack {
                 ZStack {
-                    libraryView
+                    libraryView(windowWidth: windowWidth)
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if showsCategoryStrip {
@@ -350,7 +352,7 @@ import SwiftUI
         // MARK: - Content
 
         @ViewBuilder
-        private var libraryView: some View {
+        private func libraryView(windowWidth: CGFloat) -> some View {
             let displayItems = scope.displayItems
             let layoutIDs = scope.displayIDs
             let detailActions = LibraryEntryDetailActions(
@@ -371,7 +373,9 @@ import SwiftUI
                             bookmark: browse.bookmark,
                             scrollInputs: scrollInputs,
                             displayIDs: layoutIDs,
-                            detailActions: detailActions
+                            detailActions: detailActions,
+                            windowWidth: windowWidth,
+                            limitsPosterBias: horizontalSizeClass == .regular && verticalSizeClass == .regular
                         )
                         // The landscape shelf needs the full height.
                         .scenePadding(verticalSizeClass == .compact ? [] : .vertical)

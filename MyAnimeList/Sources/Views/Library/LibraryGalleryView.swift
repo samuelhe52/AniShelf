@@ -18,22 +18,30 @@ import SwiftUI
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @AppStorage(.libraryGalleryWatchDatesEnabled) private var watchDatesEnabled = false
         /// Room for the `AnimeEntryDates` pill and its gap to the poster.
-        @ScaledMetric(relativeTo: .caption2) private var watchDatesHeight: CGFloat = 72
+        @ScaledMetric(relativeTo: .caption2) private var watchDatesHeight: CGFloat = 84
         let bookmark: LibraryScrollBookmark
         let scrollInputs: LibraryScrollInputs
         let detailActions: LibraryEntryDetailActions
+        let windowWidth: CGFloat
+        let limitsPosterBias: Bool
         /// The aligned card; the gallery's own position, which the bookmark follows.
         @State private var currentEntryID: LibraryEntryIdentity?
+        /// Holds the content where it was when the inspector resizes the Gallery, then eases to 0.
+        @State private var inspectorShift: CGFloat = 0
 
         init(
             bookmark: LibraryScrollBookmark,
             scrollInputs: LibraryScrollInputs,
             displayIDs: [LibraryEntryIdentity],
-            detailActions: LibraryEntryDetailActions
+            detailActions: LibraryEntryDetailActions,
+            windowWidth: CGFloat,
+            limitsPosterBias: Bool
         ) {
             self.bookmark = bookmark
             self.scrollInputs = scrollInputs
             self.detailActions = detailActions
+            self.windowWidth = windowWidth
+            self.limitsPosterBias = limitsPosterBias
             // Start on the bookmarked card, so the first frame does not show the first one.
             self._currentEntryID = State(initialValue: bookmark.target(in: displayIDs) ?? displayIDs.first)
         }
@@ -56,9 +64,10 @@ import SwiftUI
                 GeometryReader { geometry in
                     let layout = LibraryGalleryLayoutPolicy().layout(
                         for: .init(
-                            availableSize: geometry.size,
+                            availableSize: CGSize(width: windowWidth, height: geometry.size.height),
                             dynamicTypeSize: dynamicTypeSize,
-                            headerHeight: watchDatesEnabled ? watchDatesHeight : 0
+                            headerHeight: watchDatesEnabled ? watchDatesHeight : 0,
+                            limitsPosterBias: limitsPosterBias
                         )
                     )
                     galleryScroll(layout: layout, size: geometry.size)
@@ -66,7 +75,7 @@ import SwiftUI
                         .id(layout.slotWidth)
                         .overlay(alignment: .top) {
                             if layout.showsHeader, let entry = currentEntry {
-                                AnimeEntryDates(entry: entry)
+                                AnimeEntryDates(entry: entry, maximumWidth: layout.cardSize.width)
                                     .frame(height: layout.headerHeight, alignment: .top)
                                     .offset(y: layout.headerTop(in: geometry.size.height))
                                     // Swipes that start on the dates still scroll the posters.
@@ -76,6 +85,48 @@ import SwiftUI
                 }
                 GalleryCaption(entry: currentEntry)
                     .padding(.horizontal, 16)
+            }
+            .offset(x: inspectorShift)
+            // The inspector column sets the Gallery's final width in one step, then slides in
+            // over it. Without this the carousel would jump to the new center at once.
+            .onGeometryChange(for: ViewportWidths.self) { proxy in
+                ViewportWidths(gallery: proxy.size.width, window: windowWidth)
+            } action: { old, new in
+                // Window resizes reflow the layout; only follow the inspector opening or closing.
+                // That changes the width by the whole column (at least 400 pt), while dragging
+                // the column's edge moves it a few points per frame within 400–520 pt; sliding
+                // after every step of a drag makes the carousel flicker.
+                guard
+                    old.window == new.window,
+                    abs(old.gallery - new.gallery) >= Self.inspectorToggleMinimumWidthChange
+                else { return }
+                inspectorShift += (old.gallery - new.gallery) / 2
+                Task { @MainActor in
+                    withAnimation(.smooth(duration: 0.4)) { inspectorShift = 0 }
+                }
+            }
+        }
+
+        /// Below the inspector's 400 pt minimum column width, above its 120 pt resize range.
+        private static let inspectorToggleMinimumWidthChange: CGFloat = 200
+
+        private struct ViewportWidths: Equatable {
+            var gallery: CGFloat
+            var window: CGFloat
+        }
+
+        /// The view's bounds widened on both sides. A clip shape, not a mask, keeps the carousel
+        /// out of offscreen rendering; at an overhang of 0 it matches `.clipped()`.
+        private struct HorizontallyExtendedRect: Shape {
+            var overhang: CGFloat
+
+            var animatableData: CGFloat {
+                get { overhang }
+                set { overhang = newValue }
+            }
+
+            func path(in rect: CGRect) -> Path {
+                Path(rect.insetBy(dx: -overhang, dy: 0))
             }
         }
 
@@ -112,7 +163,8 @@ import SwiftUI
             .animation(.default, value: scope.sortStrategy)
             .animation(.default, value: scope.filters)
             .scrollClipDisabled()
-            .clipped()
+            // Widened while shifted, so the posters stay visible until the inspector covers them.
+            .clipShape(HorizontallyExtendedRect(overhang: abs(inspectorShift)))
             .coordinateSpace(name: LibraryGalleryLayoutPolicy.viewportSpace)
             .overlay(alignment: .trailing) {
                 if interaction.inspectorPresentation != nil {

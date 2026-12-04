@@ -24,6 +24,8 @@ struct LibraryGalleryLayoutPolicyTests {
         #expect(layout.pose(at: 0).scale == 1)
         #expect(layout.pose(at: 1).opacity == 1)
         #expect(layout.pose(at: 2).opacity == 0)
+        let spare = size.height - layout.renderedHeight
+        #expect(abs(layout.posterOffset(in: size.height) - spare * 0.32) < 0.001)
     }
 
     @Test func landscapeShowsFiveNeighborsAndFitsTheReflection() {
@@ -47,14 +49,34 @@ struct LibraryGalleryLayoutPolicyTests {
     }
 
     @Test func watchDatesHeaderNeedsRoomForBadgeSizedPosters() {
-        let portrait = policy.layout(for: .init(availableSize: CGSize(width: 402, height: 650), headerHeight: 72))
-        #expect(portrait.headerHeight == 72)
+        let portrait = policy.layout(for: .init(availableSize: CGSize(width: 402, height: 650), headerHeight: 84))
+        #expect(portrait.headerHeight == 84)
         #expect(portrait.visibleNeighbors == 1)
         #expect(portrait.renderedHeight + portrait.headerHeight <= 650 + 0.001)
 
-        let landscape = policy.layout(for: .init(availableSize: CGSize(width: 746, height: 235), headerHeight: 72))
+        let landscape = policy.layout(for: .init(availableSize: CGSize(width: 746, height: 235), headerHeight: 84))
         #expect(!landscape.showsHeader)
         #expect(landscape == policy.layout(for: .init(availableSize: CGSize(width: 746, height: 235))))
+    }
+
+    @Test(arguments: [CGFloat(0), 84])
+    func roomyLayoutsLimitPosterBiasAndKeepTheHeaderAligned(headerHeight: CGFloat) {
+        for size in [CGSize(width: 1032, height: 1160), CGSize(width: 1376, height: 860)] {
+            let layout = policy.layout(
+                for: .init(availableSize: size, headerHeight: headerHeight, limitsPosterBias: true)
+            )
+            let posterTop = (size.height - layout.renderedHeight) / 2 + layout.posterOffset(in: size.height)
+            let spare = size.height - layout.renderedHeight - headerHeight
+
+            #expect(layout.headerHeight == headerHeight)
+            #expect(abs(posterTop - (spare / 2 + 24 + headerHeight)) < 0.001)
+            #expect(
+                abs(
+                    layout.headerTop(in: size.height) + headerHeight + LibraryGalleryLayoutPolicy.Layout.roomyHeaderLift
+                        - posterTop)
+                    < 0.001
+            )
+        }
     }
 
     @Test func sidePostersTurnAndMoveSymmetricallyAtFractionalPositions() {

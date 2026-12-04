@@ -12,6 +12,7 @@
 | 2026-12-04 | Claude Code hid the poster badges when the card is narrower than 180 pt (`Layout.showsPosterBadges`; the landscape shelf card is about 107 pt) and tightened the badge insets for the small corner radius: one 10 pt inset for the dot and score, and the favorite's 34 pt tap frame sits in the corner so the heart lines up with the dot. | Committed with this record |
 | 2026-12-04 | Maintainer accepted the result and asked for the commit. | Committed with this record |
 | 2026-12-04 | Follow-ups [002](002-visualeffect-transforms.md) (render-only transforms), [003](003-watch-dates-header.md) (watch dates header) and [004](004-gallery-style-choice.md) (classic or carousel). The Japanese `%lld episodes` became `%lld話`, matching the caption and the rest of the app. | `83264eeb`, `683770a6`, `1a99fa91`, this commit |
+| 2026-12-04 | Follow-up [005](005-ipad-layout.md): iPad fixes for poster placement, the arrangement flip when the inspector opens, and the dates pill width. Implemented by Codex (gpt-6.2-sol, high effort) and verified on the iPad simulator. After the maintainer's first pass, Claude Code made the carousel slide with the inspector and raised the pill on roomy layouts. Maintainer accepted the second pass and asked for the commit. | This commit |
 
 ## Outcome and current state (as of 2026-12-04)
 

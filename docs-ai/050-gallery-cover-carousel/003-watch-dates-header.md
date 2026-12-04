@@ -35,7 +35,7 @@ arrangement covers the cases that matter and needs no inline editing UI.
 ## Refs
 
 - `MyAnimeList/Sources/Models/Library/LibraryGalleryLayoutPolicy.swift`: `Input.headerHeight`, `Layout.headerHeight`, `headerTop(in:)`, `posterOffset(in:)`
-- `MyAnimeList/Sources/Views/Library/LibraryGalleryView.swift`: header overlay, `@ScaledMetric` reserve of 72 pt
+- `MyAnimeList/Sources/Views/Library/LibraryGalleryView.swift`: header overlay, `@ScaledMetric` reserve of 72 pt (84 pt since [005](005-ipad-layout.md), corrected 2026-12-04)
 - `MyAnimeList/Sources/Views/Library/AnimeEntryCard.swift`: poster offset now comes from the layout
 - `MyAnimeList/Sources/Views/Library/LibraryProfileSettings/LibraryProfileInterfaceSections.swift`: the toggle
 - `MyAnimeList/Sources/Extensions/String+Extensions.swift`: key, added to the backup and CloudKit lists
@@ -47,7 +47,7 @@ Validation (Claude Code, 2026-12-04):
 - `make test-app-sim APP_TEST_ONLY='MyAnimeListTests/LibraryGalleryLayoutPolicyTests MyAnimeListTests/LibraryCloudSyncPreferencesTests'`
   passed.
 - Simulator screenshots:
-  - Portrait shows the pill about 12 pt above the centered poster, and the poster
+  - Portrait shows the pill about 12 pt above the centered poster (about 24 pt since [005](005-ipad-layout.md)), and the poster
     keeps its size because portrait posters are limited by width.
   - The pill follows the centered entry ("N/A" without dates; a start date with no
     finish date).
