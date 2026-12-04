@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Planned |
+| Status | Implemented; iPad runtime unverified |
 | Anchor date | 2026-12-05 |
 | Origin | Samuel, after reviewing the timeline part of external PR #33 (`davidch81-tech`, `feat/airing-timeline`); design accepted through an HTML plan review on 2026-12-05 |
 | Related | [006-broadcast-and-reminders](../006-broadcast-and-reminders/000-plan.md), [broadcast availability policy](../006-broadcast-and-reminders/broadcast-availability-policy.md), [051-rich-airing-notification](../051-rich-airing-notification/000-plan.md) |
