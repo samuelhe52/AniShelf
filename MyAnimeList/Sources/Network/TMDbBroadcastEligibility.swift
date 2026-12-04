@@ -24,6 +24,18 @@ struct TMDbCalendarDate: Equatable, Sendable, Comparable {
         self.day = day
     }
 
+    init(_ date: Date, in calendar: Calendar) {
+        self.init(
+            year: calendar.component(.year, from: date),
+            month: calendar.component(.month, from: date),
+            day: calendar.component(.day, from: date)
+        )
+    }
+
+    func date(in calendar: Calendar) -> Date? {
+        calendar.date(from: DateComponents(year: year, month: month, day: day))
+    }
+
     init?(providerValue: String?) {
         guard let providerValue else { return nil }
         let components = providerValue.split(separator: "-", omittingEmptySubsequences: false)

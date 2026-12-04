@@ -53,14 +53,15 @@ enum BroadcastAvailability: Equatable, Sendable {
         let dateAssessment: BroadcastDateAssessment
         if tmdbEvidence?.basis != .nextEpisode {
             dateAssessment = .notComparable
-        } else if let tmdbDate = tmdbEvidence?.airDate,
-            let tvMazeDate = Self.providerLocalDate(
-                for: airing.airStamp,
-                timeZone: show.timeZone
-            )
-        {
+        } else if let tmdbDate = tmdbEvidence?.airDate, let timeZone = show.timeZone {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            let tvMazeDate = TMDbCalendarDate(airing.airStamp, in: calendar)
+            let previousDay = calendar.date(byAdding: .day, value: -1, to: airing.airStamp)
+            let matchesBroadcastDay = calendar.component(.hour, from: airing.airStamp) < 5
+                && previousDay.map { TMDbCalendarDate($0, in: calendar) } == tmdbDate
             dateAssessment =
-                tvMazeDate == tmdbDate
+                tvMazeDate == tmdbDate || matchesBroadcastDay
                 ? .agrees
                 : .disagrees(tvMazeDate: tvMazeDate, tmdbDate: tmdbDate)
         } else {
@@ -72,25 +73,6 @@ enum BroadcastAvailability: Equatable, Sendable {
             airing: airing,
             dateAssessment: dateAssessment
         )
-    }
-
-    private static func providerLocalDate(
-        for date: Date,
-        timeZone: TimeZone?
-    ) -> TMDbCalendarDate? {
-        guard let timeZone else { return nil }
-
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let components = calendar.dateComponents([.year, .month, .day], from: date)
-        guard
-            let year = components.year,
-            let month = components.month,
-            let day = components.day
-        else {
-            return nil
-        }
-        return TMDbCalendarDate(year: year, month: month, day: day)
     }
 }
 
