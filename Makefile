@@ -152,16 +152,14 @@ bench-quick-baseline: ## Save the latest quick run as the quick baseline
 # Build and Run
 .PHONY: release-testing
 release-testing: ## Archive and export a Release Testing IPA
-	@mkdir -p "$(RELEASE_TESTING_DIR)"
-	xcodebuild -quiet -project "$(PROJECT)" -scheme "$(DEVICE_SCHEME)" -configuration "$(DEVICE_CONFIGURATION)" -destination 'generic/platform=iOS' -archivePath "$(RELEASE_TESTING_DIR)/$(APP_NAME).xcarchive" -allowProvisioningUpdates archive
-	xcodebuild -exportArchive -archivePath "$(RELEASE_TESTING_DIR)/$(APP_NAME).xcarchive" -exportOptionsPlist "$(RELEASE_TESTING_EXPORT_OPTIONS)" -exportPath "$(RELEASE_TESTING_DIR)/export" -allowProvisioningUpdates
+	@/usr/bin/python3 scripts/release_testing.py "$(PROJECT)" "$(DEVICE_SCHEME)" "$(DEVICE_CONFIGURATION)" iOS \
+		"$(RELEASE_TESTING_DIR)/$(APP_NAME).xcarchive" "$(RELEASE_TESTING_EXPORT_OPTIONS)"
 	@echo "Release Testing IPA: $(RELEASE_TESTING_DIR)/export/$(APP_NAME).ipa"
 
 .PHONY: release-testing-mac
 release-testing-mac: ## Build a local macOS app with the production APS and iCloud environment
-	@mkdir -p "$(RELEASE_TESTING_DIR)/mac"
-	xcodebuild -quiet -project "$(PROJECT)" -scheme "$(DEVICE_SCHEME)" -configuration "$(DEVICE_CONFIGURATION)" -destination 'generic/platform=macOS' -archivePath "$(RELEASE_TESTING_DIR)/mac/$(APP_NAME).xcarchive" -allowProvisioningUpdates archive
-	xcodebuild -exportArchive -archivePath "$(RELEASE_TESTING_DIR)/mac/$(APP_NAME).xcarchive" -exportOptionsPlist "$(RELEASE_TESTING_MAC_EXPORT_OPTIONS)" -exportPath "$(RELEASE_TESTING_DIR)/mac/export" -allowProvisioningUpdates
+	@/usr/bin/python3 scripts/release_testing.py "$(PROJECT)" "$(DEVICE_SCHEME)" "$(DEVICE_CONFIGURATION)" macOS \
+		"$(RELEASE_TESTING_DIR)/mac/$(APP_NAME).xcarchive" "$(RELEASE_TESTING_MAC_EXPORT_OPTIONS)"
 	rm -rf "$(RELEASE_TESTING_DIR)/mac/app"
 	@mkdir -p "$(RELEASE_TESTING_DIR)/mac/app"
 	@app=$$(find "$(RELEASE_TESTING_DIR)/mac/export" -maxdepth 1 -type d -name '*.app' -print -quit); \
