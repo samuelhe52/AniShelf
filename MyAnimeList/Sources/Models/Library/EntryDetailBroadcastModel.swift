@@ -252,6 +252,15 @@ final class EntryDetailBroadcastModel {
         }
     }
 
+    /// The caller already resolved availability and the user requested title matching.
+    func prepareForTitleValidation(evidence: TMDbAiringEvidence) {
+        cancelResolution()
+        gate = .eligible
+        airingEvidence = evidence
+        resolvedShow = nil
+        phase = .requiresUserAssistance
+    }
+
     func startTitleFallback(named title: String) {
         guard case .requiresUserAssistance = phase else { return }
 

@@ -19,6 +19,22 @@ struct EntryDetailAiringReminderContext {
     let displayTitle: String
     let seasonNumber: Int?
     let resolvedShow: TVMazeShow?
+
+    @MainActor
+    func enable() async -> AiringReminderEnableResult? {
+        guard let resolvedShow else { return nil }
+        return await AiringReminderCoordinator.shared.enable(
+            entryIdentity: entryIdentity,
+            showID: resolvedShow.id,
+            displayTitle: displayTitle,
+            seasonNumber: seasonNumber
+        )
+    }
+
+    @MainActor
+    func disable() async {
+        await AiringReminderCoordinator.shared.disable(entryIdentityRawID: entryIdentity.rawID)
+    }
 }
 
 struct EntryDetailAiringReminderMenu: View {
@@ -124,15 +140,7 @@ struct EntryDetailAiringReminderMenu: View {
 
     private var setReminderButton: some View {
         Button {
-            guard let resolvedShow = context.resolvedShow else { return }
-            Task {
-                _ = await airingReminders.enable(
-                    entryIdentity: context.entryIdentity,
-                    showID: resolvedShow.id,
-                    displayTitle: context.displayTitle,
-                    seasonNumber: context.seasonNumber
-                )
-            }
+            Task { _ = await context.enable() }
         } label: {
             Label(EntryDetailL10n.enable, systemImage: "bell.badge")
         }
@@ -146,11 +154,7 @@ struct EntryDetailAiringReminderMenu: View {
             systemImage: "bell.slash",
             role: .destructive
         ) {
-            Task {
-                await airingReminders.disable(
-                    entryIdentityRawID: context.entryIdentity.rawID
-                )
-            }
+            Task { await context.disable() }
         }
         .tint(.red)
         .disabled(airingReminders.isRefreshing)
