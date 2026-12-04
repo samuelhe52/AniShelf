@@ -19,6 +19,10 @@ struct AiringNotificationCardView: View {
     let airtime: Date?
     let now: Date
     let poster: UIImage?
+    /// Holds the card's strings in the app's language; see `AiringReminderCardSnapshot.language`.
+    let strings: Bundle
+    /// Formats the air time and counts in the app's language.
+    let locale: Locale
 
     /// Scales with the text so the column keeps fitting beside the poster.
     @ScaledMetric(relativeTo: .subheadline) private var posterWidth: CGFloat = 84
@@ -32,7 +36,7 @@ struct AiringNotificationCardView: View {
                     PosterTile(poster: poster)
                         .frame(width: posterWidth, height: posterHeight)
                     VStack(alignment: .leading, spacing: 0) {
-                        Header(title: title, status: status(at: airtime))
+                        Header(title: title, status: status(at: airtime), strings: strings)
                         Spacer(minLength: 4)
                         Text(airtime, format: .dateTime.hour().minute())
                             .font(.title2.weight(.semibold))
@@ -40,7 +44,7 @@ struct AiringNotificationCardView: View {
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         if let display = snapshot.progressDisplay {
-                            EpisodeLine(display: display)
+                            EpisodeLine(display: display, strings: strings)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,9 +65,10 @@ struct AiringNotificationCardView: View {
         // Past this size the fixed poster column cannot hold the text.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .fixedSize(horizontal: false, vertical: true)
+        .environment(\.locale, locale)
     }
 
-    private func status(at airtime: Date) -> LocalizedStringResource {
+    private func status(at airtime: Date) -> LocalizedStringKey {
         if now < airtime { return "New episode airs soon" }
         if now < airtime.addingTimeInterval(30 * 60) { return "New episode is airing now" }
         return "New episode aired"
@@ -71,7 +76,8 @@ struct AiringNotificationCardView: View {
 
     private struct Header: View {
         let title: String
-        let status: LocalizedStringResource
+        let status: LocalizedStringKey
+        let strings: Bundle
 
         var body: some View {
             VStack(alignment: .leading, spacing: 1) {
@@ -79,7 +85,7 @@ struct AiringNotificationCardView: View {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
-                Text(status)
+                Text(status, bundle: strings)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -114,13 +120,14 @@ struct AiringNotificationCardView: View {
         @Environment(\.locale) private var locale
 
         let display: EpisodeProgressDisplay
+        let strings: Bundle
 
         var body: some View {
             switch display {
             case .progress(let watched, let episodeCount):
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Your progress")
+                        Text("Your progress", bundle: strings)
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 8)
                         count(watched: watched, episodeCount: episodeCount)
@@ -136,7 +143,7 @@ struct AiringNotificationCardView: View {
                     }
                 }
             case .total(let episodeCount):
-                Text("\(episodeCount) episodes")
+                Text("\(episodeCount) episodes", bundle: strings)
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -150,7 +157,7 @@ struct AiringNotificationCardView: View {
                 let number = IntegerFormatStyle<Int>.number.locale(locale)
                 Text(verbatim: "\(watched.formatted(number)) / \(episodeCount.formatted(number))")
             } else {
-                Text("Episode \(watched)")
+                Text("Episode \(watched)", bundle: strings)
             }
         }
     }

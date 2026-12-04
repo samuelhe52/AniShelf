@@ -17,6 +17,7 @@ enum AiringReminderPayloadKey {
     static let posterPath = "posterPath"
     static let watchedEpisodeCount = "watchedEpisodeCount"
     static let episodeCount = "episodeCount"
+    static let language = "language"
 
     static func airtime(in payload: [AnyHashable: Any]) -> Date? {
         (payload[airStamp] as? Double).map(Date.init(timeIntervalSince1970:))
@@ -32,11 +33,20 @@ struct AiringReminderCardSnapshot: Equatable, Sendable {
     let watchedEpisodeCount: Int?
     /// The entry's own episode total, not a season's or the provider's.
     let episodeCount: Int?
+    /// The app's localization when the reminder was scheduled. The card extension follows
+    /// the system language, not the app's per-app language, so it reads this instead.
+    let language: String?
 
-    init(posterPath: String?, watchedEpisodeCount: Int?, episodeCount: Int?) {
+    init(
+        posterPath: String?,
+        watchedEpisodeCount: Int?,
+        episodeCount: Int?,
+        language: String? = Bundle.main.preferredLocalizations.first
+    ) {
         self.posterPath = posterPath
         self.watchedEpisodeCount = watchedEpisodeCount
         self.episodeCount = episodeCount
+        self.language = language
     }
 
     init?(payload: [AnyHashable: Any]) {
@@ -44,12 +54,18 @@ struct AiringReminderCardSnapshot: Equatable, Sendable {
         self.init(
             posterPath: payload[AiringReminderPayloadKey.posterPath] as? String,
             watchedEpisodeCount: payload[AiringReminderPayloadKey.watchedEpisodeCount] as? Int,
-            episodeCount: payload[AiringReminderPayloadKey.episodeCount] as? Int
+            episodeCount: payload[AiringReminderPayloadKey.episodeCount] as? Int,
+            language: payload[AiringReminderPayloadKey.language] as? String
         )
     }
 
     var withoutPoster: Self {
-        Self(posterPath: nil, watchedEpisodeCount: watchedEpisodeCount, episodeCount: episodeCount)
+        Self(
+            posterPath: nil,
+            watchedEpisodeCount: watchedEpisodeCount,
+            episodeCount: episodeCount,
+            language: language
+        )
     }
 
     var progressDisplay: EpisodeProgressDisplay? {
@@ -62,5 +78,6 @@ struct AiringReminderCardSnapshot: Equatable, Sendable {
         payload[AiringReminderPayloadKey.posterPath] = posterPath
         payload[AiringReminderPayloadKey.watchedEpisodeCount] = watchedEpisodeCount
         payload[AiringReminderPayloadKey.episodeCount] = episodeCount
+        payload[AiringReminderPayloadKey.language] = language
     }
 }
