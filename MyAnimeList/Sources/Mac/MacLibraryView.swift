@@ -154,6 +154,14 @@
             let displayItems = result.items
             return NavigationStack {
                 libraryPage(displayItems: displayItems, searchMatches: result.matches)
+                    .overlay {
+                        if !find.query.isEmpty, displayItems.isEmpty {
+                            ContentUnavailableView(
+                                "No Results",
+                                systemImage: "magnifyingglass",
+                                description: Text("Try a different search term"))
+                        }
+                    }
                     .toolbar {
                         MacLibraryToolbar(
                             scope: scope,
