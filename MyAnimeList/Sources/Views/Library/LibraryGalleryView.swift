@@ -252,19 +252,21 @@ import SwiftUI
         private func episodeText(for entry: AnimeEntry) -> String? {
             guard entry.type != .movie else { return nil }
             let count = entry.detail?.episodeCount
-            guard tracksEpisodes else {
+            let watched = tracksEpisodes && entry.watchStatus == .watching ? watchedEpisodeCount(for: entry) : 0
+            guard watched > 0 else {
                 return count.map { String(localized: "\($0) episodes") }
             }
 
-            let summaries = entry.episodeProgressSeasonOptions.map(entry.episodeProgressSummary(forSeason:))
-            let watched = summaries.reduce(0) { $0 + $1.watchedThroughEpisode }
             if let count, count > 0 {
                 return String(localized: "\(watched) / \(count) episodes")
             }
-            if watched > 0 {
-                return String(localized: "Watched through episode \(watched)")
-            }
-            return nil
+            return String(localized: "Watched through episode \(watched)")
+        }
+
+        private func watchedEpisodeCount(for entry: AnimeEntry) -> Int {
+            entry.episodeProgressSeasonOptions
+                .map(entry.episodeProgressSummary(forSeason:))
+                .reduce(0) { $0 + $1.watchedThroughEpisode }
         }
     }
 #endif
