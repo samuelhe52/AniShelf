@@ -38,6 +38,26 @@ struct EntryDetailAiringReminderContext {
 }
 
 struct EntryDetailAiringReminderMenu: View {
+    private let airingReminders = AiringReminderCoordinator.shared
+
+    let context: EntryDetailAiringReminderContext
+    let onPresentTiming: (AiringReminderSubscription) -> Void
+
+    var body: some View {
+        let hasReminder = airingReminders.snapshot.subscription(for: context.entryIdentity.rawID) != nil
+        Menu {
+            EntryDetailAiringReminderMenuItems(context: context, onPresentTiming: onPresentTiming)
+        } label: {
+            Label(
+                EntryDetailL10n.notifications,
+                systemImage: hasReminder ? "bell.badge.fill" : "bell"
+            )
+        }
+    }
+}
+
+/// The reminder menu's items, for menus that draw their own label.
+struct EntryDetailAiringReminderMenuItems: View {
     @Environment(\.openURL) private var openURL
     private let airingReminders = AiringReminderCoordinator.shared
 
@@ -65,33 +85,26 @@ struct EntryDetailAiringReminderMenu: View {
     }
 
     var body: some View {
-        Menu {
-            subscriptionStatus
-            nextEpisodeStatus
+        subscriptionStatus
+        nextEpisodeStatus
 
-            if notificationPermissionIsDenied {
-                openNotificationSettingsButton
+        if notificationPermissionIsDenied {
+            openNotificationSettingsButton
+        }
+
+        Divider()
+
+        if hasReminder {
+            Button {
+                if let subscription { onPresentTiming(subscription) }
+            } label: {
+                Label("Reminder Timing", systemImage: "clock")
+                if let subscription { Text(subscription.timingLabel) }
             }
-
-            Divider()
-
-            if hasReminder {
-                Button {
-                    if let subscription { onPresentTiming(subscription) }
-                } label: {
-                    Label("Reminder Timing", systemImage: "clock")
-                    if let subscription { Text(subscription.timingLabel) }
-                }
-                .disabled(airingReminders.isRefreshing)
-                removeReminderButton
-            } else {
-                setReminderButton
-            }
-        } label: {
-            Label(
-                EntryDetailL10n.notifications,
-                systemImage: hasReminder ? "bell.badge.fill" : "bell"
-            )
+            .disabled(airingReminders.isRefreshing)
+            removeReminderButton
+        } else {
+            setReminderButton
         }
     }
 

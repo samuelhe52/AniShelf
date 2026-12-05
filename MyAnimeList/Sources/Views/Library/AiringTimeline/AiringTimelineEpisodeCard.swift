@@ -16,46 +16,36 @@ struct AiringTimelineEpisodeCard: View {
     let openEntry: () -> Void
     let refresh: () async -> Void
 
+    private let airingReminders = AiringReminderCoordinator.shared
     @State private var completionPrompt: AnimeEntryEpisodeProgressCompletionPrompt?
     @State private var validationModel: EntryDetailBroadcastModel?
+    @State private var editingReminder: AiringReminderSubscription?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { clock in
             let summary = progressSummary
             let aired = row.kind.isVerifiedAired(at: clock.date)
             let still = TMDbImage(path: row.episode?.stillPath, variant: .still)
-            VStack(alignment: .leading, spacing: 17) {
-                if !wide, let still {
+            VStack(alignment: .leading, spacing: 20) {
+                // The still leads when TMDb has one; the poster then stays out of the way.
+                if let still {
                     AiringTimelineEpisodeStill(image: still)
                 }
-                AiringTimelineCardHeader(
-                    entry: entry, episode: row.episode, progress: summary, aired: aired, wide: wide,
-                    openEntry: openEntry
-                )
-                AiringTimelineCardTime(row: row, now: clock.date)
-                if let episode = row.episode {
-                    AiringTimelineEpisodeText(episode: episode, still: wide ? still : nil)
-                }
-                if case .expected(let evidence?) = row.kind {
-                    Button("Find Exact Time", systemImage: "magnifyingglass") {
-                        let model = EntryDetailBroadcastModel(
-                            entryType: entry.type, tmdbID: entry.tmdbID, resolver: TVMazeResolver()
-                        )
-                        model.prepareForTitleValidation(evidence: evidence)
-                        validationModel = model
+                VStack(alignment: .leading, spacing: 14) {
+                    AiringTimelineCardSeriesRow(
+                        entry: entry, episode: row.episode, progress: summary, aired: aired,
+                        showsPoster: still == nil, openEntry: openEntry
+                    )
+                    if let episode = row.episode {
+                        AiringTimelineEpisodeHeading(episode: episode, wide: wide)
                     }
                 }
-                if case .exact(let show, let time, _) = row.kind, time > clock.date {
-                    AiringTimelineReminderToggle(
-                        context: .init(
-                            entryIdentity: entry.libraryIdentity,
-                            displayTitle: entry.displayName,
-                            seasonNumber: entry.type.seasonNumber,
-                            resolvedShow: show
-                        ),
-                        seriesID: row.seriesID,
-                        refresh: refresh
-                    )
+                scheduleBlock(now: clock.date)
+                if let overview = row.episode?.overview {
+                    Text(overview)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if aired, let episode = row.episode, let summary,
                     let action = AiringTimelineWatchedAction(
@@ -85,6 +75,17 @@ struct AiringTimelineEpisodeCard: View {
                 .macSheetFrame(width: 600, height: 620)
             }
         }
+        .sheet(item: $editingReminder) { subscription in
+            #if os(macOS)
+                MacAiringReminderTimingSheet(
+                    subscription: subscription, defaultTiming: airingReminders.snapshot.defaultTiming
+                )
+            #else
+                AiringReminderTimingSheet(
+                    subscription: subscription, defaultTiming: airingReminders.snapshot.defaultTiming
+                )
+            #endif
+        }
         .alert(
             EntryDetailL10n.markAsWatchedPromptTitle,
             isPresented: Binding(
@@ -100,6 +101,47 @@ struct AiringTimelineEpisodeCard: View {
         }
     }
 
+    /// When the episode airs, and the show's reminder: the two things that are about time.
+    private func scheduleBlock(now: Date) -> some View {
+        let show: TVMazeShow? =
+            if case .exact(let show, _, _) = row.kind { show } else { nil }
+        let hasReminder = airingReminders.snapshot.subscription(for: entry.libraryIdentity.rawID) != nil
+        let findsExactTime: (() -> Void)? =
+            if case .expected(let evidence?) = row.kind {
+                {
+                    let model = EntryDetailBroadcastModel(
+                        entryType: entry.type, tmdbID: entry.tmdbID, resolver: TVMazeResolver()
+                    )
+                    model.prepareForTitleValidation(evidence: evidence)
+                    validationModel = model
+                }
+            } else { nil }
+
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                AiringTimelineCardIcon(systemImage: "clock")
+                AiringTimelineCardTime(row: row, now: now, findExactTime: findsExactTime)
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+
+            // A reminder belongs to the show, so aired episodes offer it too.
+            if show != nil || hasReminder {
+                Divider().padding(.leading, 46)
+                AiringTimelineReminderRow(
+                    context: .init(
+                        entryIdentity: entry.libraryIdentity,
+                        displayTitle: entry.displayName,
+                        seasonNumber: entry.type.seasonNumber,
+                        resolvedShow: show
+                    ),
+                    onPresentTiming: { editingReminder = $0 }
+                )
+            }
+        }
+        .background(.fill.quaternary, in: .rect(cornerRadius: 14))
+    }
+
     private var progressSummary: AnimeEntryEpisodeProgressSummary? {
         guard tracksProgress, let episode = row.episode,
             episode.seasonNumber > 0, episode.episodeNumber != nil,
@@ -108,17 +150,27 @@ struct AiringTimelineEpisodeCard: View {
         return entry.episodeProgressSummary(forSeason: episode.seasonNumber)
     }
 
+    /// Progress already says when a later episode is watched, so that case draws no button.
     @ViewBuilder
     private func watchedButton(_ action: AiringTimelineWatchedAction, season: Int) -> some View {
         switch action {
         case .mark(let episode):
-            Button(EntryDetailL10n.markAsWatched, systemImage: "checkmark") { commit(episode, season: season) }
+            Button {
+                commit(episode, season: season)
+            } label: {
+                AiringTimelineWatchedLabel(title: EntryDetailL10n.markAsWatched, systemImage: "checkmark")
+            }
+            .buttonStyle(EntryEpisodeProgressButtonStyle(tint: .accentColor))
         case .undo(let episode):
-            Button(EntryDetailL10n.watched, systemImage: "checkmark.circle.fill") { commit(episode, season: season) }
-                .accessibilityHint("Undo episode progress")
+            Button {
+                commit(episode, season: season)
+            } label: {
+                AiringTimelineWatchedLabel(title: EntryDetailL10n.watched, systemImage: "checkmark.circle.fill")
+            }
+            .buttonStyle(EntryEpisodeProgressButtonStyle(tint: .accentColor))
+            .accessibilityHint("Undo episode progress")
         case .watched:
-            Label(EntryDetailL10n.watched, systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.secondary)
+            EmptyView()
         }
     }
 
@@ -129,25 +181,53 @@ struct AiringTimelineEpisodeCard: View {
     }
 }
 
-fileprivate struct AiringTimelineCardHeader: View {
+fileprivate struct AiringTimelineWatchedLabel: View {
+    let title: LocalizedStringResource
+    let systemImage: String
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .font(.body.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .contentShape(.rect)
+    }
+}
+
+fileprivate struct AiringTimelineCardIcon: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.body.weight(.medium))
+            .foregroundStyle(.secondary)
+            .frame(width: 20)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The show this episode belongs to, and the user's progress. It opens the library entry.
+fileprivate struct AiringTimelineCardSeriesRow: View {
     let entry: AnimeEntry
     let episode: TMDbNextEpisodeSchedule?
     let progress: AnimeEntryEpisodeProgressSummary?
     let aired: Bool
-    let wide: Bool
+    let showsPoster: Bool
     let openEntry: () -> Void
 
     var body: some View {
         Button(action: openEntry) {
-            HStack(spacing: 14) {
-                AiringTimelinePoster(entry: entry, width: wide ? 76 : 58, height: wide ? 108 : 82)
-                VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 12) {
+                if showsPoster {
+                    AiringTimelinePoster(entry: entry, width: 44, height: 62)
+                }
+                VStack(alignment: .leading, spacing: 2) {
                     Text(entry.parentSeriesEntry?.displayName ?? entry.displayName)
-                        .font(wide ? .title2.bold() : .headline)
+                        .font(.subheadline.weight(.semibold))
                         .multilineTextAlignment(.leading)
                     if let progress, let number = episode?.episodeNumber {
                         let watched = progress.watchedThroughEpisode
-                        let behind = max(0, number - watched - (aired ? 0 : 1))
+                        // Before this episode airs, the card cannot tell whether the one before it has.
+                        let behind = aired ? max(0, number - watched) : 0
                         Group {
                             switch (watched, behind) {
                             case (0, 0): Text("Not started")
@@ -156,7 +236,7 @@ fileprivate struct AiringTimelineCardHeader: View {
                             default: Text("Watched through \(watched) · \(behind) behind")
                             }
                         }
-                        .font(.subheadline)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                     }
                 }
@@ -173,21 +253,104 @@ fileprivate struct AiringTimelineCardHeader: View {
     }
 }
 
+/// The episode is the subject of the card: its name is the largest text.
+fileprivate struct AiringTimelineEpisodeHeading: View {
+    let episode: TMDbNextEpisodeSchedule
+    let wide: Bool
+
+    var body: some View {
+        // TMDb names can run to several titles joined by slashes; title3 keeps them in a few lines.
+        let titleFont: Font = wide ? .title2.bold() : .title3.bold()
+        VStack(alignment: .leading, spacing: 3) {
+            if let name = episode.name, !Self.isPlaceholder(name, number: episode.episodeNumber) {
+                if let number = episode.episodeNumber {
+                    Text("Episode \(number)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                Text(name).font(titleFont)
+            } else if let number = episode.episodeNumber {
+                Text("Episode \(number)").font(titleFont)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// TMDb fills unnamed episodes with "Episode 10", "第 10 集" or "第10話", which only repeat the
+    /// number.
+    static func isPlaceholder(_ name: String, number: Int?) -> Bool {
+        guard let number else { return false }
+        let compact = name.filter { !$0.isWhitespace }.lowercased()
+        return ["episode\(number)", "第\(number)集", "第\(number)話", "第\(number)话", "\(number)"].contains(compact)
+    }
+}
+
+/// The reminder as a row that opens the entry page's reminder menu.
+fileprivate struct AiringTimelineReminderRow: View {
+    let context: EntryDetailAiringReminderContext
+    let onPresentTiming: (AiringReminderSubscription) -> Void
+
+    private let airingReminders = AiringReminderCoordinator.shared
+
+    var body: some View {
+        let subscription = airingReminders.snapshot.subscription(for: context.entryIdentity.rawID)
+        Menu {
+            EntryDetailAiringReminderMenuItems(context: context, onPresentTiming: onPresentTiming)
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: subscription != nil ? "bell.badge.fill" : "bell")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(subscription != nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+                Text(EntryDetailL10n.notifications)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Group {
+                    if airingReminders.snapshot.authorizationStatus == .denied {
+                        Text(EntryDetailL10n.notificationsDisabled)
+                    } else if let subscription {
+                        Text(subscription.timingLabel)
+                    } else {
+                        Text("Off")
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(14)
+            .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+    }
+}
+
 fileprivate struct AiringTimelineCardTime: View {
     let row: AiringTimelineRow
     let now: Date
+    let findExactTime: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
             switch row.kind {
             case .exact(_, let time, let assessment):
-                AiringTimelineExactTimeHeadline(time: time)
-                    .font(.title3.weight(.semibold))
+                let headline = AiringTimelineExactTimeHeadline(time: time, now: now)
+                headline.font(.headline)
                 let relative = relativeTime(time)
-                let date = time.formatted(.dateTime.weekday(.abbreviated).month().day())
-                Text("\(relative) · \(date)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if headline.showsDate {
+                    Text(relative).font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    let date = time.formatted(.dateTime.weekday(.abbreviated).month().day())
+                    Text("\(relative) · \(date)").font(.subheadline).foregroundStyle(.secondary)
+                }
                 if case .disagrees(_, let tmdbDate) = assessment, let date = tmdbDate.date(in: calendar) {
                     let formatted = date.formatted(.dateTime.month(.abbreviated).day())
                     Text("Time may be wrong · TMDb lists \(formatted)")
@@ -196,14 +359,18 @@ fileprivate struct AiringTimelineCardTime: View {
                 }
             case .expected:
                 Text(row.day, format: .dateTime.weekday(.wide).month().day())
-                    .font(.title3.weight(.semibold))
+                    .font(.headline)
                 Text("Expected").font(.subheadline).foregroundStyle(.secondary)
+                if let findExactTime {
+                    Button("Find Exact Time", action: findExactTime)
+                        .font(.subheadline.weight(.medium))
+                        .buttonStyle(.borderless)
+                        .padding(.top, 6)
+                }
             case .aired:
-                let relative = relativeTime(row.day)
-                Text("Aired \(relative)").font(.title3.weight(.semibold))
-                Text(row.day, format: .dateTime.weekday(.abbreviated).month().day())
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(row.day, format: .dateTime.weekday(.wide).month().day())
+                    .font(.headline)
+                Text("Aired \(relativeTime(row.day))").font(.subheadline).foregroundStyle(.secondary)
             }
         }
     }
@@ -221,22 +388,36 @@ fileprivate struct AiringTimelineCardTime: View {
     }
 }
 
+/// Today, tonight and tomorrow by name, a weekday within the coming week, else the date.
 fileprivate struct AiringTimelineExactTimeHeadline: View {
     let time: Date
+    let now: Date
+
+    private var calendar: Calendar { .autoupdatingCurrent }
+
+    private var daysAway: Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: time)).day
+            ?? 0
+    }
+
+    /// Whether the headline names the date, so the line below need not.
+    var showsDate: Bool { !(0...6).contains(daysAway) }
 
     var body: some View {
-        let calendar = Calendar.autoupdatingCurrent
         let clock = time.formatted(date: .omitted, time: .shortened)
-        if calendar.isDateInToday(time) {
+        switch daysAway {
+        case 0:
             if calendar.component(.hour, from: time) >= 18 {
                 Text("Tonight \(clock)")
             } else {
                 Text("Today \(clock)")
             }
-        } else if calendar.isDateInTomorrow(time) {
+        case 1:
             Text("Tomorrow \(clock)")
-        } else {
+        case 2...6:
             Text(time, format: .dateTime.weekday(.wide).hour().minute())
+        default:
+            Text(time, format: .dateTime.weekday(.abbreviated).month().day().hour().minute())
         }
     }
 }
@@ -251,98 +432,7 @@ fileprivate struct AiringTimelineEpisodeStill: View {
                 KFImageView(image: image, diskCacheExpiration: .transient)
                     .scaledToFill()
             }
-            .clipShape(.rect(cornerRadius: 8))
+            .clipShape(.rect(cornerRadius: 12))
             .accessibilityHidden(true)
-    }
-}
-
-fileprivate struct AiringTimelineEpisodeText: View {
-    let episode: TMDbNextEpisodeSchedule
-    let still: TMDbImage?
-    @State private var expandsSynopsis = false
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            if let still {
-                AiringTimelineEpisodeStill(image: still)
-                    .frame(width: 168)
-            }
-            episodeDescription
-        }
-    }
-
-    private var episodeDescription: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            if let number = episode.episodeNumber {
-                if let name = episode.name {
-                    Text("Episode \(number) · \(name)").font(.headline)
-                } else {
-                    Text("Episode \(number)").font(.headline)
-                }
-            }
-            if let overview = episode.overview {
-                Button {
-                    withAnimation(.snappy) { expandsSynopsis.toggle() }
-                } label: {
-                    Text(overview)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(expandsSynopsis ? nil : 2)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(expandsSynopsis ? "Collapses synopsis" : "Expands synopsis")
-            }
-        }
-    }
-}
-
-fileprivate struct AiringTimelineReminderToggle: View {
-    let context: EntryDetailAiringReminderContext
-    let seriesID: Int
-    let refresh: () async -> Void
-
-    private let coordinator = AiringReminderCoordinator.shared
-    @State private var isUpdating = false
-    @State private var message: LocalizedStringResource?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Toggle(
-                EntryDetailL10n.airingReminders,
-                isOn: Binding(
-                    get: { coordinator.snapshot.subscription(for: context.entryIdentity.rawID) != nil },
-                    set: { enabled in Task { await setReminder(enabled) } }
-                )
-            )
-            .toggleStyle(.switch)
-            .disabled(coordinator.isRefreshing || isUpdating)
-
-            if let message {
-                Text(message).font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func setReminder(_ enabled: Bool) async {
-        guard !isUpdating else { return }
-        isUpdating = true
-        defer { isUpdating = false }
-        message = nil
-        if enabled {
-            if let savedShowID = await TVMazeConfirmedMappingStore.shared.showID(forTMDbSeriesID: seriesID),
-                savedShowID != context.resolvedShow?.id
-            {
-                await refresh()
-                return
-            }
-            switch await context.enable() {
-            case .enabled: break
-            case .denied: message = EntryDetailL10n.notificationsDisabled
-            case nil: message = "Couldn’t Set Reminder"
-            }
-        } else {
-            await context.disable()
-        }
     }
 }

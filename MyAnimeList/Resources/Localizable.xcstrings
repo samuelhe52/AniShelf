@@ -4256,22 +4256,6 @@
         }
       }
     },
-    "Collapses synopsis" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あらすじを折りたたむ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收起剧情简介"
-          }
-        }
-      }
-    },
     "Collections" : {
       "localizations" : {
         "ja" : {
@@ -4769,22 +4753,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法保存API密钥，请重试。"
-          }
-        }
-      }
-    },
-    "Couldn’t Set Reminder" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リマインダーを設定できませんでした"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法设置提醒"
           }
         }
       }
@@ -5918,22 +5886,6 @@
         }
       }
     },
-    "Episode %lld · %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第%lld話 · %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第%lld集 · %@"
-          }
-        }
-      }
-    },
     "Episode Not Listed" : {
       "localizations" : {
         "ja" : {
@@ -6154,22 +6106,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认展开制作人员"
-          }
-        }
-      }
-    },
-    "Expands synopsis" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あらすじを展開する"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "展开剧情简介"
           }
         }
       }
