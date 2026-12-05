@@ -48,7 +48,13 @@ struct AiringTimelinePage: View {
         let focusDay = highlightedDay ?? today
 
         HStack(spacing: 0) {
-            VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                #if os(macOS)
+                    AiringTimelineMacHeader(days: days, today: today, calendar: query.calendar)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 18)
+                        .padding(.bottom, 6)
+                #endif
                 AiringTimelineDayStrip(
                     days: content?.stripDays ?? placeholderStripDays(from: today, calendar: query.calendar),
                     today: today,
@@ -56,7 +62,11 @@ struct AiringTimelinePage: View {
                     highlightedDay: focusDay,
                     onSelect: requestScroll
                 )
-                .padding(.horizontal)
+                #if os(macOS)
+                    .padding(.horizontal, 20)
+                #else
+                    .padding(.horizontal)
+                #endif
                 .padding(.vertical, 8)
 
                 AiringTimelineList(
@@ -74,31 +84,48 @@ struct AiringTimelinePage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             #if os(macOS)
-                Divider()
-                if let row = rows.first(where: { $0.id == selection }) {
-                    ScrollView {
-                        episodeCard(for: row, wide: false)
-                            .padding(20)
+                // The episode floats as a card beside the list, as tall as its content.
+                Group {
+                    if let row = rows.first(where: { $0.id == selection }) {
+                        ScrollView {
+                            episodeCard(for: row, wide: false)
+                                .padding(20)
+                                .background(
+                                    Color.platformSecondarySystemBackground, in: .rect(cornerRadius: 18)
+                                )
+                                .shadow(color: .black.opacity(0.08), radius: 14, y: 4)
+                                .padding(.vertical, 18)
+                                .padding(.trailing, 20)
+                        }
+                        .scrollIndicators(.automatic)
+                        .id(row.id)
+                    } else {
+                        ContentUnavailableView("No Episode Selected", systemImage: "calendar")
+                            .padding(.trailing, 20)
                     }
-                    .preferredNavigationBarScrollEdgeEffect()
-                    .frame(width: 320)
-                    .id(row.id)
-                } else {
-                    ContentUnavailableView("No Episode Selected", systemImage: "calendar")
-                        .frame(width: 320)
                 }
+                .frame(width: 400)
             #endif
         }
+        #if os(macOS)
+            .background(Color.platformSystemBackground)
+        #endif
         .navigationTitle("Recently Airing")
         .inlineNavigationTitle()
+        #if os(macOS)
+            // The page draws its own large title; the window keeps this one for its menu.
+            .toolbar(removing: .title)
+        #endif
         .toolbar {
             #if os(macOS)
-                ToolbarItem {
+                // Without a toolbar title, the items would sit at the leading edge.
+                ToolbarSpacer(.flexible)
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Today") { requestScroll(to: today) }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Refresh", systemImage: "arrow.clockwise", action: requestRefresh)
                         .disabled(timeline.isRefreshing)
-                }
-                ToolbarItem {
-                    Button("Today") { requestScroll(to: today) }
                 }
             #else
                 ToolbarItem(placement: .cancellationAction) {
@@ -287,6 +314,37 @@ struct AiringTimelinePage: View {
                     ToolbarItem(placement: .cancellationAction) { AiringTimelineCloseButton() }
                 }
             }
+        }
+    }
+#endif
+
+#if os(macOS)
+    /// The Mac page's own title, with the coming week at a glance.
+    fileprivate struct AiringTimelineMacHeader: View {
+        let days: [AiringTimelineDay]
+        let today: Date
+        let calendar: Calendar
+
+        var body: some View {
+            let end = calendar.date(byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: today)!
+            let week = days.filter { $0.date >= today && $0.date <= end }
+            let shows = Set(week.flatMap(\.rows).map(\.seriesID)).count
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Recently Airing")
+                    .font(.largeTitle.bold())
+                HStack(spacing: 6) {
+                    Text("Next 7 Days")
+                    Text(verbatim: "·")
+                    // The range prints its ends as given: the last day's midnight, not the next one.
+                    Text(today..<end, format: .interval.month().day())
+                    Text(verbatim: "·")
+                    Text("\(shows) anime")
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
         }
     }
 #endif

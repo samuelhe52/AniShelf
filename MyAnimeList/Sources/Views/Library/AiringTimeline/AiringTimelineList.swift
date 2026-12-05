@@ -27,6 +27,10 @@ struct AiringTimelineDayStrip: View {
                             onSelect(day)
                         } label: {
                             dayCell(day)
+                                #if os(macOS)
+                                    // A week fills the strip on the Mac's wider page.
+                                    .containerRelativeFrame(.horizontal, count: 7, spacing: 4)
+                                #endif
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month().day()))
@@ -38,6 +42,9 @@ struct AiringTimelineDayStrip: View {
                 .padding(6)
             }
             .scrollIndicators(.hidden)
+            #if os(macOS)
+                .scrollTargetBehavior(.viewAligned)
+            #endif
             .fixedSize(horizontal: false, vertical: true)
             .onScrollTargetVisibilityChange(idType: Date.self, threshold: 0.9) { visible in
                 visibleDays = visible
@@ -78,7 +85,12 @@ struct AiringTimelineDayStrip: View {
             .lineLimit(1)
             // The number alone: the day format adds "日" in Chinese and Japanese.
             Text(Calendar.current.component(.day, from: day), format: .number)
-                .font(.subheadline.weight(.semibold))
+                #if os(macOS)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(day == today && !active ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                #else
+                    .font(.subheadline.weight(.semibold))
+                #endif
             Circle()
                 .fill(populated ? (day < today ? Color.secondary : Color.accentColor) : .clear)
                 .frame(width: 4, height: 4)
@@ -127,15 +139,21 @@ struct AiringTimelineList: View {
                 }
                 LazyVStack(alignment: .leading, spacing: 16) {
                     ForEach(days) { day in
-                        AiringTimelineDaySection(day: day, today: today, selection: selection, open: open)
-                            .frame(
-                                minHeight: day.id == days.last?.id ? max(0, viewportHeight - 10) : nil, alignment: .top
-                            )
-                            .id(day.id)
+                        AiringTimelineDaySection(
+                            day: day, today: today, isFirst: day.id == days.first?.id, selection: selection, open: open
+                        )
+                        .frame(
+                            minHeight: day.id == days.last?.id ? max(0, viewportHeight - 10) : nil, alignment: .top
+                        )
+                        .id(day.id)
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.horizontal)
+                #if os(macOS)
+                    .padding(.horizontal, 24)
+                #else
+                    .padding(.horizontal)
+                #endif
                 .padding(.vertical, 10)
             }
         }
@@ -191,11 +209,17 @@ fileprivate struct AiringTimelineDaySection: View {
     @Environment(LibraryStore.self) private var library
     let day: AiringTimelineDay
     let today: Date
+    let isFirst: Bool
     let selection: AiringTimelineRow.ID?
     let open: (AiringTimelineRow) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            #if os(macOS)
+                if !isFirst {
+                    Divider().padding(.bottom, 12)
+                }
+            #endif
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Group {
                     if day.date == today {
@@ -208,6 +232,12 @@ fileprivate struct AiringTimelineDaySection: View {
                 Text(day.date, format: .dateTime.month().day())
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                #if os(macOS)
+                    Spacer(minLength: 8)
+                    Text("\(day.rows.count) episodes")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                #endif
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -230,6 +260,10 @@ fileprivate struct AiringTimelineListRow: View {
     let entry: AnimeEntry
     let isSelected: Bool
     let open: () -> Void
+
+    private var hasReminder: Bool {
+        AiringReminderCoordinator.shared.snapshot.subscription(for: entry.libraryIdentity.rawID) != nil
+    }
 
     var body: some View {
         Button(action: open) {
@@ -257,12 +291,28 @@ fileprivate struct AiringTimelineListRow: View {
                     .frame(width: 9, height: 9)
                     .background(.background, in: Circle())
                     .accessibilityHidden(true)
-                AiringTimelinePoster(entry: entry, width: 36, height: 51)
+                #if os(macOS)
+                    AiringTimelinePoster(entry: entry, width: 44, height: 62)
+                #else
+                    AiringTimelinePoster(entry: entry, width: 36, height: 51)
+                #endif
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(entry.displayName)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(2)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(entry.displayName)
+                            #if os(macOS)
+                                .font(.body.weight(.semibold))
+                            #else
+                                .font(.subheadline.weight(.semibold))
+                            #endif
+                            .lineLimit(2)
+                        if hasReminder {
+                            Image(systemName: "bell.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.tint)
+                                .accessibilityLabel(EntryDetailL10n.notifications)
+                        }
+                    }
                     HStack(spacing: 6) {
                         if let number = row.episode?.episodeNumber {
                             Text("Episode \(number)")
@@ -278,7 +328,11 @@ fileprivate struct AiringTimelineListRow: View {
                             Text("Aired")
                         }
                     }
-                    .font(.caption)
+                    #if os(macOS)
+                        .font(.subheadline)
+                    #else
+                        .font(.caption)
+                    #endif
                     .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
