@@ -104,7 +104,7 @@ final class EntryDetailBroadcastModel {
         case eligible
     }
 
-    private static let eligibleSeriesStatuses: Set<String> = [
+    nonisolated private static let eligibleSeriesStatuses: Set<String> = [
         "Returning Series",
         "Planned",
         "In Production"
@@ -144,7 +144,7 @@ final class EntryDetailBroadcastModel {
         resolutionTask?.cancel()
     }
 
-    static func passesPreliminaryGate(entryType: AnimeType, seriesStatus: String?) -> Bool {
+    nonisolated static func passesPreliminaryGate(entryType: AnimeType, seriesStatus: String?) -> Bool {
         guard entryType != .movie, let seriesStatus else { return false }
         return eligibleSeriesStatuses.contains(seriesStatus)
     }

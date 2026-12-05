@@ -392,38 +392,6 @@
         }
       }
     },
-    "Show Previous 7 Days" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "過去7日間を表示"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示过去7天"
-          }
-        }
-      }
-    },
-    "Show Previous 3 Days" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "過去3日間を表示"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示过去3天"
-          }
-        }
-      }
-    },
     "Show Watch Dates" : {
       "comment" : "Settings toggle for the start and finish dates above the Gallery poster.",
       "localizations" : {
@@ -1323,22 +1291,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld项更改未上传"
-          }
-        }
-      }
-    },
-    "%lld days" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld日間"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld天"
           }
         }
       }
@@ -2488,22 +2440,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播出提醒"
-          }
-        }
-      }
-    },
-    "Airing Timeline" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "放送タイムライン"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "播出时间线"
           }
         }
       }
@@ -12877,22 +12813,6 @@
         }
       }
     },
-    "Show History" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "履歴を表示"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示历史"
-          }
-        }
-      }
-    },
     "Show Inspector" : {
       "localizations" : {
         "ja" : {
@@ -17711,22 +17631,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "翻转墙"
-          }
-        }
-      }
-    },
-    "History Range" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "履歴の範囲"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "历史范围"
           }
         }
       }

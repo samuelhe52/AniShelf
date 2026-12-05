@@ -11,8 +11,6 @@ import SwiftUI
 struct AiringTimelinePage: View {
     @Environment(LibraryStore.self) private var library
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(.airingTimelineShowsHistory) private var showsHistory = false
-    @AppStorage(.airingTimelineHistoryRange) private var historyRange: AiringTimelineHistoryRange = .threeDays
 
     let openEntry: (AnimeEntry) -> Void
 
@@ -26,46 +24,46 @@ struct AiringTimelinePage: View {
 
     private var query: AiringTimelineQuery {
         AiringTimelineQuery(
-            window: AiringTimelineWindow(
-                now: windowDate, historyDays: showsHistory ? historyRange.rawValue : 0, timeZone: timeZone
-            ),
             candidates: Set(
-                library.library.compactMap {
-                    AiringTimelineQuery.candidate(identity: $0.libraryIdentity, status: $0.watchStatus)
-                }),
+                library.library.lazy
+                    .filter { $0.watchStatus == .watching || $0.watchStatus == .planToWatch }
+                    .compactMap {
+                        AiringTimelineQuery.candidate(
+                            identity: $0.libraryIdentity, status: $0.watchStatus, seriesStatus: $0.detail?.status
+                        )
+                    }),
             language: library.language,
-            fetcherID: ObjectIdentifier(library.infoFetcher)
+            fetcherID: ObjectIdentifier(library.infoFetcher),
+            now: windowDate,
+            timeZone: timeZone
         )
     }
 
     var body: some View {
         let query = query
-        let window = query.window
-        let snapshot = timeline.snapshot.flatMap { $0.query == query ? $0 : nil }
-        let days = snapshot?.days ?? []
+        let today = query.today
+        let content = timeline.content
+        let days = content?.days ?? []
         let rows = days.flatMap(\.rows)
+        let focusDay = highlightedDay ?? today
 
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                AiringTimelineWeekStrip(
-                    window: window,
+                AiringTimelineDayStrip(
+                    days: content?.stripDays ?? placeholderStripDays(from: today, calendar: query.calendar),
+                    today: today,
                     populatedDays: Set(days.map(\.date)),
-                    highlightedDay: highlightedDay ?? window.today,
-                    onSelect: requestScroll,
-                    onShowHistory: { day, range in
-                        historyRange = range
-                        showsHistory = true
-                        requestScroll(to: day)
-                    }
+                    highlightedDay: focusDay,
+                    onSelect: requestScroll
                 )
                 .padding(.horizontal)
                 .padding(.vertical, 8)
 
                 AiringTimelineList(
                     days: days,
-                    today: window.today,
-                    isLoading: snapshot == nil || (days.isEmpty && timeline.isRefreshing),
-                    hasFailures: snapshot?.hasFailures == true,
+                    today: today,
+                    isLoading: content == nil,
+                    hasFailures: timeline.hasFailures,
                     selection: selection,
                     scrollRequest: scrollRequest,
                     highlightedDay: $highlightedDay,
@@ -100,24 +98,37 @@ struct AiringTimelinePage: View {
                         .disabled(timeline.isRefreshing)
                 }
                 ToolbarItem {
-                    Button("Today") { requestScroll(to: window.today) }
+                    Button("Today") { requestScroll(to: today) }
                 }
             #else
                 ToolbarItem(placement: .sheetLeading) {
-                    Button("Today") { requestScroll(to: window.today) }
+                    Button("Today") { requestScroll(to: today) }
                 }
                 ToolbarItem(placement: .cancellationAction) {
                     AiringTimelineCloseButton()
                 }
+                ToolbarItem(placement: .sheetTrailing) {
+                    // Pull to refresh only works from the top of the range, 90 days back.
+                    AiringTimelineRefreshButton(isRefreshing: timeline.isRefreshing, action: requestRefresh)
+                }
             #endif
         }
         .task(id: query) {
-            await timeline.refreshIfStale(query: query, fetcher: library.infoFetcher)
+            await timeline.open(query: query, fetcher: library.infoFetcher)
+        }
+        .task(id: focusDay) {
+            // Wait for scrolling to settle before asking for TVMaze times.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let calendar = query.calendar
+            let first = calendar.date(byAdding: .day, value: -1, to: focusDay)!
+            let last = calendar.date(byAdding: .day, value: 8, to: focusDay)!
+            await timeline.setVisibleDays(first...last)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 updateWindow()
-                Task { await timeline.refreshIfStale(query: self.query, fetcher: library.infoFetcher) }
+                Task { await timeline.open(query: self.query, fetcher: library.infoFetcher) }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in updateWindow() }
@@ -127,8 +138,8 @@ struct AiringTimelinePage: View {
                 _ in
                 updateWindow()
             }
-            .onChange(of: snapshot?.fetchedAt) {
-                guard snapshot != nil, let presentedEpisode else { return }
+            .onChange(of: timeline.revision) {
+                guard content != nil, let presentedEpisode else { return }
                 self.presentedEpisode = refreshedRow(for: presentedEpisode.id, in: rows)
             }
             .sheet(
@@ -147,8 +158,8 @@ struct AiringTimelinePage: View {
             }
         #else
             .focusedSceneValue(\.refreshAiringTimeline, macRefreshAction)
-            .onChange(of: snapshot?.fetchedAt, initial: true) {
-                guard snapshot != nil else { return }
+            .onChange(of: timeline.revision, initial: true) {
+                guard content != nil else { return }
                 if let selection {
                     self.selection = refreshedRow(for: selection, in: rows)?.id
                 } else {
@@ -173,9 +184,13 @@ struct AiringTimelinePage: View {
         scrollRequest = ScrollRequest(date: day)
     }
 
+    private func placeholderStripDays(from today: Date, calendar: Calendar) -> [Date] {
+        (0...AiringTimelinePolicy.minimumForwardDays).map { calendar.date(byAdding: .day, value: $0, to: today)! }
+    }
+
     private func updateWindow() {
-        let today = AiringTimelineWindow(now: .now, historyDays: 0).today
-        if today != query.window.today || timeZone != .current {
+        let today = Calendar.current.startOfDay(for: .now)
+        if today != query.today || timeZone != .current {
             windowDate = .now
             timeZone = .current
             requestScroll(to: today)
@@ -203,7 +218,7 @@ struct AiringTimelinePage: View {
 
     private func refresh() async {
         updateWindow()
-        await timeline.refresh(query: query, fetcher: library.infoFetcher)
+        await timeline.refresh()
     }
 
     @ViewBuilder
@@ -227,6 +242,23 @@ struct AiringTimelinePage: View {
         var body: some View {
             Button(action: dismiss.callAsFunction) { SheetCloseLabel() }
                 .accessibilityLabel("Done")
+        }
+    }
+
+    fileprivate struct AiringTimelineRefreshButton: View {
+        let isRefreshing: Bool
+        let action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                if isRefreshing {
+                    ProgressView()
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                }
+            }
+            .disabled(isRefreshing)
+            .accessibilityLabel("Refresh")
         }
     }
 

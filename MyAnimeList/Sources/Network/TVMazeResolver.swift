@@ -73,7 +73,7 @@ struct TVMazeResolver: Sendable {
                 try await tvMazeClient.show(id: tvMazeID)
             },
             onConfirmedMappingReplacement: { replacement in
-                await AiringTimelineStore.shared.invalidateForMappingReplacement()
+                await AiringTimelineStore.shared.invalidateForMappingReplacement(seriesID: replacement.tmdbSeriesID)
                 await AiringReminderCoordinator.shared.disableSubscriptions(
                     forSeriesTMDbID: replacement.tmdbSeriesID,
                     matchingTVMazeShowID: replacement.previousShowID

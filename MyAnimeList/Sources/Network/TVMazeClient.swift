@@ -115,6 +115,29 @@ struct TVMazeClient: Sendable {
         return try JSONDecoder().decode(TVMazeShowResponse.self, from: data).value
     }
 
+    /// Retrieves a show with its next episode and every dated, timed episode, in one request.
+    func showWithEpisodes(id: Int) async throws -> (show: TVMazeShow, episodes: [TVMazeNextEpisodeAiring])? {
+        let data = try await requestData(
+            path: "/shows/\(id)",
+            queryItems: [
+                URLQueryItem(name: "embed[]", value: "nextepisode"),
+                URLQueryItem(name: "embed[]", value: "episodes")
+            ],
+            returnsNilForNotFound: true
+        )
+        guard let data else { return nil }
+        let response = try JSONDecoder().decode(TVMazeShowResponse.self, from: data)
+        let formatter = ISO8601DateFormatter()
+        let episodes = (response.embedded?.episodes ?? []).compactMap { episode -> TVMazeNextEpisodeAiring? in
+            // An episode without an airtime carries a placeholder stamp, not a broadcast time.
+            guard episode.airTime?.isEmpty == false, let stamp = episode.airStamp,
+                let date = formatter.date(from: stamp)
+            else { return nil }
+            return TVMazeNextEpisodeAiring(seasonNumber: episode.season, episodeNumber: episode.number, airStamp: date)
+        }
+        return (response.value, episodes)
+    }
+
     // MARK: - Request Execution
 
     private func lookupShowID(queryItem: URLQueryItem) async throws -> Int? {
@@ -286,9 +309,11 @@ fileprivate struct TVMazeImageResponse: Decodable {
 
 fileprivate struct TVMazeEmbeddedResponse: Decodable {
     let nextEpisode: TVMazeEpisodeResponse?
+    let episodes: [TVMazeEpisodeResponse]?
 
     private enum CodingKeys: String, CodingKey {
         case nextEpisode = "nextepisode"
+        case episodes
     }
 }
 
@@ -296,10 +321,12 @@ fileprivate struct TVMazeEpisodeResponse: Decodable {
     let season: Int?
     let number: Int?
     let airStamp: String?
+    let airTime: String?
 
     private enum CodingKeys: String, CodingKey {
         case season
         case number
         case airStamp = "airstamp"
+        case airTime = "airtime"
     }
 }

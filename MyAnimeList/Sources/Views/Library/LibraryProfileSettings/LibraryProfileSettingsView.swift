@@ -449,7 +449,6 @@ struct LibraryProfileSettingsView: View {
                 MacScreenSaverSettingsPage()
         #endif
         case .reminders:
-            LibraryProfileAiringTimelineSettingsSection()
             LibraryProfileBroadcastSettingsSection()
             #if os(macOS)
                 MacAiringReminderSettings()

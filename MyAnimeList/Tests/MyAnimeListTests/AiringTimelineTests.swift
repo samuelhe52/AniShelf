@@ -12,30 +12,28 @@ import Testing
 @testable import MyAnimeList
 
 struct AiringTimelineTests {
-    @Test func intersectsEligibleEntriesByParentSeriesAndChoosesTheAiringSeason() {
-        let movie = LibraryEntryIdentity(entryType: .movie, tmdbID: 40)
+    @Test func gatesOnWatchStatusAndSeriesStatusAndGroupsBySeries() {
         let series = LibraryEntryIdentity(entryType: .series, tmdbID: 40)
-        let other = LibraryEntryIdentity(entryType: .series, tmdbID: 80)
         let seasonTwo = LibraryEntryIdentity(entryType: .season(seasonNumber: 2, parentSeriesID: 40), tmdbID: 42)
         let seasonThree = LibraryEntryIdentity(entryType: .season(seasonNumber: 3, parentSeriesID: 40), tmdbID: 43)
-        let entries: [(LibraryEntryIdentity, AnimeEntry.WatchStatus)] = [
-            (movie, .watching), (series, .watching), (other, .planToWatch), (seasonTwo, .planToWatch),
-            (seasonThree, .watching),
-            (.init(entryType: .series, tmdbID: 50), .dropped),
-            (.init(entryType: .series, tmdbID: 60), .watched)
+        let entries: [(LibraryEntryIdentity, AnimeEntry.WatchStatus, String?)] = [
+            (.init(entryType: .movie, tmdbID: 40), .watching, "Released"),
+            (series, .watching, "Returning Series"),
+            (seasonTwo, .planToWatch, "Returning Series"),
+            (seasonThree, .watching, "In Production"),
+            (.init(entryType: .series, tmdbID: 50), .dropped, "Returning Series"),
+            (.init(entryType: .series, tmdbID: 60), .watching, "Ended"),
+            (.init(entryType: .series, tmdbID: 70), .planToWatch, nil)
         ]
-        let query = AiringTimelineQuery(
-            window: .init(now: .now, historyDays: 0),
-            candidates: Set(entries.compactMap { AiringTimelineQuery.candidate(identity: $0.0, status: $0.1) }),
-            language: .english,
-            fetcherID: ObjectIdentifier(InfoFetcher.self)
+        let query = makeQuery(
+            Set(entries.compactMap { AiringTimelineQuery.candidate(identity: $0.0, status: $0.1, seriesStatus: $0.2) })
         )
 
-        let matches = query.matches(seriesIDs: [40, 50, 60])
-        #expect(Set(matches.keys) == [40])
-        #expect(Set(matches[40, default: []]) == [series, seasonTwo, seasonThree])
-        #expect(AiringTimelineQuery.entry(in: matches[40, default: []], airingSeason: 2) == seasonTwo)
-        #expect(AiringTimelineQuery.entry(in: matches[40, default: []], airingSeason: 4) == seasonThree)
+        let bySeries = query.entriesBySeries
+        #expect(Set(bySeries.keys) == [40])
+        #expect(Set(bySeries[40, default: []]) == [series, seasonTwo, seasonThree])
+        #expect(AiringTimelineQuery.entry(in: bySeries[40, default: []], airingSeason: 2) == seasonTwo)
+        #expect(AiringTimelineQuery.entry(in: bySeries[40, default: []], airingSeason: 4) == seasonThree)
     }
 
     @Test func mapsSharedBroadcastAvailabilityToTimelineKinds() throws {
@@ -66,39 +64,129 @@ struct AiringTimelineTests {
         #expect(AiringTimelineRow.Kind.aired.isVerifiedAired(at: time))
     }
 
-    @Test func historyIncludesTodayThroughTheLastEpisodeThatAired() throws {
-        let day = TMDbCalendarDate(year: 2026, month: 12, day: 5)
-        let yesterday = TMDbCalendarDate(year: 2026, month: 12, day: 4)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        let window = AiringTimelineWindow(
-            now: try #require(day.date(in: calendar)), historyDays: 3, timeZone: calendar.timeZone
-        )
-        let last = TMDbNextEpisodeSchedule(seasonNumber: 2, airDate: day, episodeNumber: 10)
-        let past = TMDbNextEpisodeSchedule(seasonNumber: 2, airDate: day, episodeNumber: 9)
-        let upcoming = TMDbNextEpisodeSchedule(seasonNumber: 2, airDate: day, episodeNumber: 11)
-        let otherSeason = TMDbNextEpisodeSchedule(seasonNumber: 3, airDate: day, episodeNumber: 1)
-        let previousDay = TMDbNextEpisodeSchedule(seasonNumber: 2, airDate: yesterday, episodeNumber: 8)
+    @Test func pairsByBroadcastDayOnlyWhenCountsMatchAndNoAiringIsAmbiguous() {
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+        func episode(_ number: Int, _ day: Int) -> TMDbNextEpisodeSchedule {
+            .init(seasonNumber: 1, airDate: .init(year: 2026, month: 12, day: day), episodeNumber: number)
+        }
+        func airing(_ day: Int, _ hour: Int) -> TVMazeNextEpisodeAiring {
+            // TVMaze numbers differ on purpose: pairing must ignore them.
+            .init(seasonNumber: 4, episodeNumber: 900 + day, airStamp: jst(day, hour))
+        }
 
-        #expect(window.airedHistoryDay(for: last, lastEpisode: last) == window.today)
-        #expect(window.airedHistoryDay(for: past, lastEpisode: last) == window.today)
-        #expect(window.airedHistoryDay(for: upcoming, lastEpisode: last) == nil)
-        #expect(window.airedHistoryDay(for: otherSeason, lastEpisode: last) == nil)
-        #expect(window.airedHistoryDay(for: past, lastEpisode: previousDay) == nil)
-        #expect(window.airedHistoryDay(for: previousDay, lastEpisode: nil) == yesterday.date(in: window.calendar))
+        // After midnight matches the previous (broadcast) day; a double episode pairs in order.
+        let pairs = AiringTimelinePairing.pair(
+            tmdb: [episode(8, 5), episode(9, 12), episode(10, 12)],
+            tvMaze: [airing(6, 1), airing(12, 23), airing(12, 22)],
+            timeZone: tokyo
+        )
+        #expect(pairs[.init(episode(8, 5))!] == jst(6, 1))
+        #expect(pairs[.init(episode(9, 12))!] == jst(12, 22))
+        #expect(pairs[.init(episode(10, 12))!] == jst(12, 23))
+
+        // Two TMDb episodes but one TVMaze airing: no pair.
+        #expect(
+            AiringTimelinePairing.pair(tmdb: [episode(1, 5), episode(2, 5)], tvMaze: [airing(5, 22)], timeZone: tokyo)
+                .isEmpty)
+        // 01:00 on the 5th could be the 4th's or the 5th's episode: no pair for either day.
+        #expect(
+            AiringTimelinePairing.pair(tmdb: [episode(1, 4), episode(2, 5)], tvMaze: [airing(5, 1)], timeZone: tokyo)
+                .isEmpty)
     }
 
-    @Test func discoverIncludesOneExtraDayAtEachEnd() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        let day = TMDbCalendarDate(year: 2026, month: 12, day: 5)
-        let window = AiringTimelineWindow(
-            now: try #require(day.date(in: calendar)), historyDays: 3, timeZone: calendar.timeZone
+    @Test func buildsRowsFromPairsTheNextEpisodeRuleAndTMDbDates() throws {
+        let series = LibraryEntryIdentity(entryType: .series, tmdbID: 40)
+        let query = makeQuery([series])
+        let now = jst(5, 12)
+        func episode(_ number: Int, _ day: Int) -> TMDbNextEpisodeSchedule {
+            .init(seasonNumber: 1, airDate: .init(year: 2026, month: 12, day: day), episodeNumber: number)
+        }
+        let next = episode(10, 12)
+        var record = AiringTimelineShowRecord(
+            seriesID: 40, fetchedAt: now,
+            details: .init(
+                schedule: .init(firstAirDate: nil, nextEpisode: next, lastEpisode: episode(9, 5), seasonAirDates: [:]),
+                externalIDs: .init(tvdbID: nil, imdbID: nil)
+            ),
+            seasonNumbers: [1],
+            episodes: [episode(8, 1), episode(9, 5), next, episode(11, 19)]
         )
 
-        #expect(TMDbCalendarDate(window.discoverRange.lowerBound, in: calendar) == .init(year: 2026, month: 12, day: 1))
+        // TMDb only: past is aired, today's episode is aired up to `last_episode_to_air`.
+        let tmdbOnly = AiringTimelineBuilder.rows(for: record, entries: [series], query: query, now: now)
+        let evidence = TMDbAiringEvidence(airDate: next.airDate!, basis: .nextEpisode)
+        #expect(tmdbOnly.map(\.kind) == [.aired, .aired, .expected(evidence), .expected(evidence)])
+
+        // With TVMaze: pairs give times, the next episode keeps its flag, an unpaired row offers no search.
+        let flagged = TVMazeNextEpisodeAiring(seasonNumber: 4, episodeNumber: 910, airStamp: jst(14, 20))
+        let show = makeBroadcastTestShow(id: 7, nextEpisodeAiring: flagged)
+        record.tvMaze = .init(show: show, fetchedAt: now, episodes: [jstAiring(2, 1), jstAiring(6, 1)])
+        let rows = AiringTimelineBuilder.rows(for: record, entries: [series], query: query, now: now)
         #expect(
-            TMDbCalendarDate(window.discoverRange.upperBound, in: calendar) == .init(year: 2026, month: 12, day: 12))
+            rows.map(\.kind) == [
+                .exact(show: show, airStamp: jst(2, 1), dateAssessment: .agrees),
+                .exact(show: show, airStamp: jst(6, 1), dateAssessment: .agrees),
+                .exact(
+                    show: show, airStamp: jst(14, 20),
+                    dateAssessment: .disagrees(tvMazeDate: .init(year: 2026, month: 12, day: 14), tmdbDate: next.airDate!)
+                ),
+                .expected(nil)
+            ])
+        // An exact row sits on its local day, after midnight included.
+        #expect(rows[1].day == query.calendar.startOfDay(for: jst(6, 1)))
+    }
+
+    @Test func rangeStopsAtTheBackLimitAndReachesAWeekAhead() throws {
+        let series = LibraryEntryIdentity(entryType: .series, tmdbID: 40)
+        let query = makeQuery([series])
+        let old = TMDbNextEpisodeSchedule(seasonNumber: 1, airDate: .init(year: 2026, month: 8, day: 1), episodeNumber: 1)
+        let recent = TMDbNextEpisodeSchedule(
+            seasonNumber: 1, airDate: .init(year: 2026, month: 11, day: 28), episodeNumber: 2
+        )
+        let record = AiringTimelineShowRecord(
+            seriesID: 40, fetchedAt: jst(5, 12),
+            details: .init(
+                schedule: .init(firstAirDate: nil, nextEpisode: nil, lastEpisode: recent, seasonAirDates: [:]),
+                externalIDs: .init(tvdbID: nil, imdbID: nil)
+            ),
+            seasonNumbers: [1], episodes: [old, recent]
+        )
+
+        let content = AiringTimelineBuilder.content(records: [40: record], query: query, now: jst(5, 12))
+        let calendar = query.calendar
+        #expect(content.days.map(\.date) == [try #require(recent.airDate?.date(in: calendar))])
+        #expect(content.stripDays.first == recent.airDate?.date(in: calendar))
+        #expect(content.stripDays.last == calendar.date(byAdding: .day, value: 6, to: query.today))
+    }
+
+    @Test func onlyRecordsWithUpcomingDatesGoStaleWithinAWeek() {
+        let now = jst(5, 12)
+        let today = TMDbCalendarDate(year: 2026, month: 12, day: 5)
+        func record(next: TMDbCalendarDate?, age: TimeInterval, tvMazeAge: TimeInterval?) -> AiringTimelineShowRecord {
+            AiringTimelineShowRecord(
+                seriesID: 1, fetchedAt: now.addingTimeInterval(-age),
+                details: .init(
+                    schedule: .init(
+                        firstAirDate: nil, nextEpisode: next.map { .init(seasonNumber: 1, airDate: $0) },
+                        seasonAirDates: [:]
+                    ),
+                    externalIDs: .init(tvdbID: nil, imdbID: nil)
+                ),
+                seasonNumbers: [1], episodes: [],
+                tvMaze: tvMazeAge.map { .init(show: nil, fetchedAt: now.addingTimeInterval(-$0), episodes: []) }
+            )
+        }
+        let hour: TimeInterval = 60 * 60
+        let upcoming = TMDbCalendarDate(year: 2026, month: 12, day: 12)
+
+        #expect(!record(next: upcoming, age: 11 * hour, tvMazeAge: 11 * hour).tmdbNeedsRefetch(now: now, today: today))
+        #expect(record(next: upcoming, age: 13 * hour, tvMazeAge: nil).tmdbNeedsRefetch(now: now, today: today))
+        #expect(!record(next: nil, age: 13 * hour, tvMazeAge: nil).tmdbNeedsRefetch(now: now, today: today))
+        #expect(record(next: nil, age: 8 * 24 * hour, tvMazeAge: nil).tmdbNeedsRefetch(now: now, today: today))
+
+        #expect(record(next: upcoming, age: 0, tvMazeAge: nil).tvMazeIsStale(now: now, today: today))
+        #expect(record(next: upcoming, age: 0, tvMazeAge: 13 * hour).tvMazeIsStale(now: now, today: today))
+        #expect(!record(next: nil, age: 0, tvMazeAge: 30 * 24 * hour).tvMazeIsStale(now: now, today: today))
     }
 
     @Test func watchedActionGuardsAgainstWritingIntoTheWrongSeasonOrClamping() {
@@ -118,4 +206,22 @@ struct AiringTimelineTests {
                 == .undo(episode: 9))
         #expect(AiringTimelineWatchedAction(entryType: .series, episode: episode, current: 11, limit: 12) == .watched)
     }
+}
+
+/// December 2026 in Tokyo.
+fileprivate func jst(_ day: Int, _ hour: Int) -> Date {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+    return calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+}
+
+fileprivate func jstAiring(_ day: Int, _ hour: Int) -> TVMazeNextEpisodeAiring {
+    TVMazeNextEpisodeAiring(seasonNumber: 4, episodeNumber: 900 + day, airStamp: jst(day, hour))
+}
+
+fileprivate func makeQuery(_ candidates: Set<LibraryEntryIdentity>) -> AiringTimelineQuery {
+    AiringTimelineQuery(
+        candidates: candidates, language: .english, fetcherID: ObjectIdentifier(InfoFetcher.self),
+        now: jst(5, 12), timeZone: TimeZone(identifier: "Asia/Tokyo")!
+    )
 }

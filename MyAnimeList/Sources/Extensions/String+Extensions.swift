@@ -35,8 +35,6 @@ extension String {
     static let broadcastScheduleEnabled = "BroadcastScheduleEnabled"
     // Device-local airing reminder state. Keep these out of backup and CloudKit allowlists.
     static let airingReminderSubscriptions = "AiringReminderSubscriptions"
-    static let airingTimelineShowsHistory = "AiringTimelineShowsHistory"
-    static let airingTimelineHistoryRange = "AiringTimelineHistoryRange"
     static let airingReminderDefaultTimingOffsetMinutes = "AiringReminderDefaultTimingOffsetMinutes"
     static let legacyAiringReminderLeadTimeMinutes = "AiringReminderLeadTimeMinutes"
     static let airingReminderWarning = "AiringReminderWarning"

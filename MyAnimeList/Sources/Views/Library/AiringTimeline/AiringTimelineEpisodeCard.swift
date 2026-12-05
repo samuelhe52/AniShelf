@@ -36,7 +36,7 @@ struct AiringTimelineEpisodeCard: View {
                 if let episode = row.episode {
                     AiringTimelineEpisodeText(episode: episode, still: wide ? still : nil)
                 }
-                if case .expected(let evidence) = row.kind {
+                if case .expected(let evidence?) = row.kind {
                     Button("Find Exact Time", systemImage: "magnifyingglass") {
                         let model = EntryDetailBroadcastModel(
                             entryType: entry.type, tmdbID: entry.tmdbID, resolver: TVMazeResolver()
@@ -45,7 +45,7 @@ struct AiringTimelineEpisodeCard: View {
                         validationModel = model
                     }
                 }
-                if case .exact(let show, _, _) = row.kind {
+                if case .exact(let show, let time, _) = row.kind, time > clock.date {
                     AiringTimelineReminderToggle(
                         context: .init(
                             entryIdentity: entry.libraryIdentity,

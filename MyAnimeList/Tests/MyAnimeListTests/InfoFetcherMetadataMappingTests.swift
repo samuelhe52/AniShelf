@@ -92,6 +92,37 @@ struct InfoFetcherMetadataMappingTests {
         )
     }
 
+    @Test func testAiringTimelineSeriesDecodesAppendedSeasons() async throws {
+        let responseData = Data(
+            #"""
+            {
+                "first_air_date": "2026-01-01",
+                "next_episode_to_air": { "season_number": 2, "air_date": "2026-12-12", "episode_number": 10 },
+                "seasons": [{ "season_number": 2, "air_date": "2026-10-03", "episode_count": 12 }],
+                "external_ids": { "imdb_id": null, "tvdb_id": 1 },
+                "season/2": {
+                    "episodes": [
+                        { "season_number": 2, "episode_number": 9, "air_date": "2026-12-05", "name": "第九話" },
+                        { "season_number": 2, "episode_number": 10, "air_date": null }
+                    ]
+                }
+            }
+            """#.utf8
+        )
+        let httpClient = RecordingTMDbHTTPClient { _ in HTTPResponse(data: responseData) }
+        let fetcher = InfoFetcher(apiKey: "test-key", httpClient: httpClient, configuration: .default)
+
+        let result = try await fetcher.airingTimelineSeries(tmdbID: 1, language: .japanese, seasons: [2])
+        let request = try #require(await httpClient.requests.first)
+
+        #expect(request.url.queryValue(named: "append_to_response") == "external_ids,season/2")
+        #expect(result.details.schedule.nextEpisode?.episodeNumber == 10)
+        #expect(result.seasons.keys.sorted() == [2])
+        #expect(result.seasons[2]?.map(\.episodeNumber) == [9, 10])
+        #expect(result.seasons[2]?.first?.airDate == TMDbCalendarDate(year: 2026, month: 12, day: 5))
+        #expect(result.seasons[2]?.first?.name == "第九話")
+    }
+
     @Test func testTVSeriesBroadcastDetailsKeepsMissingIdentifiersOptional() async throws {
         let responseData = Data(
             #"""

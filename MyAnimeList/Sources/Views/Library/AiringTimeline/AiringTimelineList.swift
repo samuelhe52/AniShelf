@@ -8,91 +8,64 @@
 import DataProvider
 import SwiftUI
 
-struct AiringTimelineWeekStrip: View {
-    let window: AiringTimelineWindow
+struct AiringTimelineDayStrip: View {
+    let days: [Date]
+    let today: Date
     let populatedDays: Set<Date>
     let highlightedDay: Date
     let onSelect: (Date) -> Void
-    let onShowHistory: (Date, AiringTimelineHistoryRange) -> Void
-
-    @State private var historyOptionsDay: Date?
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(window.stripDays, id: \.self) { day in
-                        dayControl(day)
-                            .id(day)
+                LazyHStack(spacing: 4) {
+                    ForEach(days, id: \.self) { day in
+                        Button {
+                            onSelect(day)
+                        } label: {
+                            dayCell(day)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month().day()))
+                        .accessibilityAddTraits(day == highlightedDay ? .isSelected : [])
+                        .id(day)
                     }
                 }
                 .padding(6)
             }
             .scrollIndicators(.hidden)
+            .fixedSize(horizontal: false, vertical: true)
             .onChange(of: highlightedDay, initial: true) { _, day in
                 withAnimation(.snappy) { proxy.scrollTo(day, anchor: .center) }
             }
+            .onChange(of: days.first) {
+                proxy.scrollTo(highlightedDay, anchor: .center)
+            }
         }
         .background(.regularMaterial, in: .rect(cornerRadius: 18))
-    }
-
-    @ViewBuilder
-    private func dayControl(_ day: Date) -> some View {
-        if day < window.firstDay {
-            Button {
-                historyOptionsDay = day
-            } label: {
-                dayCell(day)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month().day()))
-            .popover(
-                isPresented: Binding(
-                    get: { historyOptionsDay == day },
-                    set: { if !$0, historyOptionsDay == day { historyOptionsDay = nil } }
-                )
-            ) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Button("Show Previous 3 Days") {
-                        let first = window.calendar.date(byAdding: .day, value: -3, to: window.today) ?? day
-                        selectHistory(day: max(first, day), range: .threeDays)
-                    }
-                    Button("Show Previous 7 Days") {
-                        selectHistory(day: day, range: .sevenDays)
-                    }
-                }
-                .padding()
-                .presentationCompactAdaptation(.popover)
-            }
-        } else {
-            Button {
-                onSelect(day)
-            } label: {
-                dayCell(day)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month().day()))
-            .accessibilityAddTraits(day == highlightedDay ? .isSelected : [])
-        }
-    }
-
-    private func selectHistory(day: Date, range: AiringTimelineHistoryRange) {
-        historyOptionsDay = nil
-        onShowHistory(day, range)
     }
 
     private func dayCell(_ day: Date) -> some View {
         let active = day == highlightedDay
         let populated = populatedDays.contains(day)
 
+        let startsMonth = Calendar.current.component(.day, from: day) == 1 || day == days.first
         return VStack(spacing: 3) {
-            Text(day, format: .dateTime.weekday(.abbreviated))
-                .font(.caption2)
-                .lineLimit(1)
+            Group {
+                if startsMonth {
+                    Text(day, format: .dateTime.month(.abbreviated))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                } else {
+                    Text(day, format: .dateTime.weekday(.abbreviated))
+                }
+            }
+            .font(.caption2)
+            .lineLimit(1)
             Text(day, format: .dateTime.day())
                 .font(.subheadline.weight(.semibold))
             Circle()
-                .fill(populated ? Color.accentColor : .clear)
+                .fill(populated ? (day < today ? Color.secondary : Color.accentColor) : .clear)
                 .frame(width: 4, height: 4)
         }
         .foregroundStyle(populated || active ? .primary : .secondary)
@@ -124,8 +97,12 @@ struct AiringTimelineList: View {
     var body: some View {
         ScrollView {
             if days.isEmpty {
-                stateContent
-                    .frame(maxWidth: .infinity, minHeight: viewportHeight)
+                if isLoading {
+                    AiringTimelineSkeleton()
+                } else {
+                    stateContent
+                        .frame(maxWidth: .infinity, minHeight: viewportHeight)
+                }
             } else {
                 if hasFailures {
                     Label("Some airings couldn’t be loaded.", systemImage: "exclamationmark.triangle")
@@ -172,9 +149,7 @@ struct AiringTimelineList: View {
 
     @ViewBuilder
     private var stateContent: some View {
-        if isLoading {
-            ProgressView("Loading airing schedule…")
-        } else if hasFailures {
+        if hasFailures {
             ContentUnavailableView {
                 Label("Couldn’t Load Airing Schedule", systemImage: "wifi.exclamationmark")
             } actions: {
@@ -252,8 +227,15 @@ fileprivate struct AiringTimelineListRow: View {
                 Group {
                     if let time = row.kind.exactTime {
                         Text(time, format: .dateTime.hour().minute())
+                            .transition(.blurReplace)
+                    } else if row.isTimePending {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .transition(.blurReplace)
                     } else {
-                        Text(verbatim: "—").accessibilityHidden(true)
+                        Text(verbatim: "—")
+                            .accessibilityHidden(true)
+                            .transition(.blurReplace)
                     }
                 }
                 .font(.caption.weight(.semibold).monospacedDigit())
@@ -279,8 +261,8 @@ fileprivate struct AiringTimelineListRow: View {
                         switch row.kind {
                         case .exact(_, _, .disagrees):
                             Text("Time Unverified").foregroundStyle(.orange)
-                        case .exact:
-                            EmptyView()
+                        case .exact(_, let time, _):
+                            if time <= .now { Text("Aired") }
                         case .expected:
                             Text("Expected")
                         case .aired:
@@ -314,6 +296,8 @@ fileprivate struct AiringTimelineListRow: View {
     @ViewBuilder
     private var dot: some View {
         switch row.kind {
+        case .exact(_, let time, _) where time <= .now:
+            Circle().fill(.tertiary)
         case .exact:
             Circle().fill(Color.accentColor)
         case .expected:
@@ -338,5 +322,52 @@ struct AiringTimelinePoster: View {
         .frame(width: width, height: height)
         .clipShape(.rect(cornerRadius: 6))
         .accessibilityHidden(true)
+    }
+}
+
+/// Placeholder rows for the first load, before any record exists.
+fileprivate struct AiringTimelineSkeleton: View {
+    /// A disk-cache hit lands within a frame or two; the skeleton waits so it does not flash.
+    @State private var isShown = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ForEach([3, 2], id: \.self) { count in
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: "Wednesday, December 10").font(.headline)
+                    ForEach(0..<count, id: \.self) { _ in
+                        HStack(spacing: 9) {
+                            Text(verbatim: "00:00")
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .frame(width: 61, alignment: .trailing)
+                            Circle().fill(.quaternary).frame(width: 9, height: 9)
+                            RoundedRectangle(cornerRadius: 6).fill(.quaternary).frame(width: 36, height: 51)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: "Placeholder anime title").font(.subheadline.weight(.semibold))
+                                Text(verbatim: "Episode 10").font(.caption)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 7)
+                    }
+                }
+            }
+        }
+        .redacted(reason: .placeholder)
+        .phaseAnimator([1.0, 0.45]) { content, opacity in
+            content.opacity(opacity)
+        } animation: { _ in
+            .easeInOut(duration: 0.9)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .opacity(isShown ? 1 : 0)
+        .task {
+            try? await Task.sleep(for: .milliseconds(200))
+            withAnimation(.easeIn(duration: 0.25)) { isShown = true }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading airing schedule…")
     }
 }

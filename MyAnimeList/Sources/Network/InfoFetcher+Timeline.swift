@@ -7,47 +7,64 @@
 
 import DataProvider
 import Foundation
-import TMDb
 
 extension InfoFetcher {
-    func airingTimelineSeriesIDs(from firstDay: TMDbCalendarDate, through lastDay: TMDbCalendarDate) async throws
-        -> Set<Int>
-    {
-        // TMDb's discover filter formats Dates in the current time zone.
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
-        let filter = DiscoverTVSeriesFilter(
-            genres: [16],
-            airDateMin: firstDay.date(in: calendar),
-            airDateMax: lastDay.date(in: calendar)
+    /// Fetches broadcast details and the episodes of the given seasons in one request.
+    ///
+    /// The details are the same record reminders read; `append_to_response` adds the seasons.
+    func airingTimelineSeries(
+        tmdbID: Int, language: Language, seasons: [Int]
+    ) async throws -> (details: TMDbSeriesBroadcastDetails, seasons: [Int: [TMDbNextEpisodeSchedule]]) {
+        let appended = ["external_ids"] + Set(seasons).sorted().map { "season/\($0)" }
+        let data = try await tmdbResponseData(
+            path: "/tv/\(tmdbID)",
+            queryItems: [
+                URLQueryItem(name: "language", value: language.rawValue),
+                URLQueryItem(name: "append_to_response", value: appended.joined(separator: ","))
+            ]
         )
-
-        var ids: Set<Int> = []
-        var page = 1
-        while true {
-            let response = try await tmdbClient.discover.tvSeries(filter: filter, page: page)
-            ids.formUnion(response.results.map(\.id))
-            guard page < response.totalPages else { return ids }
-            try Task.checkCancellation()
-            page += 1
-        }
+        let decoder = JSONDecoder()
+        let details = try decoder.decode(TMDbSeriesBroadcastResponse.self, from: data).value
+        let seasons = try decoder.decode(TMDbAppendedSeasonsResponse.self, from: data).seasons
+        return (details, seasons)
     }
 
-    func airingTimelineEpisodes(
-        seriesID: Int, seasonNumber: Int, language: Language
+    /// Fetches one season's episodes when the series request did not include it.
+    func airingTimelineSeason(
+        tmdbID: Int, seasonNumber: Int, language: Language
     ) async throws -> [TMDbNextEpisodeSchedule] {
-        let season = try await tvSeason(seriesID, seasonNumber: seasonNumber, language: language)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
-        return (season.episodes ?? []).map { episode in
-            TMDbNextEpisodeSchedule(
-                seasonNumber: episode.seasonNumber,
-                airDate: episode.airDate.map { TMDbCalendarDate($0, in: calendar) },
-                episodeNumber: episode.episodeNumber,
-                name: episode.name.nilIfEmpty,
-                overview: episode.overview?.nilIfEmpty,
-                stillPath: TMDbImagePath.storagePath(from: episode.stillPath)
-            )
+        let data = try await tmdbResponseData(
+            path: "/tv/\(tmdbID)/season/\(seasonNumber)",
+            queryItems: [URLQueryItem(name: "language", value: language.rawValue)]
+        )
+        return try JSONDecoder().decode(TMDbSeasonEpisodesResponse.self, from: data).episodes.map(\.value)
+    }
+}
+
+fileprivate struct TMDbSeasonEpisodesResponse: Decodable {
+    let episodes: [TMDbNextEpisodeResponse]
+}
+
+fileprivate struct TMDbAppendedSeasonsResponse: Decodable {
+    let seasons: [Int: [TMDbNextEpisodeSchedule]]
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        let intValue: Int? = nil
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: Key.self)
+        var seasons: [Int: [TMDbNextEpisodeSchedule]] = [:]
+        for key in container.allKeys {
+            guard key.stringValue.hasPrefix("season/"), let number = Int(key.stringValue.dropFirst(7)) else {
+                continue
+            }
+            let season = try container.decode(TMDbSeasonEpisodesResponse.self, forKey: key)
+            seasons[number] = season.episodes.map(\.value)
         }
+        self.seasons = seasons
     }
 }
