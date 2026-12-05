@@ -15,6 +15,9 @@ struct AiringTimelineDayStrip: View {
     let highlightedDay: Date
     let onSelect: (Date) -> Void
 
+    /// Days fully on screen.
+    @State private var visibleDays: [Date] = []
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -31,14 +34,20 @@ struct AiringTimelineDayStrip: View {
                         .id(day)
                     }
                 }
+                .scrollTargetLayout()
                 .padding(6)
             }
             .scrollIndicators(.hidden)
             .fixedSize(horizontal: false, vertical: true)
+            .onScrollTargetVisibilityChange(idType: Date.self, threshold: 0.9) { visible in
+                visibleDays = visible
+            }
             .onChange(of: highlightedDay, initial: true) { _, day in
                 withAnimation(.snappy) { proxy.scrollTo(day, anchor: .center) }
             }
-            .onChange(of: days.first) {
+            .task(id: days.first) {
+                // New days are not laid out until the next pass; a scroll in this one is lost.
+                try? await Task.sleep(for: .milliseconds(50))
                 proxy.scrollTo(highlightedDay, anchor: .center)
             }
         }
@@ -49,7 +58,12 @@ struct AiringTimelineDayStrip: View {
         let active = day == highlightedDay
         let populated = populatedDays.contains(day)
 
-        let startsMonth = Calendar.current.component(.day, from: day) == 1 || day == days.first
+        // The first day fully on screen names the month, so a strip scrolled mid-month still says
+        // which; a cut-off first of the month does not.
+        let firstVisible = visibleDays.min() ?? days.first
+        let startsMonth =
+            day == firstVisible
+            || (Calendar.current.component(.day, from: day) == 1 && visibleDays.contains(day))
         return VStack(spacing: 3) {
             Group {
                 if startsMonth {
@@ -62,7 +76,8 @@ struct AiringTimelineDayStrip: View {
             }
             .font(.caption2)
             .lineLimit(1)
-            Text(day, format: .dateTime.day())
+            // The number alone: the day format adds "日" in Chinese and Japanese.
+            Text(Calendar.current.component(.day, from: day), format: .number)
                 .font(.subheadline.weight(.semibold))
             Circle()
                 .fill(populated ? (day < today ? Color.secondary : Color.accentColor) : .clear)
@@ -110,7 +125,7 @@ struct AiringTimelineList: View {
                         .foregroundStyle(.secondary)
                         .padding(.top, 8)
                 }
-                LazyVStack(alignment: .leading, spacing: 18) {
+                LazyVStack(alignment: .leading, spacing: 16) {
                     ForEach(days) { day in
                         AiringTimelineDaySection(day: day, today: today, selection: selection, open: open)
                             .frame(
@@ -180,17 +195,19 @@ fileprivate struct AiringTimelineDaySection: View {
     let open: (AiringTimelineRow) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline) {
-                if day.date == today {
-                    Text("Today").font(.headline)
-                    Text(day.date, format: .dateTime.weekday(.abbreviated).month().day())
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(day.date, format: .dateTime.weekday(.wide).month().day())
-                        .font(.headline)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Group {
+                    if day.date == today {
+                        Text("Today")
+                    } else {
+                        Text(day.date, format: .dateTime.weekday(.wide))
+                    }
                 }
+                .font(.headline)
+                Text(day.date, format: .dateTime.month().day())
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -203,13 +220,6 @@ fileprivate struct AiringTimelineDaySection: View {
                         )
                     }
                 }
-            }
-            .background(alignment: .leading) {
-                Capsule()
-                    .fill(.quaternary)
-                    .frame(width: 1)
-                    .padding(.leading, 74)
-                    .padding(.vertical, 18)
             }
         }
     }
@@ -238,11 +248,10 @@ fileprivate struct AiringTimelineListRow: View {
                             .transition(.blurReplace)
                     }
                 }
-                .font(.caption.weight(.semibold).monospacedDigit())
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
                 .foregroundStyle(.secondary)
-                .frame(width: 61, alignment: .trailing)
+                .airingTimelineTimeColumn()
+                .font(.caption.weight(.semibold).monospacedDigit())
 
                 dot
                     .frame(width: 9, height: 9)
@@ -280,7 +289,7 @@ fileprivate struct AiringTimelineListRow: View {
                         .accessibilityHidden(true)
                 #endif
             }
-            .padding(.vertical, 7)
+            .padding(.vertical, 6)
             .padding(.trailing, 8)
             .contentShape(.rect)
             .background {
@@ -331,15 +340,15 @@ fileprivate struct AiringTimelineSkeleton: View {
     @State private var isShown = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             ForEach([3, 2], id: \.self) { count in
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: "Wednesday, December 10").font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: "Wednesday December 10").font(.headline)
                     ForEach(0..<count, id: \.self) { _ in
                         HStack(spacing: 9) {
                             Text(verbatim: "00:00")
+                                .airingTimelineTimeColumn()
                                 .font(.caption.weight(.semibold).monospacedDigit())
-                                .frame(width: 61, alignment: .trailing)
                             Circle().fill(.quaternary).frame(width: 9, height: 9)
                             RoundedRectangle(cornerRadius: 6).fill(.quaternary).frame(width: 36, height: 51)
                             VStack(alignment: .leading, spacing: 3) {
@@ -348,7 +357,7 @@ fileprivate struct AiringTimelineSkeleton: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 6)
                     }
                 }
             }
@@ -370,4 +379,22 @@ fileprivate struct AiringTimelineSkeleton: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading airing schedule…")
     }
+}
+
+extension View {
+    /// The row's time column: as wide as the locale's widest time ("22:58", "10:58 PM"), so the
+    /// rows line up and a 12-hour time is never cut. Set the font outside, for both texts.
+    fileprivate func airingTimelineTimeColumn() -> some View {
+        ZStack(alignment: .trailing) {
+            Text(AiringTimelineTimeTemplate.date, format: .dateTime.hour().minute())
+                .lineLimit(1)
+                .hidden()
+                .accessibilityHidden(true)
+            self
+        }
+    }
+}
+
+fileprivate enum AiringTimelineTimeTemplate {
+    static let date = Calendar.current.date(bySettingHour: 22, minute: 58, second: 0, of: .now) ?? .now
 }

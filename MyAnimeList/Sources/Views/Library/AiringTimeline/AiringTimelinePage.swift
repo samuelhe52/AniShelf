@@ -101,15 +101,17 @@ struct AiringTimelinePage: View {
                     Button("Today") { requestScroll(to: today) }
                 }
             #else
-                ToolbarItem(placement: .sheetLeading) {
-                    Button("Today") { requestScroll(to: today) }
-                }
                 ToolbarItem(placement: .cancellationAction) {
                     AiringTimelineCloseButton()
                 }
                 ToolbarItem(placement: .sheetTrailing) {
                     // Pull to refresh only works from the top of the range, 90 days back.
                     AiringTimelineRefreshButton(isRefreshing: timeline.isRefreshing, action: requestRefresh)
+                }
+                // Today sits at the bottom trailing corner, always there, as in Calendar.
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Today") { requestScroll(to: today) }
                 }
             #endif
         }
@@ -251,11 +253,15 @@ struct AiringTimelinePage: View {
 
         var body: some View {
             Button(action: action) {
-                if isRefreshing {
-                    ProgressView()
-                } else {
-                    Image(systemName: "arrow.clockwise")
+                // Both directions cross-fade; without the animation the spinner left in one frame.
+                ZStack {
+                    if isRefreshing {
+                        ProgressView().transition(.opacity)
+                    } else {
+                        Image(systemName: "arrow.clockwise").transition(.opacity)
+                    }
                 }
+                .animation(.easeInOut(duration: 0.25), value: isRefreshing)
             }
             .disabled(isRefreshing)
             .accessibilityLabel("Refresh")
