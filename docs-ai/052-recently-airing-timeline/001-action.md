@@ -9,6 +9,7 @@
 | 2026-12-05 | Data layer: discover, intersection, per-show resolution, in-memory store | `ef6f415c` |
 | 2026-12-05 | Shared title-validation entry point and progress update path | `4c5dec23` |
 | 2026-12-05 | iOS/iPadOS sheet, Mac sidebar page, episode card, settings (UI ported from PR #33, co-authored) | `d99c8aea` |
+| 2026-12-05 | Entry-driven data, disk cache, scrollable range ([002](002-entry-driven-data.md)) | `9bd240fd` |
 
 Implementation by Codex (gpt-6.2-sol, xhigh); review, docs and commits by Claude Code.
 Fixes from Claude Code's review (episode-text language, `ja` progress copy, the still
@@ -25,6 +26,9 @@ into the commits above. The independent review's six findings:
 | An open "expected" card did not follow a confirmation that moved its day | The card rebinds to the refreshed row of the same series, or closes |
 
 ## Outcome and current state (as of 2026-12-05)
+
+> The data layer described here was replaced the same day; see
+> [002-entry-driven-data.md](002-entry-driven-data.md).
 
 - The library toolbar opens a native "Recently Airing" sheet; on Mac a sidebar scope
   under All Anime swaps the library for a timeline page with a fixed detail column.
@@ -61,7 +65,8 @@ Key files:
   reconciles reminders for the previous show, and a background refresh must not do
   that. Matches the user confirms through "Find exact time" still go to
   `TVMazeConfirmedMappingStore`. Cost: a show without a saved mapping repeats its
-  TVDB/IMDb lookup on each refresh (at most hourly).
+  TVDB/IMDb lookup on each refresh (at most hourly). 002 removes this cost: the disk
+  record keeps the found ID.
 - **Language.** The plan did not state the episode-text language. The first build
   showed TMDb's English text in a Japanese UI; the broadcast request now carries the
   anime-info language. There is no fallback to English or to the original language;

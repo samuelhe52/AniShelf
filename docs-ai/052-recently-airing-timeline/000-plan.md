@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implemented; iPad runtime unverified |
+| Status | Implemented; amended by 002; Mac and iPad runtime unverified after 002 |
 | Anchor date | 2026-12-05 |
 | Origin | Samuel, after reviewing the timeline part of external PR #33 (`davidch81-tech`, `feat/airing-timeline`); design accepted through an HTML plan review on 2026-12-05 |
 | Related | [006-broadcast-and-reminders](../006-broadcast-and-reminders/000-plan.md), [broadcast availability policy](../006-broadcast-and-reminders/broadcast-availability-policy.md), [051-rich-airing-notification](../051-rich-airing-notification/000-plan.md) |
@@ -62,6 +62,8 @@ numbering in season 1 for long-running shows).
 
 ### Data flow
 
+> Superseded by [002](002-entry-driven-data.md): no discover; per-entry requests.
+
 1. **Global list.** `InfoFetcher` (proposed `InfoFetcher+Timeline.swift`) calls TMDb
    discover through the TMDb Swift package: genre 16, any original language,
    `airDateMin`/`airDateMax` = the window. All pages; approximately 12.
@@ -112,6 +114,8 @@ prompts. The "expected" card offers "Find exact time", which opens the existing
 Flagged times have no "accept" action, matching entry detail today.
 
 ### Cache
+
+> Superseded by [002](002-entry-driven-data.md): a per-show disk cache.
 
 `AiringTimelineStore` (proposed, `@MainActor @Observable`, one shared instance) holds
 the result in memory: `refreshIfStale(maxAge: 1 hour)` on open; explicit refresh by
@@ -216,4 +220,4 @@ link to this work.
 
 ## Amendments
 
-None yet.
+- Updated 2026-12-05: the data layer starts from gated library entries, keeps a 90-day disk cache, pairs TVMaze times by broadcast day, and scrolls over the whole known range; the history setting is gone. The Data flow, Cache, history and range text above is superseded — see [002-entry-driven-data.md](002-entry-driven-data.md)
