@@ -128,7 +128,8 @@ struct AiringTimelineTests {
                 .exact(show: show, airStamp: jst(6, 1), dateAssessment: .agrees),
                 .exact(
                     show: show, airStamp: jst(14, 20),
-                    dateAssessment: .disagrees(tvMazeDate: .init(year: 2026, month: 12, day: 14), tmdbDate: next.airDate!)
+                    dateAssessment: .disagrees(
+                        tvMazeDate: .init(year: 2026, month: 12, day: 14), tmdbDate: next.airDate!)
                 ),
                 .expected(nil)
             ])
@@ -139,7 +140,8 @@ struct AiringTimelineTests {
     @Test func rangeStopsAtTheBackLimitAndReachesAWeekAhead() throws {
         let series = LibraryEntryIdentity(entryType: .series, tmdbID: 40)
         let query = makeQuery([series])
-        let old = TMDbNextEpisodeSchedule(seasonNumber: 1, airDate: .init(year: 2026, month: 8, day: 1), episodeNumber: 1)
+        let old = TMDbNextEpisodeSchedule(
+            seasonNumber: 1, airDate: .init(year: 2026, month: 8, day: 1), episodeNumber: 1)
         let recent = TMDbNextEpisodeSchedule(
             seasonNumber: 1, airDate: .init(year: 2026, month: 11, day: 28), episodeNumber: 2
         )
@@ -183,6 +185,11 @@ struct AiringTimelineTests {
         #expect(record(next: upcoming, age: 13 * hour, tvMazeAge: nil).tmdbNeedsRefetch(now: now, today: today))
         #expect(!record(next: nil, age: 13 * hour, tvMazeAge: nil).tmdbNeedsRefetch(now: now, today: today))
         #expect(record(next: nil, age: 8 * 24 * hour, tvMazeAge: nil).tmdbNeedsRefetch(now: now, today: today))
+        // A fresh record in another language refetches for its text.
+        var japanese = record(next: nil, age: 0, tvMazeAge: nil)
+        japanese.languageCode = Language.japanese.rawValue
+        #expect(!japanese.tmdbNeedsRefetch(now: now, today: today, language: .japanese))
+        #expect(japanese.tmdbNeedsRefetch(now: now, today: today, language: .chinese))
 
         #expect(record(next: upcoming, age: 0, tvMazeAge: nil).tvMazeIsStale(now: now, today: today))
         #expect(record(next: upcoming, age: 0, tvMazeAge: 13 * hour).tvMazeIsStale(now: now, today: today))

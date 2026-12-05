@@ -14,12 +14,12 @@ import Kingfisher
 /// Kingfisher's `DiskStorage` gives one file per key and moves a file's expiry forward on each
 /// read, so a record expires after `backDays` unread. The folder is separate from the image
 /// cache: Settings' "Clear Cache" does not touch it. The actor keeps file access off the main
-/// actor.
+/// actor. One file holds a show whatever the language; the record names the language of its text.
 actor AiringTimelineCache {
     static let shared = AiringTimelineCache()
 
     /// Bump when `AiringTimelineShowRecord` changes shape; old files then miss and expire.
-    private static let formatVersion = 1
+    private static let formatVersion = 2
 
     private let storage: DiskStorage.Backend<AiringTimelineShowRecord>?
     private var lastSweep: Date?
@@ -31,22 +31,28 @@ actor AiringTimelineCache {
             directory.appendingPathComponent("AiringTimeline", isDirectory: true)
         }
         storage = try? DiskStorage.Backend(config: config)
+        #if DEBUG
+            // Starts from an empty cache, to check the first-load skeleton and animation.
+            if ProcessInfo.processInfo.arguments.contains("-airing-timeline-reset-cache") {
+                try? storage?.removeAll()
+            }
+        #endif
     }
 
-    func records(seriesIDs: some Sequence<Int>, language: Language) -> [Int: AiringTimelineShowRecord] {
+    func records(seriesIDs: some Sequence<Int>) -> [Int: AiringTimelineShowRecord] {
         guard let storage else { return [:] }
         var result: [Int: AiringTimelineShowRecord] = [:]
         for seriesID in seriesIDs {
             // A record that no longer decodes counts as a miss.
-            if let record = try? storage.value(forKey: key(seriesID, language), extendingExpiration: .cacheTime) {
+            if let record = try? storage.value(forKey: key(seriesID), extendingExpiration: .cacheTime) {
                 result[seriesID] = record
             }
         }
         return result
     }
 
-    func save(_ record: AiringTimelineShowRecord, language: Language) {
-        try? storage?.store(value: record, forKey: key(record.seriesID, language), writeOptions: .atomic)
+    func save(_ record: AiringTimelineShowRecord) {
+        try? storage?.store(value: record, forKey: key(record.seriesID), writeOptions: .atomic)
     }
 
     /// Removes expired and over-limit files at most once a day.
@@ -57,8 +63,8 @@ actor AiringTimelineCache {
         _ = try? storage.removeSizeExceededValues()
     }
 
-    private func key(_ seriesID: Int, _ language: Language) -> String {
-        "v\(Self.formatVersion)-\(seriesID)-\(language.rawValue)"
+    private func key(_ seriesID: Int) -> String {
+        "v\(Self.formatVersion)-\(seriesID)"
     }
 }
 

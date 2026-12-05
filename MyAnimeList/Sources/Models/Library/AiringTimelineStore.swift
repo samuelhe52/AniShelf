@@ -32,19 +32,25 @@ final class AiringTimelineStore {
     @ObservationIgnored private var fetcher: InfoFetcher?
     @ObservationIgnored private var recordsContext: RecordsContext?
     @ObservationIgnored private var records: [Int: AiringTimelineShowRecord] = [:]
-    @ObservationIgnored private var tmdbInFlight: Set<Int> = []
+    /// The language each TMDb request asked for: a request in the language the user left does not
+    /// hold back one in the new language.
+    @ObservationIgnored private var tmdbInFlight: [Int: Language] = [:]
     @ObservationIgnored private var tvMazeInFlight: Set<Int> = []
     @ObservationIgnored private var failedSeries: Set<Int> = []
     @ObservationIgnored private var mappingRevisions: [Int: Int] = [:]
     @ObservationIgnored private var visibleDays: ClosedRange<Date>?
     @ObservationIgnored private var holdsFirstContent = false
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
+    /// Entry points that sent a request and have not returned. `isRefreshing` follows these, not
+    /// the requests, so it stays on through the gap between the TMDb and TVMaze passes.
+    @ObservationIgnored private var busyOperations: Set<UUID> = []
 
     private let cache = AiringTimelineCache.shared
     private let pacer = TVMazeRequestPacer()
 
+    /// Records belong to one fetcher (the TMDb key). A new language keeps them: the dates still
+    /// hold, and the records refetch for the text.
     private struct RecordsContext: Equatable {
-        let language: Language
         let fetcherID: ObjectIdentifier
     }
 
@@ -54,7 +60,9 @@ final class AiringTimelineStore {
 
     /// Shows cached rows at once, then refreshes stale shows and the shows in view.
     func open(query: AiringTimelineQuery, fetcher: InfoFetcher) async {
-        let context = RecordsContext(language: query.language, fetcherID: query.fetcherID)
+        let operation = UUID()
+        defer { endOperation(operation) }
+        let context = RecordsContext(fetcherID: query.fetcherID)
         if recordsContext != context {
             recordsContext = context
             records = [:]
@@ -67,60 +75,84 @@ final class AiringTimelineStore {
         let seriesIDs = Set(query.entriesBySeries.keys)
         let missing = seriesIDs.subtracting(records.keys)
         if !missing.isEmpty {
-            let loaded = await cache.records(seriesIDs: missing, language: query.language)
+            let loaded = await cache.records(seriesIDs: missing)
             guard self.query == query else { return }
             records.merge(loaded) { current, _ in current }
         }
-        // With nothing cached, a skeleton stays until the first TMDb pass ends, so rows do not
-        // stream in under the reader.
+        // With nothing cached, a skeleton stays until the TMDb pass and the TVMaze times in view
+        // are in, so rows neither stream in under the reader nor move to another day when a time
+        // lands. A slow TVMaze gets `firstContentTVMazeWait`, then rows show with spinners.
         holdsFirstContent = content == nil && !seriesIDs.isEmpty && !seriesIDs.contains { records[$0] != nil }
         rebuildNow()
 
-        await refreshTMDb(forcing: [])
+        await refreshTMDb(forcing: [], operation: operation)
         if holdsFirstContent {
-            holdsFirstContent = false
-            rebuildNow()
+            let preview = AiringTimelineBuilder.content(records: records, query: query, now: .now, pendingTVMaze: [])
+            let release = Task {
+                try? await Task.sleep(for: Self.firstContentTVMazeWait)
+                if !Task.isCancelled { releaseFirstContent() }
+            }
+            await loadTVMazeInView(force: false, content: preview, operation: operation)
+            release.cancel()
+            releaseFirstContent()
+        } else {
+            await loadTVMazeInView(force: false, operation: operation)
         }
-        await loadTVMazeInView(force: false)
+        endOperation(operation)
         await cache.sweepIfNeeded()
+    }
+
+    private static let firstContentTVMazeWait = Duration.seconds(3)
+
+    private func releaseFirstContent() {
+        guard holdsFirstContent else { return }
+        holdsFirstContent = false
+        rebuildNow()
     }
 
     /// The list reports the days on screen; shows with rows there get their TVMaze times.
     func setVisibleDays(_ days: ClosedRange<Date>) async {
         guard visibleDays != days else { return }
         visibleDays = days
-        await loadTVMazeInView(force: false)
+        let operation = UUID()
+        defer { endOperation(operation) }
+        await loadTVMazeInView(force: false, operation: operation)
     }
 
     /// Pull to refresh and Cmd-R: refetch the shows in view, whatever their age.
     func refresh() async {
+        let operation = UUID()
+        defer { endOperation(operation) }
+        // The button turns into a spinner at once, before any request leaves.
+        beginOperation(operation)
         let inView = seriesInView()
-        await refreshTMDb(forcing: inView)
-        await loadTVMazeInView(force: true)
+        await refreshTMDb(forcing: inView, operation: operation)
+        await loadTVMazeInView(force: true, operation: operation)
     }
 
     /// A replaced mapping must not leave the previous show's times on screen.
     func invalidateForMappingReplacement(seriesID: Int) {
         mappingRevisions[seriesID, default: 0] += 1
-        guard records[seriesID]?.tvMaze != nil, let language = recordsContext?.language else { return }
+        guard records[seriesID]?.tvMaze != nil else { return }
         records[seriesID]?.tvMaze = nil
         if let record = records[seriesID] {
-            Task { await cache.save(record, language: language) }
+            Task { await cache.save(record) }
         }
         scheduleRebuild()
     }
 
     // MARK: - TMDb
 
-    private func refreshTMDb(forcing: Set<Int>) async {
+    private func refreshTMDb(forcing: Set<Int>, operation: UUID) async {
         guard let query, let fetcher else { return }
         let now = Date.now
         let today = query.calendarToday
         let floor = TMDbCalendarDate(query.floorDay, in: query.calendar)
         let entries = query.entriesBySeries
         let targets = entries.keys.filter { seriesID in
-            guard !tmdbInFlight.contains(seriesID) else { return false }
-            return forcing.contains(seriesID) || records[seriesID]?.tmdbNeedsRefetch(now: now, today: today) ?? true
+            guard tmdbInFlight[seriesID] != query.language else { return false }
+            return forcing.contains(seriesID)
+                || records[seriesID]?.tmdbNeedsRefetch(now: now, today: today, language: query.language) ?? true
         }
         guard !targets.isEmpty else { return }
 
@@ -132,8 +164,8 @@ final class AiringTimelineStore {
                 ?? (entries[seriesID] ?? []).compactMap(\.entryType.seasonNumber).max().map { [$0] } ?? []
             return (seriesID, guess)
         }
-        tmdbInFlight.formUnion(targets)
-        updateActivity()
+        for seriesID in targets { tmdbInFlight[seriesID] = query.language }
+        beginOperation(operation)
         airingTimelineLogger.debug("Refreshing \(targets.count) TMDb records.")
 
         await withTaskGroup(of: (Int, AiringTimelineShowRecord?).self) { group in
@@ -141,24 +173,45 @@ final class AiringTimelineStore {
             func addNext() {
                 guard let (seriesID, guess) = pending.next() else { return }
                 group.addTask {
-                    let record = try? await loader.tmdbRecord(
-                        seriesID: seriesID, guessSeasons: guess, today: today, floor: floor, now: now
-                    )
-                    return (seriesID, record)
+                    do {
+                        let record = try await loader.tmdbRecord(
+                            seriesID: seriesID, guessSeasons: guess, today: today, floor: floor, now: now
+                        )
+                        return (seriesID, record)
+                    } catch {
+                        airingTimelineLogger.error(
+                            "TMDb record for series \(seriesID, privacy: .public) failed: \(error, privacy: .public)"
+                        )
+                        return (seriesID, nil)
+                    }
                 }
             }
             for _ in 0..<8 { addNext() }
             for await (seriesID, record) in group {
-                applyTMDb(record, seriesID: seriesID, context: RecordsContext(language: query.language, fetcherID: query.fetcherID))
+                applyTMDb(
+                    record, seriesID: seriesID, language: query.language,
+                    context: RecordsContext(fetcherID: query.fetcherID)
+                )
                 addNext()
             }
         }
     }
 
-    private func applyTMDb(_ record: AiringTimelineShowRecord?, seriesID: Int, context: RecordsContext) {
-        tmdbInFlight.remove(seriesID)
+    private func applyTMDb(
+        _ record: AiringTimelineShowRecord?, seriesID: Int, language: Language, context: RecordsContext
+    ) {
+        if tmdbInFlight[seriesID] == language { tmdbInFlight[seriesID] = nil }
         defer { updateActivity() }
         guard recordsContext == context else { return }
+        // The user left this language while the request ran; the new language's request is on
+        // its way. Keep the dates only if nothing else is there.
+        guard language == query?.language else {
+            if records[seriesID] == nil, let record {
+                records[seriesID] = record
+                scheduleRebuild()
+            }
+            return
+        }
         guard var record else {
             failedSeries.insert(seriesID)
             scheduleRebuild()
@@ -168,14 +221,15 @@ final class AiringTimelineStore {
         // The TVMaze part can have landed while TMDb was in flight.
         record.tvMaze = records[seriesID]?.tvMaze
         records[seriesID] = record
-        Task { await cache.save(record, language: context.language) }
+        Task { await cache.save(record) }
         scheduleRebuild()
     }
 
     // MARK: - TVMaze
 
-    private func loadTVMazeInView(force: Bool) async {
-        guard let query, let fetcher, let content, !holdsFirstContent else { return }
+    /// `content` is the held first content; otherwise the published one.
+    private func loadTVMazeInView(force: Bool, content: AiringTimelineContent? = nil, operation: UUID) async {
+        guard let query, let fetcher, let content = content ?? (holdsFirstContent ? nil : self.content) else { return }
         let inView = rowsInView(content)
         let mappingStore = TVMazeConfirmedMappingStore.shared
         var targets: [(seriesID: Int, entry: LibraryEntryIdentity, record: AiringTimelineShowRecord, savedID: Int?)] =
@@ -202,10 +256,10 @@ final class AiringTimelineStore {
         let resolver = TVMazeResolver()
         let pacer = pacer
         let floor = query.floorDay
-        let context = RecordsContext(language: query.language, fetcherID: query.fetcherID)
+        let context = RecordsContext(fetcherID: query.fetcherID)
         let revisions = mappingRevisions
         tvMazeInFlight.formUnion(targets.map(\.seriesID))
-        updateActivity()
+        beginOperation(operation)
         scheduleRebuild()
 
         await withTaskGroup(of: (Int, AiringTimelineShowRecord.TVMazePart?).self) { group in
@@ -213,11 +267,18 @@ final class AiringTimelineStore {
             func addNext() {
                 guard let target = pending.next() else { return }
                 group.addTask {
-                    let part = try? await loader.tvMazePart(
-                        entry: target.entry, record: target.record, savedShowID: target.savedID,
-                        resolver: resolver, pacer: pacer, floor: floor, now: now
-                    )
-                    return (target.seriesID, part)
+                    do {
+                        let part = try await loader.tvMazePart(
+                            entry: target.entry, record: target.record, savedShowID: target.savedID,
+                            resolver: resolver, pacer: pacer, floor: floor, now: now
+                        )
+                        return (target.seriesID, part)
+                    } catch {
+                        airingTimelineLogger.error(
+                            "TVMaze times for series \(target.seriesID, privacy: .public) failed: \(error, privacy: .public)"
+                        )
+                        return (target.seriesID, nil)
+                    }
                 }
             }
             for _ in 0..<2 { addNext() }
@@ -243,7 +304,7 @@ final class AiringTimelineStore {
         failedSeries.remove(seriesID)
         record.tvMaze = part
         records[seriesID] = record
-        Task { await cache.save(record, language: context.language) }
+        Task { await cache.save(record) }
     }
 
     // MARK: - Content
@@ -252,7 +313,8 @@ final class AiringTimelineStore {
         let calendar = query?.calendar ?? .current
         let days =
             visibleDays
-            ?? content.today...calendar.date(byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: content.today)!
+            ?? content.today...calendar.date(
+                byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: content.today)!
         return content.days.filter { days.contains($0.date) }.flatMap(\.rows)
     }
 
@@ -261,8 +323,18 @@ final class AiringTimelineStore {
         return Set(rowsInView(content).map(\.seriesID))
     }
 
+    private func beginOperation(_ operation: UUID) {
+        busyOperations.insert(operation)
+        updateActivity()
+    }
+
+    private func endOperation(_ operation: UUID) {
+        guard busyOperations.remove(operation) != nil else { return }
+        updateActivity()
+    }
+
     private func updateActivity() {
-        let refreshing = !tmdbInFlight.isEmpty || !tvMazeInFlight.isEmpty
+        let refreshing = !busyOperations.isEmpty || !tmdbInFlight.isEmpty || !tvMazeInFlight.isEmpty
         if isRefreshing != refreshing { isRefreshing = refreshing }
     }
 
@@ -316,7 +388,8 @@ fileprivate struct AiringTimelineLoader: Sendable {
             episode.airDate.map { $0 >= floor } ?? false
         }
         return AiringTimelineShowRecord(
-            seriesID: seriesID, fetchedAt: now, details: details, seasonNumbers: needed, episodes: episodes
+            seriesID: seriesID, fetchedAt: now, details: details, seasonNumbers: needed, episodes: episodes,
+            languageCode: language.rawValue
         )
     }
 

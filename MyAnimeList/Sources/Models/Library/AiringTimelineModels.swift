@@ -97,6 +97,9 @@ struct AiringTimelineShowRecord: Codable, Sendable, Equatable {
     /// Dated episodes of those seasons, from the back limit on.
     let episodes: [TMDbNextEpisodeSchedule]
     var tvMaze: TVMazePart?
+    /// The `Language` raw value of the TMDb text. Dates do not depend on it, so a record in
+    /// another language still draws, and refetches.
+    var languageCode: String? = nil
 
     /// The season the next episode, an upcoming premiere, or the last episode belongs to.
     static func airingSeason(of schedule: TMDbSeriesBroadcastSchedule, today: TMDbCalendarDate) -> Int? {
@@ -127,7 +130,8 @@ struct AiringTimelineShowRecord: Codable, Sendable, Equatable {
             || details.schedule.seasonAirDates.values.contains { $0 >= today }
     }
 
-    func tmdbNeedsRefetch(now: Date, today: TMDbCalendarDate) -> Bool {
+    func tmdbNeedsRefetch(now: Date, today: TMDbCalendarDate, language: Language? = nil) -> Bool {
+        if let language, languageCode != language.rawValue { return true }
         let age = now.timeIntervalSince(fetchedAt)
         let maxAge =
             hasUpcomingDate(today: today)
@@ -310,7 +314,8 @@ enum AiringTimelineBuilder {
             return AiringTimelineDay(date: date, rows: sorted)
         }
 
-        let minimumLast = calendar.date(byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: query.today)!
+        let minimumLast = calendar.date(
+            byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: query.today)!
         let first = min(query.today, days.first?.date ?? query.today)
         let last = max(minimumLast, days.last?.date ?? minimumLast)
         var stripDays: [Date] = []
@@ -341,7 +346,8 @@ enum AiringTimelineBuilder {
         // The next episode keeps the reminder rule, including its "time unverified" flag.
         let availability = evidence.map { BroadcastAvailability(resolvedShow: show, tmdbEvidence: $0) }
         let findEvidence = show == nil && evidence?.basis != .recentEpisode ? evidence : nil
-        let nextKey = evidence?.basis == .nextEpisode ? schedule.nextEpisode.flatMap(AiringTimelineEpisodeKey.init) : nil
+        let nextKey =
+            evidence?.basis == .nextEpisode ? schedule.nextEpisode.flatMap(AiringTimelineEpisodeKey.init) : nil
         let pairs =
             show?.timeZone.map { timeZone in
                 AiringTimelinePairing.pair(
@@ -381,7 +387,10 @@ enum AiringTimelineBuilder {
                 kind = .expected(findEvidence)
             }
             let day = kind.exactTime.map(calendar.startOfDay(for:)) ?? tmdbDay
-            append(.init(seriesID: record.seriesID, entryID: entry(season: key.seasonNumber), day: day, episode: episode, kind: kind))
+            append(
+                .init(
+                    seriesID: record.seriesID, entryID: entry(season: key.seasonNumber), day: day, episode: episode,
+                    kind: kind))
         }
 
         // TMDb can lack the episode list (a premiere) or have cleared the next episode while
