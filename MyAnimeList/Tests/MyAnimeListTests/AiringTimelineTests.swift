@@ -135,6 +135,9 @@ struct AiringTimelineTests {
             ])
         // An exact row sits on its local day, after midnight included.
         #expect(rows[1].day == query.calendar.startOfDay(for: jst(6, 1)))
+        #expect(rows[1].day != tmdbOnly[1].day)
+        #expect(rows[1].id == tmdbOnly[1].id)
+        #expect(rows.filter { $0.id == tmdbOnly[1].id }.count == 1)
 
         // TMDb still names an aired episode next while TVMaze has moved on: its paired time wins.
         var aired = AiringTimelineShowRecord(

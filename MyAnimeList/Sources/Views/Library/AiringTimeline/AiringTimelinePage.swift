@@ -18,15 +18,27 @@ struct AiringTimelinePage: View {
     @State private var windowDate = Date.now
     @State private var timeZone = TimeZone.current
     @State private var scrollRequest: ScrollRequest?
-    @State private var highlightedDay: Date?
+    @State private var focus = AiringTimelineFocus()
     @State private var presentedEpisode: AiringTimelineRow?
     @State private var selection: AiringTimelineRow.ID?
 
-    private var query: AiringTimelineQuery {
+    /// Watching and plan-to-watch entries by identity. Rows read their entry here: a lookup
+    /// through the repository is a SwiftData fetch, once per row on each update.
+    private var candidateEntries: [LibraryEntryIdentity: AnimeEntry] {
+        Dictionary(
+            library.library.lazy
+                .filter { $0.watchStatus == .watching || $0.watchStatus == .planToWatch }
+                .map { ($0.libraryIdentity, $0) },
+            uniquingKeysWith: { first, second in
+                AnimeEntryDuplicateResolver.preferredEntry(from: [first, second]) ?? first
+            }
+        )
+    }
+
+    private func query(entries: [LibraryEntryIdentity: AnimeEntry]) -> AiringTimelineQuery {
         AiringTimelineQuery(
             candidates: Set(
-                library.library.lazy
-                    .filter { $0.watchStatus == .watching || $0.watchStatus == .planToWatch }
+                entries.values.lazy
                     .compactMap {
                         AiringTimelineQuery.candidate(
                             identity: $0.libraryIdentity, status: $0.watchStatus, seriesStatus: $0.detail?.status
@@ -39,13 +51,15 @@ struct AiringTimelinePage: View {
         )
     }
 
+    private var query: AiringTimelineQuery { query(entries: candidateEntries) }
+
     var body: some View {
-        let query = query
+        let entries = candidateEntries
+        let query = query(entries: entries)
         let today = query.today
         let content = timeline.content
         let days = content?.days ?? []
         let rows = days.flatMap(\.rows)
-        let focusDay = highlightedDay ?? today
 
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -59,7 +73,7 @@ struct AiringTimelinePage: View {
                     days: content?.stripDays ?? placeholderStripDays(from: today, calendar: query.calendar),
                     today: today,
                     populatedDays: Set(days.map(\.date)),
-                    highlightedDay: focusDay,
+                    focus: focus,
                     onSelect: requestScroll
                 )
                 #if os(macOS)
@@ -71,12 +85,15 @@ struct AiringTimelinePage: View {
 
                 AiringTimelineList(
                     days: days,
+                    entries: entries,
                     today: today,
+                    firstDay: query.calendar.date(byAdding: .day, value: -1, to: today)!,
+                    calendar: query.calendar,
                     isLoading: content == nil,
                     hasFailures: timeline.hasFailures,
                     selection: selection,
                     scrollRequest: scrollRequest,
-                    highlightedDay: $highlightedDay,
+                    focus: focus,
                     open: select,
                     refresh: { await refresh() }
                 )
@@ -145,14 +162,8 @@ struct AiringTimelinePage: View {
         .task(id: query) {
             await timeline.open(query: query, fetcher: library.infoFetcher)
         }
-        .task(id: focusDay) {
-            // Wait for scrolling to settle before asking for TVMaze times.
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            let calendar = query.calendar
-            let first = calendar.date(byAdding: .day, value: -1, to: focusDay)!
-            let last = calendar.date(byAdding: .day, value: 8, to: focusDay)!
-            await timeline.setVisibleDays(first...last)
+        .background {
+            AiringTimelineVisibleDaysLoader(focus: focus, today: today, calendar: query.calendar)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -213,8 +224,9 @@ struct AiringTimelinePage: View {
         scrollRequest = ScrollRequest(date: day)
     }
 
+    /// Days on both sides of today, so today is centered as it is once the range arrives.
     private func placeholderStripDays(from today: Date, calendar: Calendar) -> [Date] {
-        (0...AiringTimelinePolicy.minimumForwardDays).map { calendar.date(byAdding: .day, value: $0, to: today)! }
+        (-7...AiringTimelinePolicy.minimumForwardDays).map { calendar.date(byAdding: .day, value: $0, to: today)! }
     }
 
     private func updateWindow() {
@@ -261,6 +273,34 @@ struct AiringTimelinePage: View {
                 refresh: refresh
             )
         }
+    }
+}
+
+/// The day at the top of the list, which the strip highlights.
+///
+/// Only the strip and the TVMaze loader observe it, so scrolling leaves the page's query alone.
+@MainActor @Observable
+final class AiringTimelineFocus {
+    /// The highlighted day; nil means today.
+    var day: Date?
+}
+
+/// Asks for TVMaze times around the focused day, once scrolling settles.
+fileprivate struct AiringTimelineVisibleDaysLoader: View {
+    let focus: AiringTimelineFocus
+    let today: Date
+    let calendar: Calendar
+
+    var body: some View {
+        let focusDay = focus.day ?? today
+        Color.clear
+            .task(id: focusDay) {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                let first = calendar.date(byAdding: .day, value: -1, to: focusDay)!
+                let last = calendar.date(byAdding: .day, value: 8, to: focusDay)!
+                await AiringTimelineStore.shared.setVisibleDays(first...last)
+            }
     }
 }
 

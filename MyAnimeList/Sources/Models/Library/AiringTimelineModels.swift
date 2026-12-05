@@ -240,11 +240,10 @@ struct AiringTimelineRow: Identifiable, Equatable {
         }
     }
 
-    struct ID: Hashable {
+    struct ID: Hashable, Sendable {
         let seriesID: Int
         let seasonNumber: Int?
         let episodeNumber: Int?
-        let undatedEpisodeDay: Date?
     }
 
     let seriesID: Int
@@ -259,8 +258,7 @@ struct AiringTimelineRow: Identifiable, Equatable {
         ID(
             seriesID: seriesID,
             seasonNumber: episode?.seasonNumber,
-            episodeNumber: episode?.episodeNumber,
-            undatedEpisodeDay: episode?.episodeNumber == nil ? day : nil
+            episodeNumber: episode?.episodeNumber
         )
     }
 }
@@ -396,7 +394,8 @@ enum AiringTimelineBuilder {
         }
 
         // TMDb can lack the episode list (a premiere) or have cleared the next episode while
-        // TVMaze still lists it. The reminder rule still gives one row for the show.
+        // TVMaze still lists it. There is at most one unnumbered row per show, whose identity
+        // can therefore survive a change of date.
         if let kind = nextKind(), let evidence {
             let episode = evidence.basis == .nextEpisode ? schedule.nextEpisode : nil
             let day = kind.exactTime.map(calendar.startOfDay(for:)) ?? evidence.airDate.date(in: calendar)

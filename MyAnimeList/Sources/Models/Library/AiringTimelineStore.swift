@@ -117,6 +117,12 @@ final class AiringTimelineStore {
         let operation = UUID()
         defer { endOperation(operation) }
         await loadTVMazeInView(force: false, operation: operation)
+        // The caller shows these days next: their rows land now, not after the coalescing delay.
+        if rebuildTask != nil {
+            rebuildTask?.cancel()
+            rebuildTask = nil
+            rebuildNow()
+        }
     }
 
     /// Pull to refresh and Cmd-R: refetch the shows in view, whatever their age.
@@ -345,11 +351,12 @@ final class AiringTimelineStore {
         if isRefreshing != refreshing { isRefreshing = refreshing }
     }
 
-    /// Coalesces bursts of results into one animated change.
+    /// Coalesces bursts of results into one schedule update.
     private func scheduleRebuild() {
         guard rebuildTask == nil else { return }
         rebuildTask = Task {
             try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
             rebuildTask = nil
             rebuildNow()
         }
@@ -360,14 +367,15 @@ final class AiringTimelineStore {
         let next = AiringTimelineBuilder.content(
             records: records, query: query, now: .now, pendingTVMaze: tvMazeInFlight
         )
-        let failures = !failedSeries.isDisjoint(with: query.entriesBySeries.keys)
-        guard next != content || failures != hasFailures else { return }
-        let animates = content != nil
-        withAnimation(animates ? .smooth : nil) {
-            content = next
-            hasFailures = failures
-            revision &+= 1
+        if next != content {
+            // The first content lands at once, behind the skeleton's cross-fade.
+            withAnimation(content == nil ? nil : .smooth) {
+                content = next
+                revision &+= 1
+            }
         }
+        let failures = !failedSeries.isDisjoint(with: query.entriesBySeries.keys)
+        if failures != hasFailures { hasFailures = failures }
     }
 }
 

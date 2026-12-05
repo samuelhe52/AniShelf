@@ -12751,6 +12751,22 @@
         }
       }
     },
+    "Show Earlier Days" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前の日を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示更早的日期"
+          }
+        }
+      }
+    },
     "Show episode progress as a poster overlay in the library." : {
       "localizations" : {
         "ja" : {

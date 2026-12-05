@@ -12,51 +12,65 @@ struct AiringTimelineDayStrip: View {
     let days: [Date]
     let today: Date
     let populatedDays: Set<Date>
-    let highlightedDay: Date
+    let focus: AiringTimelineFocus
     let onSelect: (Date) -> Void
+
+    private var highlightedDay: Date { focus.day ?? today }
 
     /// Days fully on screen.
     @State private var visibleDays: [Date] = []
+    @State private var position = ScrollPosition(idType: Date.self)
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 4) {
-                    ForEach(days, id: \.self) { day in
-                        Button {
-                            onSelect(day)
-                        } label: {
-                            dayCell(day)
-                                #if os(macOS)
-                                    // A week fills the strip on the Mac's wider page.
-                                    .containerRelativeFrame(.horizontal, count: 7, spacing: 4)
-                                #endif
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month().day()))
-                        .accessibilityAddTraits(day == highlightedDay ? .isSelected : [])
-                        .id(day)
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 4) {
+                ForEach(days, id: \.self) { day in
+                    Button {
+                        onSelect(day)
+                    } label: {
+                        dayCell(day)
+                            #if os(macOS)
+                                // A week fills the strip on the Mac's wider page.
+                                .containerRelativeFrame(.horizontal, count: 7, spacing: 4)
+                            #endif
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide).month().day()))
+                    .accessibilityAddTraits(day == highlightedDay ? .isSelected : [])
+                    .id(day)
                 }
-                .scrollTargetLayout()
-                .padding(6)
             }
-            .scrollIndicators(.hidden)
-            #if os(macOS)
-                .scrollTargetBehavior(.viewAligned)
-            #endif
-            .fixedSize(horizontal: false, vertical: true)
-            .onScrollTargetVisibilityChange(idType: Date.self, threshold: 0.9) { visible in
-                visibleDays = visible
+            .scrollTargetLayout()
+            .padding(6)
+        }
+        // `.hidden` still shows the bar on a Mac with a mouse or "Show scroll bars: Always".
+        .scrollIndicators(.never)
+        #if os(macOS)
+            .scrollTargetBehavior(.viewAligned)
+        #endif
+        .fixedSize(horizontal: false, vertical: true)
+        .onScrollTargetVisibilityChange(idType: Date.self, threshold: 0.9) { visible in
+            visibleDays = visible
+        }
+        .scrollPosition($position, anchor: .center)
+        .onChange(of: days.first) {
+            // Days added in front keep the scroll offset, which then shows the range's start;
+            // the strip goes back to the day it centered, in the same update.
+            let centered =
+                visibleDays.isEmpty ? position.viewID(type: Date.self) : visibleDays.sorted()[visibleDays.count / 2]
+            guard let centered, days.contains(centered) else { return }
+            position.scrollTo(id: centered, anchor: .center)
+        }
+        .onChange(of: highlightedDay, initial: true) { old, day in
+            guard old != day, !visibleDays.isEmpty else {
+                position.scrollTo(id: day, anchor: .center)
+                return
             }
-            .onChange(of: highlightedDay, initial: true) { _, day in
-                withAnimation(.snappy) { proxy.scrollTo(day, anchor: .center) }
-            }
-            .task(id: days.first) {
-                // New days are not laid out until the next pass; a scroll in this one is lost.
-                try? await Task.sleep(for: .milliseconds(50))
-                proxy.scrollTo(highlightedDay, anchor: .center)
-            }
+            // The strip follows the list a week at a time: it moves only when the highlighted day
+            // leaves it, and then shows the days that follow it, or that lead up to it.
+            guard !visibleDays.contains(day) else { return }
+            let anchor: UnitPoint = day > visibleDays.max()! ? .leading : .trailing
+            withAnimation(.snappy) { position.scrollTo(id: day, anchor: anchor) }
         }
         .background(.regularMaterial, in: .rect(cornerRadius: 18))
     }
@@ -71,15 +85,16 @@ struct AiringTimelineDayStrip: View {
         let startsMonth =
             day == firstVisible
             || (Calendar.current.component(.day, from: day) == 1 && visibleDays.contains(day))
+        // Each part fades in place: these change in the same updates that add days or scroll the
+        // strip, where an animation keyed on a value also slid them from their old places.
         return VStack(spacing: 3) {
-            Group {
-                if startsMonth {
-                    Text(day, format: .dateTime.month(.abbreviated))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.tint)
-                } else {
-                    Text(day, format: .dateTime.weekday(.abbreviated))
-                }
+            ZStack {
+                Text(day, format: .dateTime.month(.abbreviated))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.tint)
+                    .animation(.smooth(duration: 0.25)) { $0.opacity(startsMonth ? 1 : 0) }
+                Text(day, format: .dateTime.weekday(.abbreviated))
+                    .animation(.smooth(duration: 0.25)) { $0.opacity(startsMonth ? 0 : 1) }
             }
             .font(.caption2)
             .lineLimit(1)
@@ -92,15 +107,15 @@ struct AiringTimelineDayStrip: View {
                     .font(.subheadline.weight(.semibold))
                 #endif
             Circle()
-                .fill(populated ? (day < today ? Color.secondary : Color.accentColor) : .clear)
+                .fill(day < today ? Color.secondary : Color.accentColor)
                 .frame(width: 4, height: 4)
+                .animation(.smooth) { $0.opacity(populated ? 1 : 0) }
         }
-        .foregroundStyle(populated || active ? .primary : .secondary)
+        .animation(.snappy) { $0.foregroundStyle(populated || active ? .primary : .secondary) }
         .frame(minWidth: 42, minHeight: 48)
         .background {
-            if active {
-                RoundedRectangle(cornerRadius: 12).fill(.background)
-            }
+            RoundedRectangle(cornerRadius: 12).fill(.background)
+                .animation(.snappy) { $0.opacity(active ? 1 : 0) }
         }
         .contentShape(.rect)
     }
@@ -108,77 +123,47 @@ struct AiringTimelineDayStrip: View {
 
 struct AiringTimelineList: View {
     let days: [AiringTimelineDay]
+    let entries: [LibraryEntryIdentity: AnimeEntry]
     let today: Date
+    /// The first day shown until the reader asks for earlier ones.
+    let firstDay: Date
+    let calendar: Calendar
     let isLoading: Bool
     let hasFailures: Bool
     let selection: AiringTimelineRow.ID?
     let scrollRequest: AiringTimelinePage.ScrollRequest?
-    @Binding var highlightedDay: Date?
+    let focus: AiringTimelineFocus
     let open: (AiringTimelineRow) -> Void
     let refresh: () async -> Void
 
-    @State private var scrollDay: Date?
-    @State private var handledScrollRequest: UUID?
-    @State private var viewportHeight: CGFloat = 0
+    @State private var isPlaced = false
 
     var body: some View {
-        ScrollView {
-            if days.isEmpty {
-                if isLoading {
-                    AiringTimelineSkeleton()
-                } else {
-                    stateContent
-                        .frame(maxWidth: .infinity, minHeight: viewportHeight)
-                }
-            } else {
-                if hasFailures {
-                    Label("Some airings couldn’t be loaded.", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 8)
-                }
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(days) { day in
-                        AiringTimelineDaySection(
-                            day: day, today: today, isFirst: day.id == days.first?.id, selection: selection, open: open
-                        )
-                        .frame(
-                            minHeight: day.id == days.last?.id ? max(0, viewportHeight - 10) : nil, alignment: .top
-                        )
-                        .id(day.id)
-                    }
-                }
-                .scrollTargetLayout()
-                #if os(macOS)
-                    .padding(.horizontal, 24)
-                #else
-                    .padding(.horizontal)
-                #endif
-                .padding(.vertical, 10)
+        ZStack(alignment: .top) {
+            if !days.isEmpty {
+                AiringTimelineSchedule(
+                    days: days, entries: entries, today: today, firstDay: firstDay, calendar: calendar,
+                    hasFailures: hasFailures,
+                    selection: selection, scrollRequest: scrollRequest, focus: focus, isPlaced: $isPlaced,
+                    open: open, refresh: refresh
+                )
+                .opacity(isPlaced ? 1 : 0)
+                .allowsHitTesting(isPlaced)
+                .accessibilityHidden(!isPlaced)
+            } else if !isLoading {
+                stateContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if isLoading || (!days.isEmpty && !isPlaced) {
+                AiringTimelineSkeleton()
+                    .transition(.opacity)
             }
         }
-        .preferredNavigationBarScrollEdgeEffect()
-        .onScrollGeometryChange(for: CGFloat.self, of: { $0.containerSize.height }) { _, height in
-            viewportHeight = height
+        // Top-aligned: centered, the skeleton moved up when the full-height list joined it.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onChange(of: days.isEmpty) { _, isEmpty in
+            if isEmpty { isPlaced = false }
         }
-        .scrollPosition(id: $scrollDay, anchor: .top)
-        .onChange(of: days.map(\.date), initial: true) { _, dates in
-            if let request = scrollRequest, request.id != handledScrollRequest, !dates.isEmpty {
-                handleScrollRequest(request)
-            } else if !dates.contains(scrollDay ?? .distantPast) {
-                scroll(to: today, animated: false)
-            }
-        }
-        .onChange(of: scrollRequest) { _, request in
-            if let request, !isLoading { handleScrollRequest(request) }
-        }
-        .onChange(of: scrollDay) { _, day in
-            if let day { highlightedDay = day }
-        }
-        #if os(iOS)
-            // Its own task: SwiftUI can cancel the refreshable's when the refresh control ends.
-            .refreshable { await Task { await refresh() }.value }
-        #endif
     }
 
     @ViewBuilder
@@ -193,29 +178,241 @@ struct AiringTimelineList: View {
             ContentUnavailableView("No Episodes in This Range", systemImage: "calendar.badge.clock")
         }
     }
+}
 
-    private func handleScrollRequest(_ request: AiringTimelinePage.ScrollRequest) {
-        handledScrollRequest = request.id
-        scroll(to: request.date, animated: true)
+fileprivate enum AiringTimelineListItem: Identifiable {
+    enum ID: Hashable, Sendable {
+        /// The "Show Earlier Days" row, first while earlier days remain.
+        case earlier
+        case header(Date)
+        case episode(AiringTimelineRow.ID)
     }
 
-    private func scroll(to date: Date, animated: Bool) {
-        guard let day = days.first(where: { $0.date >= date }) else { return }
-        highlightedDay = day.date
-        withAnimation(animated ? .snappy : nil) { scrollDay = day.date }
+    case earlier
+    case header(day: Date, count: Int, isFirst: Bool)
+    case episode(AiringTimelineRow, AnimeEntry)
+
+    var id: ID {
+        switch self {
+        case .earlier: .earlier
+        case .header(let day, _, _): .header(day)
+        case .episode(let row, _): .episode(row.id)
+        }
     }
 }
 
-fileprivate struct AiringTimelineDaySection: View {
-    @Environment(LibraryStore.self) private var library
-    let day: AiringTimelineDay
+/// The schedule from yesterday on. Earlier days come in only when the reader asks, so nothing
+/// above the top changes while the schedule loads and updates animate: a scroll view keeps its
+/// place through a change above the top only without an animation.
+fileprivate struct AiringTimelineSchedule: View {
+    let days: [AiringTimelineDay]
+    let entries: [LibraryEntryIdentity: AnimeEntry]
     let today: Date
-    let isFirst: Bool
+    let firstDay: Date
+    let calendar: Calendar
+    let hasFailures: Bool
     let selection: AiringTimelineRow.ID?
+    let scrollRequest: AiringTimelinePage.ScrollRequest?
+    let focus: AiringTimelineFocus
+    @Binding var isPlaced: Bool
     let open: (AiringTimelineRow) -> Void
+    let refresh: () async -> Void
+
+    @State private var position = ScrollPosition(idType: AiringTimelineListItem.ID.self)
+    @State private var followsScroll = false
+    /// The first day in the list once the reader has asked for earlier ones.
+    @State private var shownFrom: Date?
+    @State private var isLoadingHistory = false
+    /// The list fades out while history comes in and it moves to it.
+    @State private var isSwappingHistory = false
+
+    /// Days the reader asks for come in two weeks at a time: inserting all of the history took
+    /// SwiftUI about 150 ms.
+    private static let historyPage = 14
+
+    private var start: Date { shownFrom ?? firstDay }
+
+    private var items: [AiringTimelineListItem] {
+        var items: [AiringTimelineListItem] = []
+        func append(_ day: AiringTimelineDay) {
+            items.append(.header(day: day.date, count: day.rows.count, isFirst: items.isEmpty))
+            for row in day.rows {
+                guard let entry = entries[row.entryID] else { continue }
+                items.append(.episode(row, entry))
+            }
+        }
+        let start = start
+        if days.contains(where: { $0.date < start }) { items.append(.earlier) }
+        days.filter { $0.date >= start }.forEach(append)
+        return items
+    }
+
+    private var visibleDay: Date? {
+        switch position.viewID(type: AiringTimelineListItem.ID.self) {
+        case .header(let day): day
+        case .episode(let id): days.first { $0.rows.contains { $0.id == id } }?.date
+        case .earlier, nil: nil
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        GeometryReader { viewport in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(items) { item in
+                        VStack(alignment: .leading, spacing: 0) {
+                            switch item {
+                            case .earlier:
+                                earlierRow
+                            case .header(let day, let count, let isFirst):
+                                dayHeader(day, count: count, isFirst: isFirst)
+                            case .episode(let row, let entry):
+                                AiringTimelineListRow(
+                                    row: row, entry: entry, isSelected: row.id == selection, open: open
+                                )
+                                .equatable()
+                            }
+                        }
+                    }
+                }
+                .scrollTargetLayout()
+                #if os(macOS)
+                    .padding(.horizontal, 24)
+                #else
+                    .padding(.horizontal)
+                #endif
+                .padding(.bottom, 10)
+            }
+            .opacity(isSwappingHistory ? 0 : 1)
+            // Over the list, not in it: added above the first row, it pushed the list down.
+            .overlay(alignment: .top) {
+                if hasFailures {
+                    failureNotice
+                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+                }
+            }
+            .animation(.smooth, value: hasFailures)
+            .preferredNavigationBarScrollEdgeEffect()
+            // Allow the last header to reach the top without making it a viewport-sized item.
+            .contentMargins(.bottom, max(0, viewport.size.height - 60), for: .scrollContent)
+            .scrollPosition($position, anchor: .top)
+            // The schedule opens at its top; it fades in once it has a layout.
+            .onScrollGeometryChange(for: Bool.self, of: { $0.contentSize.height > 0 }) { _, hasContent in
+                guard hasContent, !isPlaced else { return }
+                withAnimation(.easeInOut(duration: 0.3)) { isPlaced = true }
+            }
+            .onChange(of: scrollRequest) { _, request in
+                guard isPlaced, let request else { return }
+                if request.date < start {
+                    showHistory(scrollingTo: request.date)
+                } else {
+                    scroll(to: request.date)
+                }
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { followsScroll = true }
+            }
+            .onChange(of: visibleDay) { _, day in
+                if followsScroll, let day { focus.day = day }
+            }
+            #if os(iOS)
+                // Its own task: SwiftUI can cancel the refreshable's when the refresh control ends.
+                .refreshable { await Task { await refresh() }.value }
+            #endif
+        }
+    }
+
+    private var failureNotice: some View {
+        Button {
+            Task { await refresh() }
+        } label: {
+            Label("Some airings couldn’t be loaded.", systemImage: "exclamationmark.triangle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.regularMaterial, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 6)
+        .accessibilityHint(Text("Try Again"))
+    }
+
+    /// Quiet on purpose: a footnote, not a call to action.
+    private var earlierRow: some View {
+        Button {
+            showHistory(scrollingTo: nil)
+        } label: {
+            ZStack {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.up")
+                        .imageScale(.small)
+                    Text("Show Earlier Days")
+                }
+                .animation(.smooth(duration: 0.2)) { $0.opacity(isLoadingHistory ? 0 : 1) }
+                ProgressView()
+                    .controlSize(.small)
+                    .animation(.smooth(duration: 0.2)) { $0.opacity(isLoadingHistory ? 1 : 0) }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, minHeight: 28)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(isLoadingHistory)
+        .padding(.top, 8)
+    }
+
+    /// Shows two more weeks, or the days from a week before `target`, and moves to the latest
+    /// of them or to `target`. Their TVMaze times load first, so they come in complete.
+    private func showHistory(scrollingTo target: Date?) {
+        let start = start
+        guard !isLoadingHistory, let latest = days.last(where: { $0.date < start })?.date else { return }
+        isLoadingHistory = true
+        let newStart =
+            target.map { calendar.date(byAdding: .day, value: -7, to: $0)! }
+            ?? calendar.date(byAdding: .day, value: -Self.historyPage, to: start)!
+        let destination = target ?? latest
+        let range =
+            calendar.date(byAdding: .day, value: -1, to: destination)!...calendar.date(
+                byAdding: .day, value: 8, to: destination)!
+        Task {
+            await AiringTimelineStore.shared.setVisibleDays(range)
+            // Days added above the top move the list unless they land without an animation, and
+            // an animated scroll to them in the same frame moved it anyway. So the list fades out,
+            // takes the days and moves to them unseen, then fades back in.
+            withAnimation(.easeIn(duration: 0.15)) {
+                isSwappingHistory = true
+            } completion: {
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    isLoadingHistory = false
+                    shownFrom = newStart
+                    scroll(to: destination, animated: false, from: newStart)
+                }
+                withAnimation(.easeOut(duration: 0.2)) { isSwappingHistory = false }
+            }
+        }
+    }
+
+    private func scroll(to date: Date, animated: Bool = true, from start: Date? = nil) {
+        let start = start ?? self.start
+        let shown = days.filter { $0.date >= start }
+        guard let day = shown.first(where: { $0.date >= date }) ?? shown.last else { return }
+        followsScroll = false
+        focus.day = day.date
+        let id = AiringTimelineListItem.ID.header(day.date)
+        if animated {
+            withAnimation(.snappy) { position.scrollTo(id: id, anchor: .top) }
+        } else {
+            position.scrollTo(id: id, anchor: .top)
+        }
+    }
+
+    private func dayHeader(_ day: Date, count: Int, isFirst: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             #if os(macOS)
                 if !isFirst {
                     Divider().padding(.bottom, 12)
@@ -223,65 +420,66 @@ fileprivate struct AiringTimelineDaySection: View {
             #endif
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Group {
-                    if day.date == today {
+                    if day == today {
                         Text("Today")
                     } else {
-                        Text(day.date, format: .dateTime.weekday(.wide))
+                        Text(day, format: .dateTime.weekday(.wide))
                     }
                 }
                 .font(.headline)
-                Text(day.date, format: .dateTime.month().day())
+                Text(day, format: .dateTime.month().day())
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 #if os(macOS)
                     Spacer(minLength: 8)
-                    Text("\(day.rows.count) episodes")
+                    Text("\(count) episodes")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                 #endif
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-
-            VStack(spacing: 0) {
-                ForEach(day.rows) { row in
-                    if let entry = library.repository.existingEntry(identity: row.entryID) {
-                        AiringTimelineListRow(
-                            row: row, entry: entry, isSelected: row.id == selection, open: { open(row) }
-                        )
-                    }
-                }
-            }
+            .padding(.bottom, 2)
         }
+        .padding(.top, isFirst ? 10 : 16)
     }
 }
 
-fileprivate struct AiringTimelineListRow: View {
+fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
     let row: AiringTimelineRow
     let entry: AnimeEntry
     let isSelected: Bool
-    let open: () -> Void
+    let open: (AiringTimelineRow) -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row && lhs.entry === rhs.entry && lhs.isSelected == rhs.isSelected
+    }
 
     private var hasReminder: Bool {
         AiringReminderCoordinator.shared.snapshot.subscription(for: entry.libraryIdentity.rawID) != nil
     }
 
     var body: some View {
-        Button(action: open) {
+        Button {
+            open(row)
+        } label: {
             HStack(spacing: 9) {
-                Group {
-                    if let time = row.kind.exactTime {
-                        Text(time, format: .dateTime.hour().minute())
-                            .transition(.blurReplace)
-                    } else if row.isTimePending {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .transition(.blurReplace)
-                    } else {
-                        Text(verbatim: "—")
-                            .accessibilityHidden(true)
-                            .transition(.blurReplace)
-                    }
+                // Every state stays in the row and fades: a view removed while its row moves
+                // is drawn where the row lands, ahead of it.
+                let time = row.kind.exactTime
+                ZStack(alignment: .trailing) {
+                    Text(time ?? AiringTimelineTimeTemplate.date, format: .dateTime.hour().minute())
+                        .contentTransition(.opacity)
+                        .animation(.smooth(duration: 0.25)) { $0.airingTimelineShown(time != nil) }
+                        .animation(.smooth(duration: 0.25), value: time)
+                    ProgressView()
+                        .controlSize(.mini)
+                        .animation(.smooth(duration: 0.25)) { $0.airingTimelineShown(time == nil && row.isTimePending) }
+                    Text(verbatim: "—")
+                        .animation(.smooth(duration: 0.25)) {
+                            $0.airingTimelineShown(time == nil && !row.isTimePending)
+                        }
+                        .accessibilityHidden(true)
                 }
                 .lineLimit(1)
                 .foregroundStyle(.secondary)
@@ -318,16 +516,11 @@ fileprivate struct AiringTimelineListRow: View {
                         if let number = row.episode?.episodeNumber {
                             Text("Episode \(number)")
                         }
-                        switch row.kind {
-                        case .exact(_, _, .disagrees):
-                            Text("Time Unverified").foregroundStyle(.orange)
-                        case .exact(_, let time, _):
-                            if time <= .now { Text("Aired") }
-                        case .expected:
-                            Text("Expected")
-                        case .aired:
-                            Text("Aired")
-                        }
+                        // One text whose words change, never one that comes or goes (see above).
+                        (status.map { Text($0) } ?? Text(verbatim: ""))
+                            .foregroundStyle(isUnverified ? Color.orange : Color.secondary)
+                            .contentTransition(.opacity)
+                            .animation(.smooth(duration: 0.25), value: status)
                     }
                     #if os(macOS)
                         .font(.subheadline)
@@ -357,17 +550,30 @@ fileprivate struct AiringTimelineListRow: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    @ViewBuilder
-    private var dot: some View {
+    private var isUnverified: Bool {
+        if case .exact(_, _, .disagrees) = row.kind { true } else { false }
+    }
+
+    private var status: LocalizedStringResource? {
         switch row.kind {
-        case .exact(_, let time, _) where time <= .now:
+        case .exact(_, _, .disagrees): "Time Unverified"
+        case .exact(_, let time, _): time <= .now ? "Aired" : nil
+        case .expected: "Expected"
+        case .aired: "Aired"
+        }
+    }
+
+    private var dot: some View {
+        let upcoming = row.kind.exactTime.map { $0 > .now } ?? false
+        let expected = if case .expected = row.kind { true } else { false }
+        return ZStack {
             Circle().fill(.tertiary)
-        case .exact:
+                .animation(.smooth(duration: 0.25)) { $0.opacity(!upcoming && !expected ? 1 : 0) }
             Circle().fill(Color.accentColor)
-        case .expected:
-            Circle().stroke(.secondary, style: StrokeStyle(lineWidth: 1, dash: [2, 1.5]))
-        case .aired:
-            Circle().fill(.tertiary)
+                .animation(.smooth(duration: 0.25)) { $0.opacity(upcoming ? 1 : 0) }
+            Circle()
+                .stroke(.secondary, style: StrokeStyle(lineWidth: 1, dash: [2, 1.5]))
+                .animation(.smooth(duration: 0.25)) { $0.opacity(expected ? 1 : 0) }
         }
     }
 }
@@ -437,6 +643,13 @@ fileprivate struct AiringTimelineSkeleton: View {
 }
 
 extension View {
+    /// One state of a row's part: it stays in the layout and blurs in or out.
+    fileprivate func airingTimelineShown(_ isShown: Bool) -> some View {
+        opacity(isShown ? 1 : 0)
+            .blur(radius: isShown ? 0 : 3)
+            .accessibilityHidden(!isShown)
+    }
+
     /// The row's time column: as wide as the locale's widest time ("22:58", "10:58 PM"), so the
     /// rows line up and a 12-hour time is never cut. Set the font outside, for both texts.
     fileprivate func airingTimelineTimeColumn() -> some View {
