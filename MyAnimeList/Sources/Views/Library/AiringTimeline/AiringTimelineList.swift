@@ -282,6 +282,12 @@ fileprivate struct AiringTimelineSchedule: View {
                     .padding(.horizontal)
                 #endif
                 .padding(.bottom, 10)
+                #if os(macOS)
+                    // Room for the last header to reach the top (see the content margin below).
+                    Color.clear
+                        .frame(height: max(0, viewport.size.height - 60))
+                        .accessibilityHidden(true)
+                #endif
             }
             .opacity(isSwappingHistory ? 0 : 1)
             // Over the list, not in it: added above the first row, it pushed the list down.
@@ -293,8 +299,12 @@ fileprivate struct AiringTimelineSchedule: View {
             }
             .animation(.smooth, value: hasFailures)
             .preferredNavigationBarScrollEdgeEffect()
-            // Allow the last header to reach the top without making it a viewport-sized item.
-            .contentMargins(.bottom, max(0, viewport.size.height - 60), for: .scrollContent)
+            #if os(iOS)
+                // Allow the last header to reach the top without making it a viewport-sized item.
+                // On the Mac, this margin stopped clicks from reaching the rows, so the space there
+                // is a view after the rows.
+                .contentMargins(.bottom, max(0, viewport.size.height - 60), for: .scrollContent)
+            #endif
             .scrollPosition($position, anchor: .top)
             // The schedule opens at its top; it fades in once it has a layout.
             .onScrollGeometryChange(for: Bool.self, of: { $0.contentSize.height > 0 }) { _, hasContent in
@@ -542,7 +552,11 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
             .contentShape(.rect)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.13))
+                    // Outset, so the highlight clears the time and poster without moving them out
+                    // of line with the day headers.
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(Color.accentColor.opacity(0.13))
+                        .padding(EdgeInsets(top: -2, leading: -10, bottom: -2, trailing: -2))
                 }
             }
         }
