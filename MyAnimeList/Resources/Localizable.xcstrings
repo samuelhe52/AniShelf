@@ -17764,6 +17764,22 @@
           }
         }
       }
+    },
+    "Show in Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリで表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在资料库中显示"
+          }
+        }
+      }
     }
   },
   "version" : "1.2"

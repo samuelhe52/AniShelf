@@ -45,7 +45,8 @@ changed frame:
 | `.inspectorColumnWidth` sits on the inspector's shared stack | Inside one of the two stacked pages, the column lost its minimum; content overflowed the 270 pt column and drew a stray line. |
 | Library commands stay published on the timeline without the library's selection | Add Anime, Find, the inspector toggle, and category and metadata commands work on both pages; entry commands and Select All are off on the timeline. |
 | On the Mac, a clear view after the rows replaces the bottom content margin | See Findings. |
-| The selected row's highlight is outset by 10 pt at the leading edge | Rows keep their alignment with the day headers. |
+| The selected row's highlight fits the row's height and is outset 10 pt on both sides; the day header has 6 pt below it, and the day strip's edges line up with the highlight's | A highlight outset vertically, under a header with 2 pt below it, touched the header. Rows keep their alignment with the day headers. |
+| On the Mac the card takes the library inspector's layout: the poster at 96 × 144 beside the episode, the show as a link to its library entry, the progress, and a standard Mark as Watched button, then grouped boxes with the inspector's 14 pt margins | Samuel found the iOS card odd in the inspector: a small poster row on top, a full-width button, and box padding unlike the boxes around it. iOS keeps its card. |
 
 ## Refs
 
@@ -55,6 +56,7 @@ changed frame:
 - `MyAnimeList/Sources/Mac/MacLibraryCommands.swift`
 - `MyAnimeList/Sources/Views/Library/AiringTimeline/AiringTimelinePage.swift`
 - `MyAnimeList/Sources/Views/Library/AiringTimeline/AiringTimelineList.swift`
+- `MyAnimeList/Sources/Views/Library/AiringTimeline/AiringTimelineEpisodeCard.swift`
 
 ## Validation
 
@@ -64,11 +66,12 @@ changed frame:
 - Debug Lab: mouse clicks select rows and update the card; no stray line in the
   inspector; the inspector keeps 400 pt on both pages; `>` shows the entry selected in
   the library with its details; Today scrolls the list; Escape on the timeline keeps the
-  library's selection.
+  library's selection. The Mac card: a selected aired episode shows Mark as Watched; the show
+  link opens the entry in the library, whose header lines up with the card's.
 - Not checked: Light mode, a second window, and the iOS sheet (its code changed only
   behind `#if os(macOS)` and in the selected-row highlight, which iOS never draws).
 
 ## Open questions
 
-- On two of about six Lab launches, the day strip opened a week early (Nov 26 – Dec 2 instead of
-  the week around today). Seen once before this change too; not investigated.
+- On three of about eight Lab launches, the day strip opened a week early (Nov 26 – Dec 2 instead
+  of the week around today, Dec 6). Seen once before this change too; not investigated.

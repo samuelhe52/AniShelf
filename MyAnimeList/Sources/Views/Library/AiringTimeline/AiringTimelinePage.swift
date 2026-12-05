@@ -86,11 +86,14 @@ struct AiringTimelinePage: View {
                 onSelect: requestScroll
             )
             #if os(macOS)
-                .padding(.horizontal, 20)
+                // In line with the selected row's highlight, below the list's 24 pt margins.
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
             #else
                 .padding(.horizontal)
+                .padding(.vertical, 8)
             #endif
-            .padding(.vertical, 8)
 
             AiringTimelineList(
                 days: days,

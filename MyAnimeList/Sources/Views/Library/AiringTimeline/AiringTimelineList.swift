@@ -449,7 +449,12 @@ fileprivate struct AiringTimelineSchedule: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            .padding(.bottom, 2)
+            #if os(macOS)
+                // Clears the selected row's highlight.
+                .padding(.bottom, 6)
+            #else
+                .padding(.bottom, 2)
+            #endif
         }
         .padding(.top, isFirst ? 10 : 16)
     }
@@ -547,16 +552,20 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                         .accessibilityHidden(true)
                 #endif
             }
-            .padding(.vertical, 6)
-            .padding(.trailing, 8)
+            #if os(macOS)
+                .padding(.vertical, 7)
+            #else
+                .padding(.vertical, 6)
+                .padding(.trailing, 8)
+            #endif
             .contentShape(.rect)
             .background {
+                // Only the Mac selects rows. The highlight is outset sideways, as far on both
+                // sides, so the time and the day count stay in line with the day headers.
                 if isSelected {
-                    // Outset, so the highlight clears the time and poster without moving them out
-                    // of line with the day headers.
-                    RoundedRectangle(cornerRadius: 10)
+                    RoundedRectangle(cornerRadius: 12)
                         .fill(Color.accentColor.opacity(0.13))
-                        .padding(EdgeInsets(top: -2, leading: -10, bottom: -2, trailing: -2))
+                        .padding(.horizontal, -10)
                 }
             }
         }

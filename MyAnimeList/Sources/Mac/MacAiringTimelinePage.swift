@@ -53,9 +53,11 @@
                             openEntry: { openEntry(entry) },
                             refresh: { await timeline.refresh() }
                         )
-                        // Flat grouped boxes, as in the library's inspector.
+                        // Flat grouped boxes and margins, as in the library's inspector.
                         .environment(\.popupPanelStyle, .grouped)
-                        .padding(16)
+                        .padding(.horizontal, 14)
+                        .padding(.top, 12)
+                        .padding(.bottom, 24)
                     }
                     .id(row.id)
                 } else {

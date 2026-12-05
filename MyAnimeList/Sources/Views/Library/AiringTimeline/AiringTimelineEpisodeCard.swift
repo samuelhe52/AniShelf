@@ -26,34 +26,50 @@ struct AiringTimelineEpisodeCard: View {
             let summary = progressSummary
             let aired = row.kind.isVerifiedAired(at: clock.date)
             let still = TMDbImage(path: row.episode?.stillPath, variant: .still)
-            VStack(alignment: .leading, spacing: 16) {
-                // The still leads when TMDb has one; the poster then stays out of the way.
-                if let still {
-                    AiringTimelineEpisodeStill(image: still)
-                }
-                VStack(alignment: .leading, spacing: 14) {
-                    AiringTimelineCardSeriesRow(
+            #if os(macOS)
+                // The library inspector's layout: a header with the poster and actions, then
+                // grouped boxes.
+                VStack(alignment: .leading, spacing: 12) {
+                    if let still {
+                        AiringTimelineEpisodeStill(image: still)
+                    }
+                    AiringTimelineMacHeader(
                         entry: entry, episode: row.episode, progress: summary, aired: aired,
                         showsPoster: still == nil, openEntry: openEntry
-                    )
-                    if let episode = row.episode {
-                        AiringTimelineEpisodeHeading(episode: episode, wide: wide)
+                    ) {
+                        if let action = watchedAction(aired: aired, progress: summary),
+                            let season = row.episode?.seasonNumber
+                        {
+                            watchedButton(action, season: season)
+                        }
                     }
+                    .padding(.bottom, 4)
+                    scheduleCard(now: clock.date, aired: aired, progress: summary)
+                    overviewCard
                 }
-                .padding(.horizontal, 4)
-                .padding(.bottom, 4)
-                scheduleCard(now: clock.date, aired: aired, progress: summary)
-                if let overview = row.episode?.overview {
-                    // Set as the entry page's Overview card.
-                    PopupSectionCard(EntryDetailL10n.overview, systemImage: "text.alignleft") {
-                        Text(overview)
-                            .font(.body)
-                            .lineSpacing(4)
-                            .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            #else
+                VStack(alignment: .leading, spacing: 16) {
+                    // The still leads when TMDb has one; the poster then stays out of the way.
+                    if let still {
+                        AiringTimelineEpisodeStill(image: still)
                     }
+                    VStack(alignment: .leading, spacing: 14) {
+                        AiringTimelineCardSeriesRow(
+                            entry: entry, episode: row.episode, progress: summary, aired: aired,
+                            showsPoster: still == nil, openEntry: openEntry
+                        )
+                        if let episode = row.episode {
+                            AiringTimelineEpisodeHeading(episode: episode, wide: wide)
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 4)
+                    scheduleCard(now: clock.date, aired: aired, progress: summary)
+                    overviewCard
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            #endif
         }
         .sheet(
             isPresented: Binding(
@@ -98,8 +114,31 @@ struct AiringTimelineEpisodeCard: View {
         }
     }
 
-    /// When the episode airs, the show's reminder, and the episode's progress: one card, as the
-    /// entry page's tracking card.
+    @ViewBuilder
+    private var overviewCard: some View {
+        if let overview = row.episode?.overview {
+            // Set as the entry page's Overview card.
+            PopupSectionCard(EntryDetailL10n.overview, systemImage: "text.alignleft") {
+                Text(overview)
+                    .font(.body)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func watchedAction(
+        aired: Bool, progress: AnimeEntryEpisodeProgressSummary?
+    ) -> AiringTimelineWatchedAction? {
+        guard aired, let episode = row.episode, let progress else { return nil }
+        return AiringTimelineWatchedAction(
+            entryType: entry.type, episode: episode,
+            current: progress.watchedThroughEpisode, limit: progress.episodeCount
+        )
+    }
+
+    /// When the episode airs and the show's reminder: one card, as the entry page's tracking
+    /// card. On iOS it also holds the episode's progress, which the Mac header holds.
     private func scheduleCard(
         now: Date, aired: Bool, progress: AnimeEntryEpisodeProgressSummary?
     ) -> some View {
@@ -116,13 +155,6 @@ struct AiringTimelineEpisodeCard: View {
                     validationModel = model
                 }
             } else { nil }
-        let watchedAction: AiringTimelineWatchedAction? =
-            if aired, let episode = row.episode, let progress {
-                AiringTimelineWatchedAction(
-                    entryType: entry.type, episode: episode,
-                    current: progress.watchedThroughEpisode, limit: progress.episodeCount
-                )
-            } else { nil }
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -130,7 +162,7 @@ struct AiringTimelineEpisodeCard: View {
                 AiringTimelineCardTime(row: row, now: now, findExactTime: findsExactTime)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 14)
+            .padding(.vertical, AiringTimelineCardMetrics.rowPadding)
 
             // A reminder belongs to the show, so aired episodes offer it too.
             if show != nil || hasReminder {
@@ -146,13 +178,17 @@ struct AiringTimelineEpisodeCard: View {
                 )
             }
 
-            if let watchedAction, let season = row.episode?.seasonNumber {
-                watchedButton(watchedAction, season: season)
-                    .padding(.top, 4)
-                    .padding(.bottom, 18)
-            }
+            #if os(iOS)
+                if let watchedAction = watchedAction(aired: aired, progress: progress),
+                    let season = row.episode?.seasonNumber
+                {
+                    watchedButton(watchedAction, season: season)
+                        .padding(.top, 4)
+                        .padding(.bottom, 18)
+                }
+            #endif
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, AiringTimelineCardMetrics.boxPadding)
         .popupGlassPanel(cornerRadius: 24)
     }
 
@@ -174,14 +210,14 @@ struct AiringTimelineEpisodeCard: View {
             } label: {
                 AiringTimelineWatchedLabel(title: EntryDetailL10n.markAsWatched, systemImage: "checkmark")
             }
-            .buttonStyle(EntryEpisodeProgressButtonStyle(tint: .accentColor))
+            .airingTimelineWatchedButtonStyle()
         case .undo(let episode):
             Button {
                 commit(episode, season: season)
             } label: {
                 AiringTimelineWatchedLabel(title: EntryDetailL10n.watched, systemImage: "checkmark.circle.fill")
             }
-            .buttonStyle(EntryEpisodeProgressButtonStyle(tint: .accentColor))
+            .airingTimelineWatchedButtonStyle()
             .accessibilityHint("Undo episode progress")
         case .watched:
             EmptyView()
@@ -195,15 +231,46 @@ struct AiringTimelineEpisodeCard: View {
     }
 }
 
+/// iOS sizes match the entry page's cards; the Mac's match its inspector's grouped boxes.
+fileprivate enum AiringTimelineCardMetrics {
+    #if os(macOS)
+        static let boxPadding: CGFloat = 12
+        static let rowPadding: CGFloat = 8
+    #else
+        static let boxPadding: CGFloat = 18
+        static let rowPadding: CGFloat = 14
+    #endif
+}
+
 fileprivate struct AiringTimelineWatchedLabel: View {
     let title: LocalizedStringResource
     let systemImage: String
 
     var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .contentShape(.rect)
+        #if os(macOS)
+            // A standard push button; the tint marks the glyph, as a bordered button's tint
+            // fills its bezel only while the window is key.
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: systemImage).foregroundStyle(.tint)
+            }
+        #else
+            Label(title, systemImage: systemImage)
+                .font(.body.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .contentShape(.rect)
+        #endif
+    }
+}
+
+extension View {
+    fileprivate func airingTimelineWatchedButtonStyle() -> some View {
+        #if os(macOS)
+            buttonStyle(.bordered).controlSize(.large)
+        #else
+            buttonStyle(EntryEpisodeProgressButtonStyle(tint: .accentColor))
+        #endif
     }
 }
 
@@ -219,53 +286,133 @@ fileprivate struct AiringTimelineCardIcon: View {
     }
 }
 
-/// The show this episode belongs to, and the user's progress. It opens the library entry.
-fileprivate struct AiringTimelineCardSeriesRow: View {
-    let entry: AnimeEntry
+#if os(iOS)
+    /// The show this episode belongs to, and the user's progress. It opens the library entry.
+    fileprivate struct AiringTimelineCardSeriesRow: View {
+        let entry: AnimeEntry
+        let episode: TMDbNextEpisodeSchedule?
+        let progress: AnimeEntryEpisodeProgressSummary?
+        let aired: Bool
+        let showsPoster: Bool
+        let openEntry: () -> Void
+
+        var body: some View {
+            Button(action: openEntry) {
+                HStack(spacing: 12) {
+                    if showsPoster {
+                        AiringTimelinePoster(entry: entry, width: 44, height: 62)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.parentSeriesEntry?.displayName ?? entry.displayName)
+                            .font(.subheadline.weight(.semibold))
+                            .multilineTextAlignment(.leading)
+                        AiringTimelineProgressText(episode: episode, progress: progress, aired: aired)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens library entry")
+        }
+    }
+#endif
+
+/// How far the user is, and how far behind this episode.
+fileprivate struct AiringTimelineProgressText: View {
     let episode: TMDbNextEpisodeSchedule?
     let progress: AnimeEntryEpisodeProgressSummary?
     let aired: Bool
-    let showsPoster: Bool
-    let openEntry: () -> Void
 
     var body: some View {
-        Button(action: openEntry) {
-            HStack(spacing: 12) {
-                if showsPoster {
-                    AiringTimelinePoster(entry: entry, width: 44, height: 62)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.parentSeriesEntry?.displayName ?? entry.displayName)
-                        .font(.subheadline.weight(.semibold))
-                        .multilineTextAlignment(.leading)
-                    if let progress, let number = episode?.episodeNumber {
-                        let watched = progress.watchedThroughEpisode
-                        // Before this episode airs, the card cannot tell whether the one before it has.
-                        let behind = aired ? max(0, number - watched) : 0
-                        Group {
-                            switch (watched, behind) {
-                            case (0, 0): Text("Not started")
-                            case (0, _): Text("Not started · \(behind) behind")
-                            case (_, 0): Text("Watched through \(watched)")
-                            default: Text("Watched through \(watched) · \(behind) behind")
-                            }
-                        }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+        if let progress, let number = episode?.episodeNumber {
+            let watched = progress.watchedThroughEpisode
+            // Before this episode airs, the card cannot tell whether the one before it has.
+            let behind = aired ? max(0, number - watched) : 0
+            switch (watched, behind) {
+            case (0, 0): Text("Not started")
+            case (0, _): Text("Not started · \(behind) behind")
+            case (_, 0): Text("Watched through \(watched)")
+            default: Text("Watched through \(watched) · \(behind) behind")
             }
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens library entry")
     }
 }
+
+#if os(macOS)
+    /// The library inspector's header for an episode: the poster, the episode as the title,
+    /// the show as a link to its library entry, the progress, and the actions.
+    fileprivate struct AiringTimelineMacHeader<Actions: View>: View {
+        let entry: AnimeEntry
+        let episode: TMDbNextEpisodeSchedule?
+        let progress: AnimeEntryEpisodeProgressSummary?
+        let aired: Bool
+        let showsPoster: Bool
+        let openEntry: () -> Void
+        @ViewBuilder let actions: Actions
+
+        private let posterSize = CGSize(width: 96, height: 144)
+
+        var body: some View {
+            HStack(alignment: .top, spacing: 14) {
+                if showsPoster {
+                    poster
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    if let episode {
+                        AiringTimelineEpisodeHeading(episode: episode, wide: false)
+                            .textSelection(.enabled)
+                    }
+                    Button(action: openEntry) {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(entry.parentSeriesEntry?.displayName ?? entry.displayName)
+                                .multilineTextAlignment(.leading)
+                            Image(systemName: "chevron.forward")
+                                .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.tint)
+                    .help("Show in Library")
+                    .accessibilityHint("Opens library entry")
+                    AiringTimelineProgressText(episode: episode, progress: progress, aired: aired)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    actions
+                }
+                .frame(maxWidth: .infinity, minHeight: showsPoster ? posterSize.height : nil, alignment: .topLeading)
+            }
+        }
+
+        /// Styled as `MacEntryDetailHeader`'s.
+        private var poster: some View {
+            KFImageView(
+                image: TMDbImage(path: entry.selectedPosterPath, variant: .posterThumbnail),
+                diskCacheExpiration: .longTerm
+            )
+            .scaledToFill()
+            .frame(width: posterSize.width, height: posterSize.height)
+            .background(.fill.tertiary)
+            .clipShape(.rect(cornerRadius: 8, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(.separator, lineWidth: 0.5)
+            }
+            .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+            .accessibilityHidden(true)
+        }
+    }
+#endif
 
 /// The episode is the subject of the card: its name is the largest text.
 fileprivate struct AiringTimelineEpisodeHeading: View {
@@ -338,7 +485,7 @@ fileprivate struct AiringTimelineReminderRow: View {
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }
-            .padding(.vertical, 14)
+            .padding(.vertical, AiringTimelineCardMetrics.rowPadding)
             .contentShape(.rect)
         }
         .menuStyle(.button)
@@ -446,7 +593,12 @@ fileprivate struct AiringTimelineEpisodeStill: View {
                 KFImageView(image: image, diskCacheExpiration: .transient)
                     .scaledToFill()
             }
-            .clipShape(.rect(cornerRadius: 12))
+            #if os(macOS)
+                // As the grouped boxes below it.
+                .clipShape(.rect(cornerRadius: 10))
+            #else
+                .clipShape(.rect(cornerRadius: 12))
+            #endif
             .accessibilityHidden(true)
     }
 }
