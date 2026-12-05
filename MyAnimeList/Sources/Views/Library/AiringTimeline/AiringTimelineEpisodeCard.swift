@@ -26,7 +26,7 @@ struct AiringTimelineEpisodeCard: View {
             let summary = progressSummary
             let aired = row.kind.isVerifiedAired(at: clock.date)
             let still = TMDbImage(path: row.episode?.stillPath, variant: .still)
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
                 // The still leads when TMDb has one; the poster then stays out of the way.
                 if let still {
                     AiringTimelineEpisodeStill(image: still)
@@ -40,20 +40,17 @@ struct AiringTimelineEpisodeCard: View {
                         AiringTimelineEpisodeHeading(episode: episode, wide: wide)
                     }
                 }
-                scheduleBlock(now: clock.date)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 4)
+                scheduleCard(now: clock.date, aired: aired, progress: summary)
                 if let overview = row.episode?.overview {
-                    Text(overview)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if aired, let episode = row.episode, let summary,
-                    let action = AiringTimelineWatchedAction(
-                        entryType: entry.type, episode: episode,
-                        current: summary.watchedThroughEpisode, limit: summary.episodeCount
-                    )
-                {
-                    watchedButton(action, season: episode.seasonNumber)
+                    // Set as the entry page's Overview card.
+                    PopupSectionCard(EntryDetailL10n.overview, systemImage: "text.alignleft") {
+                        Text(overview)
+                            .font(.body)
+                            .lineSpacing(4)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,8 +98,11 @@ struct AiringTimelineEpisodeCard: View {
         }
     }
 
-    /// When the episode airs, and the show's reminder: the two things that are about time.
-    private func scheduleBlock(now: Date) -> some View {
+    /// When the episode airs, the show's reminder, and the episode's progress: one card, as the
+    /// entry page's tracking card.
+    private func scheduleCard(
+        now: Date, aired: Bool, progress: AnimeEntryEpisodeProgressSummary?
+    ) -> some View {
         let show: TVMazeShow? =
             if case .exact(let show, _, _) = row.kind { show } else { nil }
         let hasReminder = airingReminders.snapshot.subscription(for: entry.libraryIdentity.rawID) != nil
@@ -116,6 +116,13 @@ struct AiringTimelineEpisodeCard: View {
                     validationModel = model
                 }
             } else { nil }
+        let watchedAction: AiringTimelineWatchedAction? =
+            if aired, let episode = row.episode, let progress {
+                AiringTimelineWatchedAction(
+                    entryType: entry.type, episode: episode,
+                    current: progress.watchedThroughEpisode, limit: progress.episodeCount
+                )
+            } else { nil }
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -123,11 +130,11 @@ struct AiringTimelineEpisodeCard: View {
                 AiringTimelineCardTime(row: row, now: now, findExactTime: findsExactTime)
                 Spacer(minLength: 0)
             }
-            .padding(14)
+            .padding(.vertical, 14)
 
             // A reminder belongs to the show, so aired episodes offer it too.
             if show != nil || hasReminder {
-                Divider().padding(.leading, 46)
+                Divider().padding(.leading, 32)
                 AiringTimelineReminderRow(
                     context: .init(
                         entryIdentity: entry.libraryIdentity,
@@ -138,8 +145,15 @@ struct AiringTimelineEpisodeCard: View {
                     onPresentTiming: { editingReminder = $0 }
                 )
             }
+
+            if let watchedAction, let season = row.episode?.seasonNumber {
+                watchedButton(watchedAction, season: season)
+                    .padding(.top, 4)
+                    .padding(.bottom, 18)
+            }
         }
-        .background(.fill.quaternary, in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 18)
+        .popupGlassPanel(cornerRadius: 24)
     }
 
     private var progressSummary: AnimeEntryEpisodeProgressSummary? {
@@ -324,7 +338,7 @@ fileprivate struct AiringTimelineReminderRow: View {
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }
-            .padding(14)
+            .padding(.vertical, 14)
             .contentShape(.rect)
         }
         .menuStyle(.button)

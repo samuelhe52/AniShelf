@@ -105,7 +105,9 @@ struct AiringTimelinePage: View {
                 Group {
                     if let row = rows.first(where: { $0.id == selection }) {
                         ScrollView {
+                            // Flat grouped boxes inside the floating card, as in the Mac inspector.
                             episodeCard(for: row, wide: false)
+                                .environment(\.popupPanelStyle, .grouped)
                                 .padding(20)
                                 .background(
                                     Color.platformSecondarySystemBackground, in: .rect(cornerRadius: 18)
@@ -195,6 +197,7 @@ struct AiringTimelinePage: View {
                     }
                 }
                 .presentationDetents([.fraction(0.75), .large])
+                .presentationBackground(Color.platformSystemGroupedBackground)
             }
         #else
             .focusedSceneValue(\.refreshAiringTimeline, macRefreshAction)
