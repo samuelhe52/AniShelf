@@ -13,14 +13,30 @@ struct AiringTimelinePage: View {
     @Environment(\.scenePhase) private var scenePhase
 
     let openEntry: (AnimeEntry) -> Void
+    #if os(macOS)
+        /// The row the window's inspector shows.
+        let macSelection: MacAiringTimelineSelection
+        /// The window keeps the page mounted while the library shows; only the shown page
+        /// contributes toolbar items and commands.
+        let isActive: Bool
+    #endif
 
     private let timeline = AiringTimelineStore.shared
     @State private var windowDate = Date.now
     @State private var timeZone = TimeZone.current
     @State private var scrollRequest: ScrollRequest?
     @State private var focus = AiringTimelineFocus()
-    @State private var presentedEpisode: AiringTimelineRow?
-    @State private var selection: AiringTimelineRow.ID?
+    #if os(iOS)
+        @State private var presentedEpisode: AiringTimelineRow?
+    #endif
+
+    private var selection: AiringTimelineRow.ID? {
+        #if os(macOS)
+            macSelection.rowID
+        #else
+            nil
+        #endif
+    }
 
     /// Watching and plan-to-watch entries by identity. Rows read their entry here: a lookup
     /// through the repository is a SwiftData fetch, once per row on each update.
@@ -61,91 +77,57 @@ struct AiringTimelinePage: View {
         let days = content?.days ?? []
         let rows = days.flatMap(\.rows)
 
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                #if os(macOS)
-                    AiringTimelineMacHeader(days: days, today: today, calendar: query.calendar)
-                        .padding(.horizontal, 24)
-                        .padding(.top, 18)
-                        .padding(.bottom, 6)
-                #endif
-                AiringTimelineDayStrip(
-                    days: content?.stripDays ?? placeholderStripDays(from: today, calendar: query.calendar),
-                    today: today,
-                    populatedDays: Set(days.map(\.date)),
-                    focus: focus,
-                    onSelect: requestScroll
-                )
-                #if os(macOS)
-                    .padding(.horizontal, 20)
-                #else
-                    .padding(.horizontal)
-                #endif
-                .padding(.vertical, 8)
-
-                AiringTimelineList(
-                    days: days,
-                    entries: entries,
-                    today: today,
-                    firstDay: query.calendar.date(byAdding: .day, value: -1, to: today)!,
-                    calendar: query.calendar,
-                    isLoading: content == nil,
-                    hasFailures: timeline.hasFailures,
-                    selection: selection,
-                    scrollRequest: scrollRequest,
-                    focus: focus,
-                    open: select,
-                    refresh: { await refresh() }
-                )
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
+        VStack(alignment: .leading, spacing: 0) {
+            AiringTimelineDayStrip(
+                days: content?.stripDays ?? placeholderStripDays(from: today, calendar: query.calendar),
+                today: today,
+                populatedDays: Set(days.map(\.date)),
+                focus: focus,
+                onSelect: requestScroll
+            )
             #if os(macOS)
-                // The episode floats as a card beside the list, as tall as its content.
-                Group {
-                    if let row = rows.first(where: { $0.id == selection }) {
-                        ScrollView {
-                            // Flat grouped boxes inside the floating card, as in the Mac inspector.
-                            episodeCard(for: row, wide: false)
-                                .environment(\.popupPanelStyle, .grouped)
-                                .padding(20)
-                                .background(
-                                    Color.platformSecondarySystemBackground, in: .rect(cornerRadius: 18)
-                                )
-                                .shadow(color: .black.opacity(0.08), radius: 14, y: 4)
-                                .padding(.vertical, 18)
-                                .padding(.trailing, 20)
-                        }
-                        .scrollIndicators(.automatic)
-                        .id(row.id)
-                    } else {
-                        ContentUnavailableView("No Episode Selected", systemImage: "calendar")
-                            .padding(.trailing, 20)
-                    }
-                }
-                .frame(width: 400)
+                .padding(.horizontal, 20)
+            #else
+                .padding(.horizontal)
             #endif
+            .padding(.vertical, 8)
+
+            AiringTimelineList(
+                days: days,
+                entries: entries,
+                today: today,
+                firstDay: query.calendar.date(byAdding: .day, value: -1, to: today)!,
+                calendar: query.calendar,
+                isLoading: content == nil,
+                hasFailures: timeline.hasFailures,
+                selection: selection,
+                scrollRequest: scrollRequest,
+                focus: focus,
+                open: select,
+                refresh: { await refresh() }
+            )
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(macOS)
+            // Opaque over the library page the window keeps beneath it.
             .background(Color.platformSystemBackground)
-        #endif
-        .navigationTitle("Recently Airing")
-        .inlineNavigationTitle()
-        #if os(macOS)
-            // The page draws its own large title; the window keeps this one for its menu.
-            .toolbar(removing: .title)
+        #else
+            // The Mac window titles the page, with the week's summary as its subtitle.
+            .navigationTitle("Recently Airing")
+            .inlineNavigationTitle()
         #endif
         .toolbar {
             #if os(macOS)
-                // Without a toolbar title, the items would sit at the leading edge.
-                ToolbarSpacer(.flexible)
+                // Hidden while the library shows, as the library's items are on the timeline.
                 ToolbarItem(placement: .primaryAction) {
                     Button("Today") { requestScroll(to: today) }
                 }
+                .hidden(!isActive)
                 ToolbarItem(placement: .primaryAction) {
                     Button("Refresh", systemImage: "arrow.clockwise", action: requestRefresh)
                         .disabled(timeline.isRefreshing)
                 }
+                .hidden(!isActive)
             #else
                 ToolbarItem(placement: .cancellationAction) {
                     AiringTimelineCloseButton()
@@ -200,13 +182,13 @@ struct AiringTimelinePage: View {
                 .presentationBackground(Color.platformSystemGroupedBackground)
             }
         #else
-            .focusedSceneValue(\.refreshAiringTimeline, macRefreshAction)
+            .focusedSceneValue(\.refreshAiringTimeline, isActive ? macRefreshAction : nil)
             .onChange(of: timeline.revision, initial: true) {
                 guard content != nil else { return }
                 if let selection {
-                    self.selection = refreshedRow(for: selection, in: rows)?.id
+                    macSelection.rowID = refreshedRow(for: selection, in: rows)?.id
                 } else {
-                    selection = (rows.first { !$0.kind.isAired(at: .now) } ?? rows.first)?.id
+                    macSelection.rowID = (rows.first { !$0.kind.isAired(at: .now) } ?? rows.first)?.id
                 }
             }
         #endif
@@ -243,7 +225,7 @@ struct AiringTimelinePage: View {
 
     private func select(_ row: AiringTimelineRow) {
         #if os(macOS)
-            selection = row.id
+            macSelection.rowID = row.id
         #else
             presentedEpisode = row
         #endif
@@ -265,18 +247,20 @@ struct AiringTimelinePage: View {
         await timeline.refresh()
     }
 
-    @ViewBuilder
-    private func episodeCard(for row: AiringTimelineRow, wide: Bool) -> some View {
-        if let entry = library.repository.existingEntry(identity: row.entryID) {
-            AiringTimelineEpisodeCard(
-                row: row,
-                entry: entry,
-                wide: wide,
-                openEntry: { openEntry(entry) },
-                refresh: refresh
-            )
+    #if os(iOS)
+        @ViewBuilder
+        private func episodeCard(for row: AiringTimelineRow, wide: Bool) -> some View {
+            if let entry = library.repository.existingEntry(identity: row.entryID) {
+                AiringTimelineEpisodeCard(
+                    row: row,
+                    entry: entry,
+                    wide: wide,
+                    openEntry: { openEntry(entry) },
+                    refresh: refresh
+                )
+            }
         }
-    }
+    #endif
 }
 
 /// The day at the top of the list, which the strip highlights.
@@ -357,37 +341,6 @@ fileprivate struct AiringTimelineVisibleDaysLoader: View {
                     ToolbarItem(placement: .cancellationAction) { AiringTimelineCloseButton() }
                 }
             }
-        }
-    }
-#endif
-
-#if os(macOS)
-    /// The Mac page's own title, with the coming week at a glance.
-    fileprivate struct AiringTimelineMacHeader: View {
-        let days: [AiringTimelineDay]
-        let today: Date
-        let calendar: Calendar
-
-        var body: some View {
-            let end = calendar.date(byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: today)!
-            let week = days.filter { $0.date >= today && $0.date <= end }
-            let shows = Set(week.flatMap(\.rows).map(\.seriesID)).count
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Recently Airing")
-                    .font(.largeTitle.bold())
-                HStack(spacing: 6) {
-                    Text("Next 7 Days")
-                    Text(verbatim: "·")
-                    // The range prints its ends as given: the last day's midnight, not the next one.
-                    Text(today..<end, format: .interval.month().day())
-                    Text(verbatim: "·")
-                    Text("\(shows) anime")
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
         }
     }
 #endif

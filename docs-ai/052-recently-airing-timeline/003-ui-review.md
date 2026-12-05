@@ -22,6 +22,9 @@
 
 ## Mac
 
+> The large title and the floating card were replaced on 2026-12-06; see
+> [004-mac-inspector-page.md](004-mac-inspector-page.md).
+
 | Choice | Reason and alternative |
 | --- | --- |
 | The page draws a large title with "Next 7 Days · date range · N anime"; the toolbar title goes | Taken from Samuel's prototype. Without the toolbar title, Today and Refresh need a flexible `ToolbarSpacer` to stay trailing. |

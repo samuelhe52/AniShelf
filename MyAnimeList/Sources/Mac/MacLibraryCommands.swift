@@ -17,6 +17,8 @@
     struct MacLibraryCommandActions {
         var addAnime: () -> Void
         var findInLibrary: () -> Void
+        /// The library page shows, not the timeline: browsing commands apply.
+        var isLibraryShown: Bool
         var viewStyle: Binding<LibraryViewStyle>
         var isInspectorPresented: Bool
         var toggleInspector: () -> Void
@@ -78,7 +80,7 @@
                     .disabled(library == nil)
                 Button("Select All Anime") { library?.selectAll() }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
-                    .disabled(library == nil)
+                    .disabled(library?.isLibraryShown != true)
                 Button("Deselect All") { library?.clearSelection() }
                     .disabled(library?.hasSelection != true)
             }

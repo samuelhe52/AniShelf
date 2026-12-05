@@ -56,6 +56,10 @@
         @State var showRefreshAllMetadataAlert = false
         /// The batch the Delete menu command asked to delete, awaiting confirmation.
         @State var pendingBatchDeletion: [AnimeEntry]?
+        /// The timeline's selected row, which the inspector shows while the timeline does.
+        @State var timelineSelection = MacAiringTimelineSelection()
+        /// Whether this window has shown the timeline, which then stays mounted.
+        @State var hasOpenedAiringTimeline = false
 
         @AppStorage(.libraryScoringEnabled) var scoringEnabled = true
         @AppStorage(.libraryLastInspectorDetailEntryIdentity)
@@ -75,26 +79,26 @@
             NavigationSplitView(columnVisibility: $sidebarVisibility) {
                 MacLibrarySidebar(openCategoryManager: openCategoryManager)
             } detail: {
-                if scope.showsAiringTimeline {
-                    MacAiringTimelinePage(openEntry: openDetails)
-                        .navigationSplitViewColumnWidth(min: 620, ideal: 900)
-                } else {
-                    // The inspector is attached to the library column inside the split view: attached
-                    // outside it, AppKit counted the inspector's width twice in the window's minimum.
-                    libraryBrowserStack
-                        .inspector(isPresented: $isInspectorShown) { inspector }
-                        .environment(selection)
-                        .environment(\.macLibraryInspectorLayout, inspectorLayout)
-                        .navigationSplitViewColumnWidth(min: 520, ideal: 900)
-                }
+                // The inspector is attached to the library column inside the split view: attached
+                // outside it, AppKit counted the inspector's width twice in the window's minimum.
+                libraryBrowserStack
+                    .inspector(isPresented: $isInspectorShown) { inspector }
+                    .environment(selection)
+                    .environment(\.macLibraryInspectorLayout, inspectorLayout)
+                    .navigationSplitViewColumnWidth(min: 520, ideal: 900)
             }
-            // Escape clears the selection from anywhere in the window. A focused field or open
-            // menu consumes Escape first.
-            .onExitCommand { selection.select([]) }
+            // Escape clears the selection from anywhere in the window, except under the timeline,
+            // which hides it. A focused field or open menu consumes Escape first.
+            .onExitCommand {
+                if !scope.showsAiringTimeline { selection.select([]) }
+            }
+            .onChange(of: scope.showsAiringTimeline) { _, shows in
+                if shows { hasOpenedAiringTimeline = true }
+            }
             .modifier(
                 MacLibrarySelectionObservers(
                     selection: selection,
-                    makeCommandActions: { scope.showsAiringTimeline ? nil : commandActions }
+                    makeCommandActions: { commandActions }
                 )
             )
             .modifier(
@@ -154,43 +158,64 @@
             )
         }
 
+        /// The library page, and the timeline over it once opened.
+        ///
+        /// Both stay mounted and the hidden one gives way, so switching rebuilds neither: rebuilding
+        /// the library's AppKit list, and adding or removing the inspector column, took about 300 ms.
         private var libraryBrowserStack: some View {
             let result = find.visibleResult(in: scope)
             let displayItems = result.items
+            let showsTimeline = scope.showsAiringTimeline
             return NavigationStack {
-                libraryPage(displayItems: displayItems, searchMatches: result.matches)
-                    .overlay {
-                        if !find.query.isEmpty, displayItems.isEmpty {
-                            ContentUnavailableView(
-                                "No Results",
-                                systemImage: "magnifyingglass",
-                                description: Text("Try a different search term"))
+                ZStack {
+                    libraryPage(displayItems: displayItems, searchMatches: result.matches)
+                        .overlay {
+                            if !find.query.isEmpty, displayItems.isEmpty {
+                                ContentUnavailableView(
+                                    "No Results",
+                                    systemImage: "magnifyingglass",
+                                    description: Text("Try a different search term"))
+                            }
                         }
-                    }
-                    .toolbar {
-                        MacLibraryToolbar(
-                            scope: scope,
-                            libraryViewStyle: libraryViewStyleBinding,
-                            scoringEnabled: scoringEnabled,
-                            addAnime: { openSearch(mode: .tmdb) }
+                        .macLibraryPageShown(!showsTimeline)
+                    if hasOpenedAiringTimeline || showsTimeline {
+                        MacAiringTimelinePage(
+                            selection: timelineSelection, isActive: showsTimeline, openEntry: openDetails
                         )
+                        .macLibraryPageShown(showsTimeline)
                     }
-                    .environment(actions)
-                    .modifier(MacLibraryFindField(find: find, isFocused: $isLibraryFindFocused))
-                    .navigationTitle(windowTitle)
-                    .modifier(MacLibrarySubtitle(selection: selection, visibleCount: displayItems.count))
-                    .animation(LibraryViewTransitions.libraryViewStyleAnimation(), value: libraryViewStyle)
-                    .sheet(isPresented: $showCategoryManager) {
-                        MacLibraryCategoryManagerSheet { id in scope.macLibraryScope = .category(id) }
-                            .presentationDetents([.medium, .large])
-                    }
-                    .libraryBrowseSearch(
-                        browse,
+                }
+                .toolbar {
+                    // Hidden, not removed: AppKit rebuilt the toolbar's item views on each switch.
+                    MacLibraryToolbar(
                         scope: scope,
-                        appReview: appReview,
-                        initialMode: searchInitialMode,
-                        reveal: revealSearchTarget
+                        libraryViewStyle: libraryViewStyleBinding,
+                        scoringEnabled: scoringEnabled,
+                        addAnime: { openSearch(mode: .tmdb) }
                     )
+                    .hidden(showsTimeline)
+                }
+                .environment(actions)
+                // Find stays on the timeline (a toolbar search field cannot be hidden); using it
+                // returns to the library.
+                .modifier(MacLibraryFindField(find: find, isFocused: $isLibraryFindFocused))
+                .navigationTitle(windowTitle)
+                .modifier(
+                    MacLibrarySubtitle(
+                        selection: selection, visibleCount: displayItems.count, showsAiringTimeline: showsTimeline)
+                )
+                .animation(LibraryViewTransitions.libraryViewStyleAnimation(), value: libraryViewStyle)
+                .sheet(isPresented: $showCategoryManager) {
+                    MacLibraryCategoryManagerSheet { id in scope.macLibraryScope = .category(id) }
+                        .presentationDetents([.medium, .large])
+                }
+                .libraryBrowseSearch(
+                    browse,
+                    scope: scope,
+                    appReview: appReview,
+                    initialMode: searchInitialMode,
+                    reveal: revealSearchTarget
+                )
             }
             // Find narrows the shared list per window, and saved or unsaved edits can change
             // what it matches, so prune against what this window shows, not the store's IDs.

@@ -222,3 +222,4 @@ link to this work.
 
 - Updated 2026-12-05: the data layer starts from gated library entries, keeps a 90-day disk cache, pairs TVMaze times by broadcast day, and scrolls over the whole known range; the history setting is gone. The Data flow, Cache, history and range text above is superseded — see [002-entry-driven-data.md](002-entry-driven-data.md)
 - Updated 2026-12-05: Today moved over the list, the episode card was reorganized, and the Mac page widened — see [003-ui-review.md](003-ui-review.md)
+- Updated 2026-12-06: on the Mac, the episode card moved into the library's inspector column, the library stays mounted under the timeline, and the page takes the window title. The Mac section's "fixed detail column" is superseded — see [004-mac-inspector-page.md](004-mac-inspector-page.md)

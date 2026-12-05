@@ -10,19 +10,32 @@
     import SwiftUI
 
     extension MacLibraryView {
-        /// The inspector's content, which follows this window's selection.
+        /// The inspector's content: this window's selection, or the timeline's episode.
+        ///
+        /// The library's inspector stays mounted under the episode, as its page does under the
+        /// timeline, and keeps the column's width and toggle.
         var inspector: some View {
-            MacLibraryInspector(
-                store: store,
-                selection: selection,
-                displayItems: visibleDisplayItems,
-                detailSessionStore: detailSessionStore,
-                editRequest: $editRequest,
-                scoringEnabled: scoringEnabled,
-                applyBatchAction: applyBatchAction,
-                deleteEntries: deleteEntries,
-                isPresented: $isInspectorShown
-            )
+            let showsTimeline = scope.showsAiringTimeline
+            return ZStack {
+                MacLibraryInspector(
+                    store: store,
+                    selection: selection,
+                    displayItems: visibleDisplayItems,
+                    detailSessionStore: detailSessionStore,
+                    editRequest: $editRequest,
+                    scoringEnabled: scoringEnabled,
+                    applyBatchAction: applyBatchAction,
+                    deleteEntries: deleteEntries,
+                    isPresented: $isInspectorShown
+                )
+                .macLibraryPageShown(!showsTimeline)
+                if showsTimeline || hasOpenedAiringTimeline {
+                    MacAiringTimelineInspector(selection: timelineSelection, openEntry: openDetails)
+                        .macLibraryPageShown(showsTimeline)
+                }
+            }
+            // On the stack, not one of its pages: inside one, the column lost its minimum.
+            .inspectorColumnWidth(min: 340, ideal: 400, max: 560)
         }
 
         var windowTitle: Text {
@@ -46,14 +59,23 @@
         }
 
         /// Reads the selection, so only call it from a view that depends on the selection.
+        ///
+        /// On the timeline, the library's selection stays out of the menus.
         var commandActions: MacLibraryCommandActions {
-            let selectionCount = selection.ids.count
+            let isLibraryShown = !scope.showsAiringTimeline
+            let selectionCount = isLibraryShown ? selection.ids.count : 0
             return MacLibraryCommandActions(
                 addAnime: { openSearch(mode: .tmdb) },
-                findInLibrary: { isLibraryFindFocused = true },
+                findInLibrary: {
+                    scope.showsAiringTimeline = false
+                    isLibraryFindFocused = true
+                },
+                isLibraryShown: isLibraryShown,
                 viewStyle: Binding(
                     get: { libraryViewStyle },
                     set: { style in
+                        // A view style is the library's: choosing one on the timeline shows it.
+                        scope.showsAiringTimeline = false
                         withAnimation(LibraryViewTransitions.libraryViewStyleAnimation()) {
                             libraryViewStyle = style
                         }
@@ -68,7 +90,8 @@
                 openCategoryManager: openCategoryManager,
                 refreshAllMetadata: { showRefreshAllMetadataAlert = true },
                 isRefreshingAllMetadata: store.isRefreshingAllMetadata,
-                targetEntry: selection.single.flatMap { store.repository.existingEntry(identity: $0) },
+                targetEntry: isLibraryShown
+                    ? selection.single.flatMap { store.repository.existingEntry(identity: $0) } : nil,
                 openDetails: openDetails,
                 editEntry: editDetails,
                 toggleFavorite: { entry in
@@ -97,7 +120,6 @@
         ///
         /// Scope and Find give way when they hide the entry.
         func revealInInspector(_ id: LibraryEntryIdentity) {
-            scope.showsAiringTimeline = false
             if !visibleDisplayItems.contains(where: { $0.id == id }) {
                 find.clear()
                 scope.leaveCategoryToReveal(id)
@@ -107,8 +129,9 @@
             browse.requestScroll(to: id)
         }
 
-        /// Makes an entry the selection and shows the inspector.
+        /// Makes an entry the selection and shows the inspector, on the library page.
         func showInInspector(_ id: LibraryEntryIdentity) {
+            scope.showsAiringTimeline = false
             selection.select([id])
             if !isInspectorShown {
                 withAnimation { isInspectorShown = true }
@@ -150,6 +173,8 @@
         /// Records that the user changed the Find text, after which restored text no longer applies.
         func findTextDidChange(_ text: String) {
             if text != lastAppliedFindText { findAcceptsRestoration = false }
+            // Find searches the library, so typing on the timeline shows the library.
+            if !text.isEmpty, scope.showsAiringTimeline { scope.showsAiringTimeline = false }
         }
 
         /// Restores this window's Find text and selection, falling back to the last-inspected
@@ -293,12 +318,26 @@
     struct MacLibrarySubtitle: ViewModifier {
         let selection: MacLibrarySelection
         let visibleCount: Int
+        let showsAiringTimeline: Bool
 
         func body(content: Content) -> some View {
+            // One modifier for both pages: branching on the page would rebuild the content.
             let selectedCount = selection.ids.count
             content.navigationSubtitle(
-                selectedCount > 1 ? Text("\(selectedCount) Selected") : Text("\(visibleCount) Anime")
+                showsAiringTimeline
+                    ? MacAiringTimelineSubtitle.summary
+                    : selectedCount > 1 ? Text("\(selectedCount) Selected") : Text("\(visibleCount) Anime")
             )
+        }
+    }
+
+    extension View {
+        /// Shows or hides one of a window's pages that stay mounted. A hidden page takes no
+        /// clicks and is gone from accessibility.
+        func macLibraryPageShown(_ isShown: Bool) -> some View {
+            opacity(isShown ? 1 : 0)
+                .allowsHitTesting(isShown)
+                .accessibilityHidden(!isShown)
         }
     }
 #endif
