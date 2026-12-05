@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implemented; amended by 002; Mac and iPad runtime unverified after 002 |
+| Status | Implemented; amended by 002 and 003; iPad runtime unverified |
 | Anchor date | 2026-12-05 |
 | Origin | Samuel, after reviewing the timeline part of external PR #33 (`davidch81-tech`, `feat/airing-timeline`); design accepted through an HTML plan review on 2026-12-05 |
 | Related | [006-broadcast-and-reminders](../006-broadcast-and-reminders/000-plan.md), [broadcast availability policy](../006-broadcast-and-reminders/broadcast-availability-policy.md), [051-rich-airing-notification](../051-rich-airing-notification/000-plan.md) |
@@ -221,3 +221,4 @@ link to this work.
 ## Amendments
 
 - Updated 2026-12-05: the data layer starts from gated library entries, keeps a 90-day disk cache, pairs TVMaze times by broadcast day, and scrolls over the whole known range; the history setting is gone. The Data flow, Cache, history and range text above is superseded — see [002-entry-driven-data.md](002-entry-driven-data.md)
+- Updated 2026-12-05: Today moved over the list, the episode card was reorganized, and the Mac page widened — see [003-ui-review.md](003-ui-review.md)

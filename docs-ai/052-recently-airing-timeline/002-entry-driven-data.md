@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implemented; Mac and iPad runtime unverified |
+| Status | Implemented; iPad runtime unverified (Mac checked with 003) |
 | Date | 2026-12-05 |
 | Origin | Samuel, after the first build; design accepted through an HTML plan review the same day (all four proposed defaults kept) |
 
