@@ -183,7 +183,7 @@ struct AiringTimelinePage: View {
                         .id(presentedEpisode.id)
                     }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.fraction(0.75), .large])
             }
         #else
             .focusedSceneValue(\.refreshAiringTimeline, macRefreshAction)
