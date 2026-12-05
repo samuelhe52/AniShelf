@@ -135,6 +135,21 @@ struct AiringTimelineTests {
             ])
         // An exact row sits on its local day, after midnight included.
         #expect(rows[1].day == query.calendar.startOfDay(for: jst(6, 1)))
+
+        // TMDb still names an aired episode next while TVMaze has moved on: its paired time wins.
+        var aired = AiringTimelineShowRecord(
+            seriesID: 40, fetchedAt: now,
+            details: .init(
+                schedule: .init(
+                    firstAirDate: nil, nextEpisode: episode(9, 5), lastEpisode: episode(8, 1), seasonAirDates: [:]),
+                externalIDs: .init(tvdbID: nil, imdbID: nil)
+            ),
+            seasonNumbers: [1],
+            episodes: [episode(8, 1), episode(9, 5), next]
+        )
+        aired.tvMaze = record.tvMaze
+        let airedRows = AiringTimelineBuilder.rows(for: aired, entries: [series], query: query, now: now)
+        #expect(airedRows[1].kind == .exact(show: show, airStamp: jst(6, 1), dateAssessment: .agrees))
     }
 
     @Test func rangeStopsAtTheBackLimitAndReachesAWeekAhead() throws {

@@ -377,10 +377,12 @@ enum AiringTimelineBuilder {
                 let key = AiringTimelineEpisodeKey(episode)
             else { continue }
             let kind: Kind
-            if key == nextKey, let next = nextKind() {
-                kind = next
-            } else if let show, let stamp = pairs[key] {
+            // A paired time wins over the next-episode rule: after an episode airs, TMDb can still
+            // name it next while TVMaze has moved on, and the rule then fell back to its TMDb date.
+            if let show, let stamp = pairs[key] {
                 kind = .exact(show: show, airStamp: stamp, dateAssessment: .agrees)
+            } else if key == nextKey, let next = nextKind() {
+                kind = next
             } else if date < today || (date == today && isAiredOnTMDb(episode, last: schedule.lastEpisode)) {
                 kind = .aired
             } else {
