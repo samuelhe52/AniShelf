@@ -176,7 +176,8 @@ struct AiringTimelineList: View {
             if let day { highlightedDay = day }
         }
         #if os(iOS)
-            .refreshable { await refresh() }
+            // Its own task: SwiftUI can cancel the refreshable's when the refresh control ends.
+            .refreshable { await Task { await refresh() }.value }
         #endif
     }
 

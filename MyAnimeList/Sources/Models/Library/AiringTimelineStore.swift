@@ -168,7 +168,9 @@ final class AiringTimelineStore {
         beginOperation(operation)
         airingTimelineLogger.debug("Refreshing \(targets.count) TMDb records.")
 
-        await withTaskGroup(of: (Int, AiringTimelineShowRecord?).self) { group in
+        // A cancelled request is not a failure: closing the page or an interrupted pull to
+        // refresh cancels them, and counting those showed the error after every pull.
+        await withTaskGroup(of: (Int, AiringTimelineShowRecord?, Bool).self) { group in
             var pending = jobs.makeIterator()
             func addNext() {
                 guard let (seriesID, guess) = pending.next() else { return }
@@ -177,20 +179,20 @@ final class AiringTimelineStore {
                         let record = try await loader.tmdbRecord(
                             seriesID: seriesID, guessSeasons: guess, today: today, floor: floor, now: now
                         )
-                        return (seriesID, record)
+                        return (seriesID, record, false)
                     } catch {
                         airingTimelineLogger.error(
                             "TMDb record for series \(seriesID, privacy: .public) failed: \(error, privacy: .public)"
                         )
-                        return (seriesID, nil)
+                        return (seriesID, nil, Task.isCancelled)
                     }
                 }
             }
             for _ in 0..<8 { addNext() }
-            for await (seriesID, record) in group {
+            for await (seriesID, record, cancelled) in group {
                 applyTMDb(
                     record, seriesID: seriesID, language: query.language,
-                    context: RecordsContext(fetcherID: query.fetcherID)
+                    context: RecordsContext(fetcherID: query.fetcherID), cancelled: cancelled
                 )
                 addNext()
             }
@@ -198,7 +200,8 @@ final class AiringTimelineStore {
     }
 
     private func applyTMDb(
-        _ record: AiringTimelineShowRecord?, seriesID: Int, language: Language, context: RecordsContext
+        _ record: AiringTimelineShowRecord?, seriesID: Int, language: Language, context: RecordsContext,
+        cancelled: Bool = false
     ) {
         if tmdbInFlight[seriesID] == language { tmdbInFlight[seriesID] = nil }
         defer { updateActivity() }
@@ -213,8 +216,10 @@ final class AiringTimelineStore {
             return
         }
         guard var record else {
-            failedSeries.insert(seriesID)
-            scheduleRebuild()
+            if !cancelled {
+                failedSeries.insert(seriesID)
+                scheduleRebuild()
+            }
             return
         }
         failedSeries.remove(seriesID)
@@ -262,7 +267,7 @@ final class AiringTimelineStore {
         beginOperation(operation)
         scheduleRebuild()
 
-        await withTaskGroup(of: (Int, AiringTimelineShowRecord.TVMazePart?).self) { group in
+        await withTaskGroup(of: (Int, AiringTimelineShowRecord.TVMazePart?, Bool).self) { group in
             var pending = targets.makeIterator()
             func addNext() {
                 guard let target = pending.next() else { return }
@@ -272,19 +277,21 @@ final class AiringTimelineStore {
                             entry: target.entry, record: target.record, savedShowID: target.savedID,
                             resolver: resolver, pacer: pacer, floor: floor, now: now
                         )
-                        return (target.seriesID, part)
+                        return (target.seriesID, part, false)
                     } catch {
                         airingTimelineLogger.error(
                             "TVMaze times for series \(target.seriesID, privacy: .public) failed: \(error, privacy: .public)"
                         )
-                        return (target.seriesID, nil)
+                        return (target.seriesID, nil, Task.isCancelled)
                     }
                 }
             }
             for _ in 0..<2 { addNext() }
-            for await (seriesID, part) in group {
+            for await (seriesID, part, cancelled) in group {
                 let current = mappingRevisions[seriesID, default: 0] == revisions[seriesID, default: 0]
-                applyTVMaze(current ? part : nil, seriesID: seriesID, context: context, failed: current && part == nil)
+                applyTVMaze(
+                    current ? part : nil, seriesID: seriesID, context: context,
+                    failed: current && part == nil && !cancelled)
                 addNext()
             }
         }
