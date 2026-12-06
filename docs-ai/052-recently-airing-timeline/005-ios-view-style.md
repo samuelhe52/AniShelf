@@ -19,7 +19,7 @@ the Mac stays as it is.
 | Today replaces the browse menu in the bottom bar's centre; Close is gone | Filters and sort do not apply to the timeline. Replaces 003's Today at the bottom trailing end. |
 | The category strip hides, and the timeline ignores categories | As in Gallery, and as the Mac timeline. |
 | "Open" on the episode card opens the entry after the card's sheet has gone | On iPhone the entry opens in a sheet of its own. |
-| On iPad the page is a 720 pt column, centred | The rows keep their iPhone sizes; the sheet had about this width. |
+| On iPad the page fills the window | It first was a centred 720 pt column, the sheet's width. Since `4a009ceb` the card opens in the inspector column beside the page at regular width ([006](006-episode-in-detail-host.md)). |
 
 Rejected: Recently Airing paired with View Style at the bottom leading end. The bar
 put any second bottom-bar item beside Search, even inside one `ToolbarItemGroup`.
