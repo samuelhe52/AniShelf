@@ -31,13 +31,10 @@ ways, the title and toolbar items, launching into the style, and opening an entr
 the episode card; Samuel checked the title animation. `make build-mac` passed. iPad
 and iPhone Duo were not run.
 
+The title behavior was revisited in [008-ios-title-transitions.md](008-ios-title-transitions.md).
+
 ## Open questions
 
-- On a style switch the new toolbar title flies in from the bar's top-left corner;
-  Samuel treats it as pre-existing and left it. `.geometryGroup()`, and clearing the
-  animation on the title with a fade transition that carries its own animation, did
-  not change it. Keeping both titles mounted and fading their opacity stopped it, but
-  the wider title then moved the shown one; that was rejected as a workaround.
 - The day strip sometimes opens off centre (for example on Nov 24 instead of today),
   including when the schedule is already loaded. Not diagnosed.
 

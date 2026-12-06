@@ -385,7 +385,6 @@ import SwiftUI
                 .environment(interaction.actions)
                 .navigationTitle("")
                 .inlineNavigationTitle()
-                .animation(libraryViewStyleAnimation, value: libraryViewStyle)
                 .onChange(of: showsCategoryStrip) {
                     if !showsCategoryStrip { isReorderingCategories = false }
                 }
