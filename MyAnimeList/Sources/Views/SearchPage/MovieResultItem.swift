@@ -15,7 +15,7 @@ struct MovieResultItem: View {
 
     var body: some View {
         HStack {
-            KFImageView(url: movie.posterURL, diskCacheExpiration: .shortTerm)
+            KFImageView(image: movie.posterImage(.posterThumbnail), diskCacheExpiration: .shortTerm)
                 .scaledToFit()
                 .clipShape(.rect(cornerRadius: 6))
                 .frame(width: 60, height: 90)

@@ -137,9 +137,8 @@ struct PosterSlides: View {
         let aspectRatio = CGFloat(width) / CGFloat(max(height, 1))
 
         return KFImageView(
-            url: item.url,
-            animation: contentTransitionAnimation,
-            diskCacheExpiration: .shortTerm
+            sourceURL: item.url,
+            animation: contentTransitionAnimation
         )
         .aspectRatio(aspectRatio, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 15))

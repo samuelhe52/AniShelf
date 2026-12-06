@@ -49,9 +49,9 @@ import SwiftUI
                         transaction.animation = .smooth(duration: 0.3)
                     }
                     .padding(.horizontal, 14)
-                    .padding(.top, 6)
                     .padding(.bottom, 104)
                 }
+                .contentMargins(.top, 6, for: .scrollContent)
                 .onScrollTargetVisibilityChange(idType: LibraryEntryIdentity.self, threshold: 0.5) { ids in
                     visibleEntries.setVisible(ids, recordingInto: bookmark)
                 }

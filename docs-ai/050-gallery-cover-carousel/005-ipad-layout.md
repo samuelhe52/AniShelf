@@ -57,6 +57,7 @@ Claude Code diagnosed the problems from the recordings and the code. Codex
   400–520 pt. Before this threshold, every step of a drag started its own shift and glide,
   and the maintainer saw the carousel flicker while making the inspector narrower. Closing uses the same path in reverse: the column widens as
   the panel fades, and the carousel glides to the new center.
+  The scroll view itself now keeps the full window width; see [006](006-inspector-scroll-viewport.md).
 - **Pill fitted to the poster.** `AnimeEntryDates` gains an optional `maximumWidth`.
   The Gallery passes the centered card's width. `ViewThatFits` then tries, in order:
   full dates, numeric dates, and a compact numeric pill with tighter spacing that can

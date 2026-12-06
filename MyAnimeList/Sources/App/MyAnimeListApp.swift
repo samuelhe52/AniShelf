@@ -48,6 +48,7 @@ struct MyAnimeListApp: App {
         Language.followsSystemPreference()
 
     init() {
+        LibraryImageCacheService.configureCacheWrites()
         #if ANISHELF_LAB
             // Lab runs like a fixture launch: a local-only library, no sync, reminders, or prompts.
             let startup = StartupEnvironment(bootstrap: LabStartup.bootstrap(), isLibraryFixture: true)

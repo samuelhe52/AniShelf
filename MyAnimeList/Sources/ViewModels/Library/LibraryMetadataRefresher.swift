@@ -40,14 +40,12 @@ final class LibraryMetadataRefresher {
     }
 
     private let repository: LibraryRepository
-    private let longTermGalleryPosterCachingEnabled: Bool
     private let applyMetadataRefresh:
         ([LibraryMetadataRefreshUpdate], [LibraryMetadataRefreshParentUpdate]) async throws
             -> LibraryMetadataRefreshApplyResult
 
     init(
         repository: LibraryRepository,
-        longTermGalleryPosterCachingEnabled: Bool = false,
         applyMetadataRefresh:
             @escaping (
                 [LibraryMetadataRefreshUpdate],
@@ -55,7 +53,6 @@ final class LibraryMetadataRefresher {
             ) async throws -> LibraryMetadataRefreshApplyResult
     ) {
         self.repository = repository
-        self.longTermGalleryPosterCachingEnabled = longTermGalleryPosterCachingEnabled
         self.applyMetadataRefresh = applyMetadataRefresh
     }
 
@@ -223,8 +220,7 @@ final class LibraryMetadataRefresher {
         return LibraryImageCacheService.imagePrefetchTargets(
             posterPath: posterPath,
             backdropPath: update.info.backdropPath,
-            logoPath: update.info.logoPath,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
+            logoPath: update.info.logoPath
         )
     }
 

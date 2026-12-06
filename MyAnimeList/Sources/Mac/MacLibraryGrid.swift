@@ -57,11 +57,11 @@
                                 columnCount = $0
                             }
                             .padding(.horizontal, 14)
-                            .padding(.top, 6)
                             .padding(.bottom, 104)
                             .frame(width: max(0, viewport.size.width - inspectorInset))
                             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                         }
+                        .contentMargins(.top, 6, for: .scrollContent)
                         .frame(width: max(0, visibleViewport.size.width), alignment: .leading)
                         // Layout the grid at its destination, while the native safe area controls
                         // the visible scroll viewport. Do not animate either sizing proposal.

@@ -458,7 +458,6 @@ struct LibraryProfileSettingsView: View {
         case .metadataImages:
             LibraryProfileMetadataImagesPage(
                 autoPrefetchImagesOnAddAndRestore: $store.autoPrefetchImagesOnAddAndRestore,
-                longTermGalleryPosterCachingEnabled: $store.longTermGalleryPosterCachingEnabled,
                 onChangeAPIKey: requestAPIKeySheet,
                 onCheckMetadataCacheSize: checkMetadataCacheSize,
                 onRefreshInfos: requestRefreshInfos,

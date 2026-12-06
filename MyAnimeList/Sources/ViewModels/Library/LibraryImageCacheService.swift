@@ -14,22 +14,18 @@ import SwiftUI
 enum LibraryImageCacheService {
     private static let prefetchDiskCacheExpiration: StorageExpiration = .longTerm
 
-    static func galleryPosterDiskCacheExpiration(
-        longTermCachingEnabled: Bool = false
-    ) -> StorageExpiration {
-        longTermCachingEnabled ? .longTerm : .shortTerm
+    /// Makes every cache write through `KingfisherManager.shared` use the library serializer.
+    /// Library prefetch serializes on its own and passes the same serializer.
+    static func configureCacheWrites() {
+        KingfisherManager.shared.defaultOptions.append(.cacheSerializer(DefaultCacheSerializer.library))
     }
 
     static func prefetchImages<C: Collection>(
         for entries: C,
-        longTermGalleryPosterCachingEnabled: Bool = false,
         reporter: LibraryRefreshReporter = .toast
     )
     where C.Element == AnimeEntry {
-        let targets = imagePrefetchTargets(
-            for: entries,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
-        )
+        let targets = imagePrefetchTargets(for: entries)
         Task {
             _ = await prefetchImageTargetsNow(
                 targets,
@@ -39,16 +35,46 @@ enum LibraryImageCacheService {
         }
     }
 
+    /// Gives the entries' cached list thumbnails the library's expiry.
+    ///
+    /// Search results write the same thumbnail entry with a one-day expiry. Prefetch extends it
+    /// too, but with automatic prefetch off nothing else would.
+    static func promoteCachedThumbnails<C: Collection>(for entries: C) where C.Element == AnimeEntry {
+        let thumbnails = entries.compactMap { TMDbImage(path: $0.selectedPosterPath, variant: .posterThumbnail) }
+        guard !thumbnails.isEmpty else { return }
+        Task {
+            for thumbnail in thumbnails {
+                await promoteCachedImage(forKey: thumbnail.url.cacheKey, processor: thumbnail.processor)
+            }
+        }
+    }
+
+    /// Whether the image is on disk, extending its expiry to `expiration` if it is.
+    ///
+    /// Kingfisher has no metadata-only touch; reading the entry is what moves its expiry.
+    @discardableResult
+    nonisolated static func promoteCachedImage(
+        forKey cacheKey: String,
+        processor: any ImageProcessor,
+        in cache: ImageCache = KingfisherManager.shared.cache,
+        expiration: StorageExpiration = .longTerm
+    ) async -> Bool {
+        let image = try? await cache.retrieveImageInDiskCache(
+            forKey: cacheKey,
+            options: [
+                .processor(processor),
+                .diskCacheAccessExtendingExpiration(.expirationTime(expiration))
+            ]
+        )
+        return image != nil
+    }
+
     @discardableResult
     static func prefetchImagesNow<C: Collection>(
         for entries: C,
-        longTermGalleryPosterCachingEnabled: Bool = false,
         reporter: LibraryRefreshReporter = .toast
     ) async -> LibraryRefreshCompletion where C.Element == AnimeEntry {
-        let targets = imagePrefetchTargets(
-            for: entries,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
-        )
+        let targets = imagePrefetchTargets(for: entries)
         return await prefetchImageTargetsNow(
             targets,
             diskCacheExpiration: prefetchDiskCacheExpiration,
@@ -59,13 +85,9 @@ enum LibraryImageCacheService {
     @discardableResult
     static func prefetchImagesForRefreshPhaseNow<C: Collection>(
         for entries: C,
-        longTermGalleryPosterCachingEnabled: Bool = false,
         reporter: LibraryRefreshReporter
     ) async -> LibraryRefreshCompletion where C.Element == AnimeEntry {
-        let targets = imagePrefetchTargets(
-            for: entries,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
-        )
+        let targets = imagePrefetchTargets(for: entries)
         return await prefetchImagePhaseTargetsNow(
             targets,
             diskCacheExpiration: prefetchDiskCacheExpiration,
@@ -174,31 +196,30 @@ enum LibraryImageCacheService {
     }
 
     static func imagePrefetchTargets<C: Collection>(
-        for entries: C,
-        longTermGalleryPosterCachingEnabled: Bool = false
+        for entries: C
     ) -> [TMDbImage]
     where C.Element == AnimeEntry {
         entries.flatMap { entry in
             Self.imagePrefetchTargets(
                 posterPath: entry.selectedPosterPath,
                 backdropPath: entry.backdropPath,
-                logoPath: entry.detail?.logoImagePath,
-                longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
+                logoPath: entry.detail?.logoImagePath
             )
         }
     }
 
     /// The library's images at the variants the library views display.
-    ///
-    /// The full-size poster is added only when long-term gallery poster caching is enabled.
     static func imagePrefetchTargets(
         posterPath: String?,
         backdropPath: String?,
-        logoPath: String?,
-        longTermGalleryPosterCachingEnabled: Bool = false
+        logoPath: String?
     ) -> [TMDbImage] {
-        let posterVariants: [TMDbImageVariant] =
-            longTermGalleryPosterCachingEnabled ? [.posterThumbnail, .posterFull] : [.posterThumbnail]
+        #if os(macOS)
+            // The Mac has no Gallery; its full-size poster only stands in for a missing backdrop.
+            let posterVariants: [TMDbImageVariant] = [.posterThumbnail]
+        #else
+            let posterVariants: [TMDbImageVariant] = [.posterThumbnail, .posterFull]
+        #endif
         return posterVariants.compactMap { TMDbImage(path: posterPath, variant: $0) }
             + [
                 TMDbImage(path: backdropPath, variant: .backdrop),
@@ -209,9 +230,10 @@ enum LibraryImageCacheService {
     /// Every Kingfisher cache entry the entry's images may occupy.
     static func relatedCacheKeys(for entry: AnimeEntry) -> Set<CachedImageKey> {
         // Either stored poster may have been displayed before the user changed their selection,
-        // at any poster variant or, for sharing, at its original size.
+        // at any poster variant or, for sharing and the poster picker, as a source.
         var images = Set([TMDbImage(path: entry.backdropPath, variant: .backdrop)].compactMap(\.self))
         var unprocessedURLs = Set<URL>()
+        var sourceURLs = Set<URL>()
         for posterPath in Set([entry.posterPath, entry.customPosterPath].compactMap(\.self)) {
             images.formUnion(
                 [TMDbImageVariant.posterThumbnail, .posterFull].compactMap {
@@ -219,7 +241,9 @@ enum LibraryImageCacheService {
                 }
             )
             if let originalURL = TMDbImageURLResolver.current.originalURL(for: posterPath, role: .poster) {
+                // Builds before 053 cached unprocessed originals under the plain URL key.
                 unprocessedURLs.insert(originalURL)
+                sourceURLs.insert(originalURL)
             }
         }
 
@@ -235,6 +259,7 @@ enum LibraryImageCacheService {
         unprocessedURLs.formUnion(images.map(\.url))
         return Set(images.map(CachedImageKey.init(image:)))
             .union(unprocessedURLs.map { CachedImageKey(url: $0, processorIdentifier: "") })
+            .union(sourceURLs.map(CachedImageKey.init(sourceURL:)))
     }
 
     static func removeCachedImages(_ keys: Set<CachedImageKey>) {
@@ -247,7 +272,7 @@ enum LibraryImageCacheService {
             for key in keys {
                 do {
                     try await cache.removeImage(
-                        forKey: key.url.cacheKey,
+                        forKey: key.cacheKey,
                         processorIdentifier: key.processorIdentifier
                     )
                     removedCount += 1
@@ -274,18 +299,26 @@ enum LibraryImageCacheService {
     }
 
     /// One Kingfisher cache entry: a URL's bitmap under a processor, or its unprocessed data
-    /// under the empty identifier.
+    /// under the empty identifier. Sources use `SourceImageCache`'s key for the same URL.
     struct CachedImageKey: Hashable, Sendable {
         let url: URL
+        let cacheKey: String
         let processorIdentifier: String
 
         init(url: URL, processorIdentifier: String) {
             self.url = url
+            self.cacheKey = url.cacheKey
             self.processorIdentifier = processorIdentifier
         }
 
         init(image: TMDbImage) {
             self.init(url: image.url, processorIdentifier: image.processor.identifier)
+        }
+
+        init(sourceURL: URL) {
+            self.url = sourceURL
+            self.cacheKey = SourceImageCache.cacheKey(for: sourceURL)
+            self.processorIdentifier = ""
         }
     }
 }
@@ -318,7 +351,7 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
     ) async -> Data? {
         await withCheckedContinuation { continuation in
             processingQueue.async {
-                let data = DefaultCacheSerializer.default.data(with: image, original: originalData)
+                let data = DefaultCacheSerializer.library.data(with: image, original: originalData)
                 continuation.resume(returning: data)
             }
         }
@@ -438,7 +471,7 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
                         reason: .cannotSerializeImage(
                             image: image,
                             original: originalData,
-                            serializer: DefaultCacheSerializer.default
+                            serializer: DefaultCacheSerializer.library
                         )
                     )
                 }
@@ -471,6 +504,12 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
         ) { group in
             for (variant, processor) in processors {
                 group.addTask {
+                    if variant == .posterThumbnail {
+                        // Search results write the same thumbnail with a one-day expiry.
+                        return await LibraryImageCacheService.promoteCachedImage(
+                            forKey: cacheKey, processor: processor, in: cache, expiration: diskCacheExpiration
+                        ) ? nil : (variant, processor)
+                    }
                     // Kingfisher's synchronous cache probe can hit disk on memory misses. Use its
                     // async variant so disk metadata checks run on Kingfisher's I/O queue instead
                     // of blocking Swift's cooperative executor.
