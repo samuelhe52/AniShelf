@@ -193,18 +193,33 @@ extension LibrarySyncCoordinator {
         forcedDomainsByIdentity: [LibraryEntryIdentity: Set<LibraryCloudSyncConflictDomain>] = [:],
         isUserRetry: Bool = false
     ) async throws -> SyncResult {
-        _ = try await pass.run(.hydrationApply, state: state, store: store) {
-            try await applyImportedChanges(
-                importBatch,
-                to: store,
-                forcedDomainsByIdentity: forcedDomainsByIdentity,
-                isBootstrap: pass.completedBootstrap,
-                isUserRetry: isUserRetry,
-                replaysPermanentFailures: pass.trigger == .manualRetry,
-                checkCancellation: pass.checkCancellation
-            )
+        #if os(iOS)
+            let widgetRevision = store.widgetDataRevision
+        #endif
+        do {
+            _ = try await pass.run(.hydrationApply, state: state, store: store) {
+                try await applyImportedChanges(
+                    importBatch,
+                    to: store,
+                    forcedDomainsByIdentity: forcedDomainsByIdentity,
+                    isBootstrap: pass.completedBootstrap,
+                    isUserRetry: isUserRetry,
+                    replaysPermanentFailures: pass.trigger == .manualRetry,
+                    checkCancellation: pass.checkCancellation
+                )
+            }
+            applyImportedSettingsIfNeeded(importBatch.settingsSnapshot, to: store)
+        } catch {
+            #if os(iOS)
+                // Earlier import chunks can have committed before a later chunk failed.
+                await LibraryWidgetPublisher.shared.publishAfterSync(store, startingAt: widgetRevision)
+            #endif
+            throw error
         }
-        applyImportedSettingsIfNeeded(importBatch.settingsSnapshot, to: store)
+        #if os(iOS)
+            // Both a protected local flush and a silent push await this shared import path.
+            await LibraryWidgetPublisher.shared.publishAfterSync(store, startingAt: widgetRevision)
+        #endif
         try pass.checkCancellation()
 
         try await pass.run(.tokenCommit, state: state, store: store) {

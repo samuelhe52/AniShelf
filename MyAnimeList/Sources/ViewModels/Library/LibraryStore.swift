@@ -55,7 +55,7 @@ class LibraryStore {
     private(set) var backgroundWriteRevision = 0
 
     #if os(iOS)
-        @ObservationIgnored private(set) var librarySaveRevision = 0
+        @ObservationIgnored private(set) var widgetDataRevision = 0
     #endif
 
     // MARK: - State
@@ -153,6 +153,7 @@ class LibraryStore {
                 // A screen saver showing a category must empty when that category is deleted.
                 screenSaverPublisher?.libraryDidChange()
             #elseif os(iOS)
+                widgetDataRevision &+= 1
                 LibraryWidgetPublisher.shared.libraryDidChange(self)
             #endif
         }
@@ -160,6 +161,29 @@ class LibraryStore {
 
     #if os(iOS)
         private(set) var tracksEpisodeProgress = false
+
+        func recordWidgetEpisode(entryID: String, season: Int, episode: Int) throws {
+            // Match the episode shown by the widget so replaying a stale action cannot
+            // overwrite newer progress or apply to a different season.
+            guard preferences.load().tracksEpisodeProgress, !requiresDuplicateRepair,
+                let entry = library.first(where: { $0.libraryIdentity.rawID == entryID }),
+                entry.watchStatus == .watching,
+                let progress = LibraryWidgetPublisher.currentProgress(for: entry),
+                progress.seasonNumber == season,
+                episode > 0, progress.watchedThroughEpisode == episode - 1,
+                progress.episodeCount.map({ episode <= $0 }) ?? true
+            else { return }
+
+            let context = dataProvider.dataHandler.modelContext
+            if context.hasChanges { try repository.save() }
+            guard entry.updateEpisodeProgress(seasonNumber: season, watchedThroughEpisode: episode) else { return }
+            do {
+                try repository.save()
+            } catch {
+                context.rollback()
+                throw error
+            }
+        }
     #endif
 
     /// Whether the library already holds an entry, regardless of the active category or filters.
@@ -294,6 +318,7 @@ class LibraryStore {
         #if os(iOS)
             if tracksEpisodeProgress != snapshot.tracksEpisodeProgress {
                 tracksEpisodeProgress = snapshot.tracksEpisodeProgress
+                widgetDataRevision &+= 1
                 LibraryWidgetPublisher.shared.progressTrackingDidChange(self)
             }
         #endif
@@ -376,7 +401,7 @@ class LibraryStore {
             if changes.invalidatedAllIdentifiers || !changes.insertedIdentifiers.isEmpty
                 || !changes.updatedIdentifiers.isEmpty || !changes.deletedIdentifiers.isEmpty
             {
-                librarySaveRevision &+= 1
+                widgetDataRevision &+= 1
             }
         #endif
         let isBackgroundWrite =

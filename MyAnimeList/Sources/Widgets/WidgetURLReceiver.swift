@@ -6,16 +6,34 @@
 //
 
 #if os(iOS)
+    import AppIntents
     import SwiftUI
 
     struct WidgetURLReceiver: ViewModifier {
         @Environment(\.windowSceneIdentifier) private var sceneIdentifier
+        @State private var pendingRoute: WidgetRoute?
 
         func body(content: Content) -> some View {
-            content.onOpenURL { url in
-                guard let route = WidgetRoute(url: url) else { return }
-                WidgetRouteCoordinator.shared.receive(route, target: sceneIdentifier)
+            content
+                .handlesExternalEvents(preferring: [OpenWidgetTimelineIntent.sceneContentIdentifier], allowing: ["*"])
+                .onAppIntentExecution(OpenWidgetTimelineIntent.self) { _ in routeInScene(.timeline) }
+                .onOpenURL { url in
+                    guard let route = WidgetRoute(url: url) else { return }
+                    routeInScene(route)
+                }
+                .onChange(of: sceneIdentifier) {
+                    if let pendingRoute { routeInScene(pendingRoute) }
+                }
+        }
+
+        private func routeInScene(_ route: WidgetRoute) {
+            guard let sceneIdentifier else {
+                // A cold launch may deliver the event before the window probe registers this scene.
+                pendingRoute = route
+                return
             }
+            pendingRoute = nil
+            WidgetRouteCoordinator.shared.receive(route, target: sceneIdentifier)
         }
     }
 

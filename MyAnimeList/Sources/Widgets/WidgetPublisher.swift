@@ -57,6 +57,11 @@
         let kinds: Set<WidgetSnapshotKind>
         let shelfFilters: Set<ShelfWidgetFilter>
 
+        init(kinds: Set<WidgetSnapshotKind>, shelfFilters: Set<ShelfWidgetFilter> = []) {
+            self.kinds = kinds
+            self.shelfFilters = shelfFilters
+        }
+
         init(_ widgets: [WidgetInfo]) {
             kinds = Set(widgets.compactMap { WidgetSnapshotKind(rawValue: $0.kind) })
             shelfFilters = Set(
@@ -68,15 +73,59 @@
 
     actor WidgetPublisher {
         static let shared = WidgetPublisher()
+        private static let shelfArtworkRetryWindow: TimeInterval = 6 * 3_600
+
+        struct PreparedArtwork: Sendable {
+            var images: [String: Data] = [:]
+            var permanentlyUnavailable: Set<String> = []
+        }
+
+        typealias ArtworkPreparation = @Sendable (Set<TMDbImage>, [String: WidgetPosterSize]) async -> PreparedArtwork
+
+        struct LibraryRevision: Equatable, Sendable {
+            let store: ObjectIdentifier
+            let number: Int
+        }
+
+        struct LibraryPublication: Sendable {
+            let revision: LibraryRevision
+            let shelf: ShelfWidgetProjection?
+            let preparesArtwork: Bool
+            let onlyIfUnpublished: Bool
+        }
+
         private let logger = Logger(subsystem: .bundleIdentifier, category: "WidgetSnapshot")
+        private let prepareArtwork: ArtworkPreparation
+        private let reload: @Sendable (WidgetSnapshotKind) -> Void
+        private let now: @Sendable () -> Date
         private var installedKinds = Set<WidgetSnapshotKind>()
         private var installedShelfFilters = Set<ShelfWidgetFilter>()
+        private var latestPublications: [WidgetSnapshotKind: UUID] = [:]
+        private var writtenRevisions: [WidgetSnapshotKind: LibraryRevision] = [:]
 
-        func updateInstallations(_ installations: WidgetInstallations) {
+        init(
+            prepareArtwork: @escaping ArtworkPreparation = WidgetPublisher.prepareImages,
+            reload: @escaping @Sendable (WidgetSnapshotKind) -> Void = {
+                WidgetCenter.shared.reloadTimelines(ofKind: $0.rawValue)
+            },
+            now: @escaping @Sendable () -> Date = { .now }
+        ) {
+            self.prepareArtwork = prepareArtwork
+            self.reload = reload
+            self.now = now
+        }
+
+        func updateInstallations(_ installations: WidgetInstallations, files: WidgetSnapshotFiles? = .shared) {
             guard !Task.isCancelled else { return }
+            if installedShelfFilters != installations.shelfFilters {
+                writtenRevisions[.fromYourShelf] = nil
+                latestPublications[.fromYourShelf] = nil
+            }
             installedKinds = installations.kinds
             installedShelfFilters = installations.shelfFilters
-            guard let files = WidgetSnapshotFiles.shared else { return }
+            latestPublications = latestPublications.filter { installedKinds.contains($0.key) }
+            writtenRevisions = writtenRevisions.filter { installedKinds.contains($0.key) }
+            guard let files else { return }
             do {
                 try WidgetSnapshotWriter(files: files).removeSnapshots(except: installedKinds)
             } catch {
@@ -84,29 +133,101 @@
             }
         }
 
-        func publish(_ snapshots: WidgetSnapshots, sources: Set<TMDbImage>, files: WidgetSnapshotFiles) async {
-            guard !Task.isCancelled, let updates = installedUpdates(snapshots) else { return }
+        func publish(
+            _ snapshots: WidgetSnapshots, sources: Set<TMDbImage>, files: WidgetSnapshotFiles,
+            library: LibraryPublication? = nil
+        ) async {
+            guard !Task.isCancelled else { return }
+            let writableKinds = installedKinds.filter { kind in
+                guard let library, let written = writtenRevisions[kind], written.store == library.revision.store else {
+                    return true
+                }
+                return library.onlyIfUnpublished
+                    ? library.revision.number > written.number
+                    : library.revision.number >= written.number
+            }
+
+            var updates = snapshots.keepingKinds(writableKinds)
+            var artwork = sources
+            var heldShelf: FromYourShelfSnapshot?
+            var rollovers = Set<ShelfWidgetFilter>()
+            if let library, let shelf = library.shelf, writableKinds.contains(.fromYourShelf) {
+                let previous = FromYourShelfSnapshot.read(from: files)
+                let filters = installedShelfFilters.union([.all])
+                let now = now()
+                let (snapshot, sources) = shelf.snapshot(
+                    filters: filters, previous: previous, now: now, preparesArtwork: library.preparesArtwork
+                )
+                updates.shelf = snapshot
+                artwork.formUnion(sources)
+                if let previous {
+                    rollovers = snapshot.rollingFilters(from: previous)
+                    if !rollovers.isEmpty {
+                        // Publish current metadata without advancing the cursor or dropping the page's artwork.
+                        heldShelf =
+                            shelf.snapshot(filters: filters, previous: previous, now: now, preparesArtwork: false).0
+                    }
+                }
+            }
+            guard !updates.kinds.isEmpty else { return }
+            let publication = UUID()
+            for kind in updates.kinds { latestPublications[kind] = publication }
             do {
                 let writer = WidgetSnapshotWriter(files: files)
-                let reload: (WidgetSnapshotKind) -> Void = { kind in
-                    WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue)
+                var residentUpdates = updates
+                if let heldShelf {
+                    residentUpdates.shelf = updates.shelf?.keepingPools(from: heldShelf, for: rollovers)
                 }
-                let candidates = sources.flatMap { source in
-                    WidgetPosterSize.allCases.map { $0.filename(for: source.url) }
+                let residentPlan = try writer.plan(residentUpdates, installedShelfFilters: installedShelfFilters)
+                try writer.write(residentPlan) { kind in
+                    if let library, residentUpdates.kinds.contains(kind) { writtenRevisions[kind] = library.revision }
+                    reload(kind)
                 }
+                if let library {
+                    for kind in residentUpdates.kinds { writtenRevisions[kind] = library.revision }
+                }
+                guard !artwork.isEmpty || !rollovers.isEmpty else { return }
+                let candidates = Set(
+                    artwork.flatMap { source in
+                        WidgetPosterSize.allCases.map { $0.filename(for: source.url) }
+                    })
                 let plan = try writer.plan(
-                    updates, installedShelfFilters: installedShelfFilters, availableArtwork: Set(candidates)
+                    updates, installedShelfFilters: installedShelfFilters, availableArtwork: candidates
                 )
-                // Publish the data and resident artwork promptly, even if an image download fails.
-                try writer.write(plan, onChange: reload)
-                guard !plan.artworkToPrepare.isEmpty else { return }
-                let images = await prepareImages(sources: sources, needed: plan.artworkToPrepare)
-                guard !Task.isCancelled, !images.isEmpty, let updates = installedUpdates(snapshots) else { return }
+                let prepared =
+                    plan.artworkToPrepare.isEmpty
+                    ? PreparedArtwork() : await prepareArtwork(artwork, plan.artworkToPrepare)
+                let images = prepared.images
+                guard !Task.isCancelled else { return }
+                let currentKinds = updates.kinds.filter { latestPublications[$0] == publication }
+                guard !currentKinds.isEmpty else { return }
 
-                // Another kind may have published while the images loaded. Allocate again against
-                // the latest snapshots and only stage prepared images that still have a place.
+                // Reallocate against the latest data after the download. Only this publication's
+                // still-current kinds can supply updates.
+                var currentUpdates = updates.keepingKinds(currentKinds)
+                var shelfChanged = false
+                if let nextShelf = currentUpdates.shelf, let heldShelf {
+                    let expected = try writer.plan(
+                        currentUpdates, installedShelfFilters: installedShelfFilters, availableArtwork: candidates
+                    )
+                    let unready = expected.unreadyShelfPages(
+                        rollovers, replacing: FromYourShelfSnapshot.read(from: files), with: nextShelf, images: images,
+                        permanentlyUnavailable: prepared.permanentlyUnavailable
+                    )
+                    let retryDate = now()
+                    let waiting = Set(
+                        heldShelf.pools.compactMap { pool -> ShelfWidgetFilter? in
+                            guard unready.contains(pool.filter) else { return nil }
+                            let elapsed = pool.rolloverRetryStartedAt.map { retryDate.timeIntervalSince($0) } ?? 0
+                            return elapsed < Self.shelfArtworkRetryWindow ? pool.filter : nil
+                        })
+                    let savedRetries = heldShelf.startingRolloverRetries(for: waiting, at: retryDate)
+                    currentUpdates.shelf = nextShelf.keepingPools(from: savedRetries, for: waiting)
+                    shelfChanged = currentUpdates.shelf != residentUpdates.shelf
+                }
+                guard shelfChanged || !images.isEmpty else { return }
                 let updatedPlan = try writer.plan(
-                    updates, installedShelfFilters: installedShelfFilters, availableArtwork: Set(images.keys)
+                    currentUpdates, installedShelfFilters: installedShelfFilters, availableArtwork: Set(images.keys)
                 )
                 try writer.write(updatedPlan, images: images, onChange: reload)
             } catch {
@@ -114,19 +235,10 @@
             }
         }
 
-        private func installedUpdates(_ snapshots: WidgetSnapshots) -> WidgetSnapshots? {
-            let updates = WidgetSnapshots(
-                upNext: installedKinds.contains(.upNext) ? snapshots.upNext : nil,
-                continueWatching: installedKinds.contains(.continueWatching) ? snapshots.continueWatching : nil,
-                shelf: installedKinds.contains(.fromYourShelf) ? snapshots.shelf : nil
-            )
-            return updates.upNext != nil || updates.continueWatching != nil || updates.shelf != nil ? updates : nil
-        }
-
-        private func prepareImages(
-            sources: Set<TMDbImage>, needed: [String: WidgetPosterSize]
-        ) async -> [String: Data] {
-            await withTaskGroup(of: [String: Data].self) { group in
+        private static func prepareImages(
+            _ sources: Set<TMDbImage>, _ needed: [String: WidgetPosterSize]
+        ) async -> PreparedArtwork {
+            await withTaskGroup(of: PreparedArtwork.self) { group in
                 var requests = sources.lazy.compactMap { source -> (TMDbImage, [WidgetPosterSize])? in
                     let sizes = WidgetPosterSize.allCases.filter { needed[$0.filename(for: source.url)] == $0 }
                     return sizes.isEmpty ? nil : (source, sizes)
@@ -134,21 +246,28 @@
                 func addNext() {
                     guard !Task.isCancelled, let (source, sizes) = requests.next() else { return }
                     group.addTask {
-                        guard
-                            let result = try? await KingfisherManager.shared.retrieveImage(
+                        do {
+                            let result = try await KingfisherManager.shared.retrieveImage(
                                 with: source.url, options: [.processor(source.processor), .scaleFactor(1)]
-                            ),
-                            !Task.isCancelled, let image = result.image.cgImage
-                        else { return [:] }
-                        var images: [String: Data] = [:]
-                        for size in sizes { images[size.filename(for: source.url)] = size.encode(image) }
-                        return images
+                            )
+                            guard !Task.isCancelled, let image = result.image.cgImage else { return .init() }
+                            var images: [String: Data] = [:]
+                            for size in sizes { images[size.filename(for: source.url)] = size.encode(image) }
+                            return .init(images: images)
+                        } catch let error as KingfisherError
+                            where error.isInvalidResponseStatusCode(404) || error.isInvalidResponseStatusCode(410)
+                        {
+                            return .init(permanentlyUnavailable: Set(sizes.map { $0.filename(for: source.url) }))
+                        } catch {
+                            return .init()
+                        }
                     }
                 }
                 for _ in 0..<4 { addNext() }
-                var prepared: [String: Data] = [:]
-                for await images in group {
-                    prepared.merge(images) { first, _ in first }
+                var prepared = PreparedArtwork()
+                for await result in group {
+                    prepared.images.merge(result.images) { first, _ in first }
+                    prepared.permanentlyUnavailable.formUnion(result.permanentlyUnavailable)
                     addNext()
                 }
                 return prepared

@@ -37,6 +37,23 @@ struct WidgetSnapshots: Sendable {
         )
     }
 
+    var kinds: Set<WidgetSnapshotKind> {
+        Set(
+            [
+                upNext == nil ? nil : .upNext,
+                continueWatching == nil ? nil : .continueWatching,
+                shelf == nil ? nil : .fromYourShelf
+            ].compactMap { $0 })
+    }
+
+    func keepingKinds(_ kinds: Set<WidgetSnapshotKind>) -> Self {
+        Self(
+            upNext: kinds.contains(.upNext) ? upNext : nil,
+            continueWatching: kinds.contains(.continueWatching) ? continueWatching : nil,
+            shelf: kinds.contains(.fromYourShelf) ? shelf : nil
+        )
+    }
+
     var imageFilenames: Set<String> {
         Set(
             [upNext?.imageFilenames, continueWatching?.imageFilenames, shelf?.imageFilenames].compactMap { $0 }.joined()
@@ -63,6 +80,27 @@ struct WidgetSnapshotWriter {
     struct Plan {
         let snapshots: WidgetSnapshots
         let artworkToPrepare: [String: WidgetPosterSize]
+
+        func unreadyShelfPages(
+            _ rollovers: Set<ShelfWidgetFilter>, replacing current: FromYourShelfSnapshot?,
+            with next: FromYourShelfSnapshot, images: [String: Data], permanentlyUnavailable: Set<String>
+        ) -> Set<ShelfWidgetFilter> {
+            rollovers.filter { filter in
+                let admitted = snapshots.shelf?.pools.first { $0.filter == filter }?.picks.compactMap(\.poster) ?? []
+                if admitted.contains(where: {
+                    artworkToPrepare[$0] != nil && images[$0] == nil && !permanentlyUnavailable.contains($0)
+                }) {
+                    return true
+                }
+                // A tight budget may admit no replacement artwork. Keep an illustrated page
+                // if the proposed page has posters that could be prepared on a later publish.
+                return admitted.isEmpty
+                    && (current?.pools.first { $0.filter == filter }?.picks.contains { $0.poster != nil } == true)
+                    && (next.pools.first { $0.filter == filter }?.picks.compactMap(\.poster).contains {
+                        !permanentlyUnavailable.contains($0)
+                    } == true)
+            }
+        }
     }
 
     func plan(
