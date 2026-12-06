@@ -374,7 +374,7 @@ fileprivate struct AiringTimelineSchedule: View {
         .padding(.top, 8)
     }
 
-    /// Shows two more weeks, or the days from a week before `target`, and moves to the latest
+    /// Shows two more weeks (more past a gap), or the days from a week before `target`, and moves to the latest
     /// of them or to `target`. Their TVMaze times load first, so they come in complete.
     private func showHistory(scrollingTo target: Date?) {
         let start = start
@@ -382,7 +382,11 @@ fileprivate struct AiringTimelineSchedule: View {
         isLoadingHistory = true
         let newStart =
             target.map { calendar.date(byAdding: .day, value: -7, to: $0)! }
-            ?? calendar.date(byAdding: .day, value: -Self.historyPage, to: start)!
+            // Past a gap, far enough back to show the latest earlier airing.
+            ?? min(
+                calendar.date(byAdding: .day, value: -Self.historyPage, to: start)!,
+                calendar.date(byAdding: .day, value: -7, to: latest)!
+            )
         let destination = target ?? latest
         let range =
             calendar.date(byAdding: .day, value: -1, to: destination)!...calendar.date(
