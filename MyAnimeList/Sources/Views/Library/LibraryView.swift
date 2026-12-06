@@ -482,7 +482,7 @@ import SwiftUI
                     AiringTimelinePage(
                         episodes: AiringTimelineEpisodePresenter(
                             rowID: interaction.presentedTimelineRowID,
-                            highlightsRow: detailHostPolicy.host == .inspector,
+                            highlightsRow: horizontalSizeClass == .regular,
                             isInspectorPresented: interaction.inspectorPresentation != nil,
                             present: presentTimelineEpisode,
                             retarget: { interaction.retargetTimelineEpisode(to: $0) }

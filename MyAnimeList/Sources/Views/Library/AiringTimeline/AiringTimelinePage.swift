@@ -65,7 +65,15 @@ struct AiringTimelinePage: View {
         #if os(macOS)
             selection.rowID
         #else
-            episodes.highlightsRow ? episodes.rowID : nil
+            highlightsRows ? episodes.rowID : nil
+        #endif
+    }
+
+    private var highlightsRows: Bool {
+        #if os(macOS)
+            true
+        #else
+            episodes.highlightsRow
         #endif
     }
 
@@ -105,6 +113,7 @@ struct AiringTimelinePage: View {
                 isLoading: content == nil,
                 hasFailures: timeline.hasFailures,
                 selection: highlightedRowID,
+                highlightsRows: highlightsRows,
                 scrollRequest: scrollRequest,
                 focus: focus,
                 open: select,
@@ -269,7 +278,9 @@ struct AiringTimelinePage: View {
     struct AiringTimelineEpisodePresenter {
         /// The row whose card the host presents.
         let rowID: AiringTimelineRow.ID?
-        /// Whether the list marks that row: in a sheet, the card covers the list.
+        /// Whether the list marks that row and a pressed one: only at regular width, where the
+        /// inspector is a column beside the list. A sheet, the app's or a natively adapted
+        /// inspector's, covers the list.
         let highlightsRow: Bool
         /// Whether the host's inspector column shows, with a card or an entry.
         let isInspectorPresented: Bool

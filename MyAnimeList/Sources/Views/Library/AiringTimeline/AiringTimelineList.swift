@@ -154,6 +154,9 @@ struct AiringTimelineList: View {
     let isLoading: Bool
     let hasFailures: Bool
     let selection: AiringTimelineRow.ID?
+    /// Whether rows mark the selection and a press: only beside an inspector column, as a sheet
+    /// covers the list.
+    let highlightsRows: Bool
     let scrollRequest: AiringTimelinePage.ScrollRequest?
     let focus: AiringTimelineFocus
     let open: (AiringTimelineRow) -> Void
@@ -167,7 +170,8 @@ struct AiringTimelineList: View {
                 AiringTimelineSchedule(
                     days: days, entries: entries, today: today, firstDay: firstDay, calendar: calendar,
                     hasFailures: hasFailures,
-                    selection: selection, scrollRequest: scrollRequest, focus: focus, isPlaced: $isPlaced,
+                    selection: selection, highlightsRows: highlightsRows, scrollRequest: scrollRequest,
+                    focus: focus, isPlaced: $isPlaced,
                     open: open, refresh: refresh
                 )
                 .opacity(isPlaced ? 1 : 0)
@@ -235,6 +239,7 @@ fileprivate struct AiringTimelineSchedule: View {
     let calendar: Calendar
     let hasFailures: Bool
     let selection: AiringTimelineRow.ID?
+    let highlightsRows: Bool
     let scrollRequest: AiringTimelinePage.ScrollRequest?
     let focus: AiringTimelineFocus
     @Binding var isPlaced: Bool
@@ -291,7 +296,8 @@ fileprivate struct AiringTimelineSchedule: View {
                                 dayHeader(day, count: count, isFirst: isFirst)
                             case .episode(let row, let entry):
                                 AiringTimelineListRow(
-                                    row: row, entry: entry, isSelected: row.id == selection, open: open
+                                    row: row, entry: entry, isSelected: row.id == selection,
+                                    highlights: highlightsRows, open: open
                                 )
                                 .equatable()
                             }
@@ -491,6 +497,7 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
     let row: AiringTimelineRow
     let entry: AnimeEntry
     let isSelected: Bool
+    let highlights: Bool
     let open: (AiringTimelineRow) -> Void
     /// Moves on when an upcoming exact time passes, so the dot and status turn to aired while the
     /// list stays open, as the episode card does.
@@ -498,6 +505,7 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.row == rhs.row && lhs.entry === rhs.entry && lhs.isSelected == rhs.isSelected
+            && lhs.highlights == rhs.highlights
     }
 
     private var hasReminder: Bool {
@@ -593,7 +601,7 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
             #endif
             .contentShape(.rect)
         }
-        .buttonStyle(AiringTimelineRowButtonStyle(isSelected: isSelected))
+        .buttonStyle(AiringTimelineRowButtonStyle(isSelected: isSelected, highlights: highlights))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: row.kind.exactTime) {
             now = .now
@@ -637,13 +645,10 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
 /// took the selection.
 fileprivate struct AiringTimelineRowButtonStyle: ButtonStyle {
     let isSelected: Bool
+    let highlights: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        #if os(iOS)
-            let showsHighlight = UIDevice.current.userInterfaceIdiom == .pad && (isSelected || configuration.isPressed)
-        #else
-            let showsHighlight = isSelected || configuration.isPressed
-        #endif
+        let showsHighlight = highlights && (isSelected || configuration.isPressed)
         return configuration.label
             .background {
                 // Outset sideways, as far on both sides, so the time and the day count stay in
