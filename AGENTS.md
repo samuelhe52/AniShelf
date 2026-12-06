@@ -8,7 +8,7 @@
 - Use a fixture library (`-library-fixture N`, the `make run-mac-fixture` default, or the benchmark targets) only for performance work or checks that truly need one, such as a specific library size.
 - Physical-device targets (`make run-device`, `make test`, `make test-app`, `make test-app-live-fetch`) run only when the user explicitly asks. If a check needs a device, explain why and ask.
 - If the user asks to perform a change in a new worktree, create that worktree under .worktrees/ in the repository root.
-- Use the `write-ai-doc` skill for substantial features and decision-shaping fixes, as defined in [`docs-ai/workflow.md`](docs-ai/workflow.md).
+- Use the `write-ai-doc` skill for substantial features and decision-shaping fixes. If the skill isn't installed, ask before writing a docs-ai record.
 
 ## Code Style
 
