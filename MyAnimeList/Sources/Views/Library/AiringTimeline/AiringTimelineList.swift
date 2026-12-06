@@ -14,12 +14,17 @@ struct AiringTimelineDayStrip: View {
     let populatedDays: Set<Date>
     let focus: AiringTimelineFocus
     let onSelect: (Date) -> Void
+    /// Whether the host's inspector column shows. Toggling it resizes the strip, with an animation.
+    var isInspectorPresented = false
 
     private var highlightedDay: Date { focus.day ?? today }
 
     /// Days fully on screen.
     @State private var visibleDays: [Date] = []
     @State private var position = ScrollPosition(idType: Date.self)
+    /// The inspector state at the strip's last width. A different one means the width change
+    /// is the inspector's resize.
+    @State private var inspectorStateAtWidth = false
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -64,9 +69,21 @@ struct AiringTimelineDayStrip: View {
         // A window resize keeps the offset from the leading edge, which can leave the
         // highlighted day at an end or off the strip.
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { _, _ in
+            let animatesResize = inspectorStateAtWidth != isInspectorPresented
+            inspectorStateAtWidth = isInspectorPresented
             guard days.contains(highlightedDay) else { return }
-            position.scrollTo(id: highlightedDay, anchor: .center)
+            guard animatesResize else {
+                position.scrollTo(id: highlightedDay, anchor: .center)
+                return
+            }
+            // Scrolled in the animated resize's own update, the day ended off centre. Scrolled
+            // once the new width is laid out, it moves along with the resize.
+            let day = highlightedDay
+            Task { @MainActor in
+                withAnimation(.smooth(duration: 0.3)) { position.scrollTo(id: day, anchor: .center) }
+            }
         }
+        .onAppear { inspectorStateAtWidth = isInspectorPresented }
         .onChange(of: highlightedDay, initial: true) { old, day in
             guard old != day, !visibleDays.isEmpty else {
                 position.scrollTo(id: day, anchor: .center)

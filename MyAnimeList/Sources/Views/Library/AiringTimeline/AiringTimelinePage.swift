@@ -83,7 +83,8 @@ struct AiringTimelinePage: View {
                 today: today,
                 populatedDays: Set(days.map(\.date)),
                 focus: focus,
-                onSelect: requestScroll
+                onSelect: requestScroll,
+                isInspectorPresented: isInspectorPresented
             )
             #if os(macOS)
                 // In line with the selected row's highlight, below the list's 24 pt margins.
@@ -114,6 +115,12 @@ struct AiringTimelinePage: View {
         #if os(macOS)
             // Opaque over the library page the window keeps beneath it.
             .background(Color.platformSystemBackground)
+        #else
+            // The inspector slides, but the page takes its new width in a later update. An animation
+            // set when the inspector changes carries over to that resize, as in the grid.
+            .transaction(value: episodes.isInspectorPresented) { transaction in
+                transaction.animation = .smooth(duration: 0.3)
+            }
         #endif
         .toolbar {
             #if os(macOS)
@@ -180,6 +187,14 @@ struct AiringTimelinePage: View {
                     selection.rowID = (rows.first { !$0.kind.isAired(at: .now) } ?? rows.first)?.id
                 }
             }
+        #endif
+    }
+
+    private var isInspectorPresented: Bool {
+        #if os(iOS)
+            episodes.isInspectorPresented
+        #else
+            false
         #endif
     }
 
@@ -256,6 +271,8 @@ struct AiringTimelinePage: View {
         let rowID: AiringTimelineRow.ID?
         /// Whether the list marks that row: in a sheet, the card covers the list.
         let highlightsRow: Bool
+        /// Whether the host's inspector column shows, with a card or an entry.
+        let isInspectorPresented: Bool
         let present: (AiringTimelineRow.ID) -> Void
         /// Follows the presented row through a schedule refresh; nil when it is gone.
         let retarget: (AiringTimelineRow.ID?) -> Void

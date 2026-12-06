@@ -484,6 +484,7 @@ import SwiftUI
                         episodes: AiringTimelineEpisodePresenter(
                             rowID: interaction.presentedTimelineRowID,
                             highlightsRow: detailHostPolicy.host == .inspector,
+                            isInspectorPresented: interaction.inspectorPresentation != nil,
                             present: presentTimelineEpisode,
                             retarget: { interaction.retargetTimelineEpisode(to: $0) }
                         )
