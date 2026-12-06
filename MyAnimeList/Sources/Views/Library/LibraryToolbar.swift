@@ -101,21 +101,11 @@ import SwiftUI
             }
         }
 
-        /// iPad's wide bar leaves a centred title far from the content; it sits leading there.
-        private var leadsTitle: Bool {
-            environment.horizontalSizeClass == .regular
-        }
-
         @ToolbarContentBuilder
         private var topBarContent: some ToolbarContent {
-            if leadsTitle {
+            if libraryViewStyle == .airing {
                 ToolbarItem(placement: .platformLeading) {
-                    LibraryToolbarTitle(
-                        scope: scope,
-                        interaction: interaction,
-                        showsCategoryStrip: showsCategoryStrip,
-                        openCategoryManager: openCategoryManager
-                    )
+                    AiringTimelineToolbarTitle()
                 }
                 .sharedBackgroundVisibility(.hidden)
             } else {
@@ -136,7 +126,7 @@ import SwiftUI
                     .font(.headline.weight(.semibold))
                 }
             }
-            if !leadsTitle && supportsMultiSelection && !interaction.isMultiSelecting && !isReorderingCategories {
+            if supportsMultiSelection && !interaction.isMultiSelecting && !isReorderingCategories {
                 // Counterbalances the trailing controls so the principal title sits visually left of center.
                 ToolbarItem(placement: .platformTrailing) {
                     Color.clear
@@ -238,15 +228,6 @@ import SwiftUI
         private var store: LibraryStore { scope.store }
 
         var body: some View {
-            if scope.viewStyle == .airing {
-                AiringTimelineToolbarTitle()
-            } else {
-                libraryTitle
-            }
-        }
-
-        @ViewBuilder
-        private var libraryTitle: some View {
             if store.categoriesEnabled && !showsCategoryStrip {
                 // Gallery and strip-off keep the capsule category switcher.
                 Menu {
