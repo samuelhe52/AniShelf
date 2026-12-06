@@ -140,7 +140,7 @@ struct UpNextWidgetTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let files = WidgetSnapshotFiles(directory: directory)
-        let writer = WidgetSnapshotWriter(files: files, imageBudget: 10)
+        let writer = WidgetSnapshotWriter(files: files, imageBudget: 10, imageCharge: { _ in 6 })
 
         #expect(UpNextWidgetSnapshot.read(from: files) == nil)
         var episode = row(episode: 1, day: .now)
@@ -148,14 +148,22 @@ struct UpNextWidgetTests {
         episode.poster = "poster.jpg"
         let snapshot = UpNextWidgetSnapshot(hasTrackedShows: true, rows: [episode])
         let images = ["thumbnail.jpg": Data(repeating: 1, count: 6), "poster.jpg": Data(repeating: 2, count: 6)]
-        #expect(try writer.write(snapshot, images: images))
-        #expect(try !writer.write(snapshot, images: images))
+        func publish(_ snapshot: UpNextWidgetSnapshot, images: [String: Data] = [:]) throws -> Bool {
+            let plan = try writer.plan(
+                .init(upNext: snapshot), installedShelfFilters: [], availableArtwork: Set(images.keys)
+            )
+            var changed = false
+            try writer.write(plan, images: images) { _ in changed = true }
+            return changed
+        }
+        #expect(try publish(snapshot, images: images))
+        #expect(try !publish(snapshot, images: images))
         episode.poster = nil
         #expect(UpNextWidgetSnapshot.read(from: files)?.rows == [episode])
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path) == ["thumbnail.jpg"])
 
         let empty = UpNextWidgetSnapshot(hasTrackedShows: false, rows: [])
-        #expect(try writer.write(empty))
+        #expect(try publish(empty))
         #expect(UpNextWidgetSnapshot.read(from: files) == empty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path).isEmpty)
 

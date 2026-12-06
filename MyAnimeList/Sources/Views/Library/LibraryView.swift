@@ -579,8 +579,19 @@ import SwiftUI
             showCategoryManager = false
             exitMultiSelection()
             interaction.dismissDetails()
-            widgetRequest = request
-            libraryViewStyleBinding.wrappedValue = .airing
+            switch request.route {
+            case .timeline, .episode:
+                widgetRequest = request
+                libraryViewStyleBinding.wrappedValue = .airing
+            case .library, .entry:
+                widgetRequest = nil
+                if libraryViewStyle == .airing { libraryViewStyleBinding.wrappedValue = .list }
+                if case .entry(let id) = request.route,
+                    let entry = store.library.first(where: { $0.libraryIdentity.rawID == id })
+                {
+                    presentEntryDetails(entry)
+                }
+            }
         }
 
         private func openWidgetEpisode(_ episode: WidgetRoute.Episode, requestToken: UUID) async {

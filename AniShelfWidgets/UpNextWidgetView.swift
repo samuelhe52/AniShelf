@@ -291,7 +291,7 @@ struct UpNextWidgetView: View {
     }
 }
 
-fileprivate struct WidgetPoster: View {
+struct WidgetPoster: View {
     let filename: String?
     let width: CGFloat
     let height: CGFloat

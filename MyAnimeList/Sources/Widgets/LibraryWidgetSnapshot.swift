@@ -1,0 +1,174 @@
+//
+//  LibraryWidgetSnapshot.swift
+//  AniShelf
+//
+//  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
+//
+
+import Foundation
+
+struct ContinueWatchingSnapshot: WidgetSnapshot {
+    static let kind = WidgetSnapshotKind.continueWatching
+    static let currentVersion = 2
+
+    static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+    let version: Int
+    private(set) var rows: [Row]
+
+    init(rows: [Row]) {
+        version = Self.currentVersion
+        self.rows = rows
+    }
+
+    struct Row: Codable, Sendable, Equatable, Identifiable {
+        let id: String
+        let title: String
+        var seasonNumber: Int?
+        var progress: Progress?
+        var thumbnail: String?
+        var poster: String?
+    }
+
+    struct Progress: Codable, Sendable, Equatable {
+        /// Set for a series. A standalone season already identifies its season in the title.
+        let seasonNumber: Int?
+        let watched: Int
+        let total: Int?
+        /// One calendar day per unwatched episode, when all remaining episodes are dated.
+        let unwatchedAirDays: [DateComponents]?
+
+        func behindCount(at date: Date, calendar: Calendar) -> Int? {
+            guard let days = airDates(in: calendar) else { return nil }
+            let today = calendar.startOfDay(for: date)
+            // With a date but no airtime, the exact count is unknown for the whole air day.
+            guard !days.contains(today) else { return nil }
+            let count = days.count { $0 < today }
+            return count > 0 ? count : nil
+        }
+
+        func changeDates(in calendar: Calendar) -> [Date] {
+            guard let airDates = airDates(in: calendar) else { return [] }
+            let days = Set(airDates)
+            var changes: [Date] = []
+            for (index, day) in days.sorted().enumerated() {
+                let previousDay = calendar.startOfDay(for: day.addingTimeInterval(-1))
+                if index > 0, !days.contains(previousDay) {
+                    changes.append(day)
+                }
+                if let nextDay = calendar.dateInterval(of: .day, for: day)?.end, !days.contains(nextDay) {
+                    changes.append(nextDay)
+                }
+            }
+            return changes
+        }
+
+        private func airDates(in calendar: Calendar) -> [Date]? {
+            guard let unwatchedAirDays else { return nil }
+            let dates = unwatchedAirDays.compactMap { calendar.date(from: $0).map(calendar.startOfDay(for:)) }
+            return dates.count == unwatchedAirDays.count ? dates : nil
+        }
+    }
+
+    func entryDates(from now: Date, calendar: Calendar, rowLimit: Int) -> [Date] {
+        let changes = rows.prefix(rowLimit).flatMap { $0.progress?.changeDates(in: calendar) ?? [] }
+        return [now] + Set(changes.filter { $0 > now }).sorted()
+    }
+
+    mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {
+        for index in rows.indices {
+            rows[index].thumbnail = try transform(rows[index].thumbnail, .thumbnail)
+            rows[index].poster = try transform(rows[index].poster, .poster)
+        }
+    }
+}
+
+enum ShelfWidgetStatus: String, Codable, CaseIterable, Sendable {
+    case all = "all"
+    case planToWatch = "planToWatch"
+    case watching = "watching"
+    case watched = "watched"
+    case dropped = "dropped"
+    case favorites = "favorites"
+}
+
+struct ShelfWidgetFilter: Codable, Sendable, Hashable {
+    let categoryID: String?
+    let status: ShelfWidgetStatus
+
+    static let all = Self(categoryID: nil, status: .all)
+
+    func includes(_ pick: FromYourShelfSnapshot.Pick) -> Bool {
+        if let categoryID, !pick.categoryIDs.contains(categoryID) { return false }
+        switch status {
+        case .all: return true
+        case .favorites: return pick.favorite
+        default: return pick.status == status
+        }
+    }
+}
+
+struct FromYourShelfSnapshot: WidgetSnapshot {
+    static let kind = WidgetSnapshotKind.fromYourShelf
+    static let rotationInterval: TimeInterval = 3_600
+    let version: Int
+    let categories: [Category]
+    private(set) var pools: [Pool]
+
+    init(categories: [Category], pools: [Pool]) {
+        version = Self.currentVersion
+        self.categories = categories
+        self.pools = pools
+    }
+
+    struct Category: Codable, Sendable, Equatable, Identifiable {
+        let id: String
+        let name: String
+    }
+
+    struct Pick: Codable, Sendable, Equatable, Identifiable {
+        let id: String
+        let title: String
+        var seasonNumber: Int?
+        let status: ShelfWidgetStatus
+        let favorite: Bool
+        let categoryIDs: [String]
+        var poster: String?
+    }
+
+    struct Pool: Codable, Sendable, Equatable {
+        let filter: ShelfWidgetFilter
+        var picks: [Pick]
+
+        func pick(at date: Date) -> Pick? {
+            guard !picks.isEmpty else { return nil }
+            let hour = Int(floor(date.timeIntervalSince1970 / FromYourShelfSnapshot.rotationInterval))
+            let offset = (hour % picks.count + picks.count) % picks.count
+            return picks[offset]
+        }
+    }
+
+    /// Nil means an unseen configuration needs a publish from the app.
+    func pool(for filter: ShelfWidgetFilter) -> Pool? {
+        if let exact = pools.first(where: { $0.filter == filter }) { return exact }
+        if let id = filter.categoryID, !categories.contains(where: { $0.id == id }) {
+            return Pool(filter: filter, picks: [])
+        }
+        guard let fallback = pools.first(where: { $0.filter == .all }) else { return nil }
+        let matching = fallback.picks.filter(filter.includes)
+        guard !matching.isEmpty || fallback.picks.isEmpty else { return nil }
+        return Pool(filter: filter, picks: matching)
+    }
+
+    mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {
+        for poolIndex in pools.indices {
+            for pickIndex in pools[poolIndex].picks.indices {
+                pools[poolIndex].picks[pickIndex].poster = try transform(
+                    pools[poolIndex].picks[pickIndex].poster, .poster)
+            }
+        }
+    }
+}

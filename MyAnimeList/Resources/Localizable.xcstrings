@@ -1944,6 +1944,22 @@
         }
       }
     },
+    "All Categories" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのカテゴリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有分类"
+          }
+        }
+      }
+    },
     "All Library Entries" : {
       "localizations" : {
         "ja" : {
@@ -1972,6 +1988,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部笔记"
+          }
+        }
+      }
+    },
+    "All Statuses" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのステータス"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有状态"
           }
         }
       }
@@ -7263,6 +7295,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Frieren\nmovie:4935\nseries:24835\nseason:24835:1"
+          }
+        }
+      }
+    },
+    "From Your Shelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリから"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自收藏库"
           }
         }
       }
@@ -16268,6 +16316,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前找不到此支持选项。"
+          }
+        }
+      }
+    },
+    "Unavailable Category" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用できないカテゴリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类不可用"
           }
         }
       }
