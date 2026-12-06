@@ -40,8 +40,8 @@ numbering in season 1 for long-running shows).
 
 ## Goals
 
-- iPhone and iPad: a toolbar button opens a native sheet with a week strip and a
-  day-grouped list of upcoming episodes for the user's watching and plan-to-watch
+- iPhone and iPad: a toolbar button opens a native sheet (a library view style since
+  [005](005-ios-view-style.md)) with a week strip and a day-grouped list of upcoming episodes for the user's watching and plan-to-watch
   shows.
 - Mac: a "Recently Airing" sidebar scope replaces the library with a timeline page.
 - Each row shows TVMaze's exact time under the same rules reminders use today, a
@@ -125,6 +125,9 @@ window. Existing caches stay in charge of their data: the eligibility checker's
 details cache and `TVMazeConfirmedMappingStore`. Nothing is written to disk.
 
 ### iOS and iPadOS UI
+
+> The button and the sheet were replaced by the Timeline view style; see
+> [005-ios-view-style.md](005-ios-view-style.md).
 
 - Toolbar button `calendar.badge.clock` in `LibraryToolbar`; no badge, so the app never
   scans at launch.
@@ -223,3 +226,4 @@ link to this work.
 - Updated 2026-12-05: the data layer starts from gated library entries, keeps a 90-day disk cache, pairs TVMaze times by broadcast day, and scrolls over the whole known range; the history setting is gone. The Data flow, Cache, history and range text above is superseded — see [002-entry-driven-data.md](002-entry-driven-data.md)
 - Updated 2026-12-05: Today moved over the list, the episode card was reorganized, and the Mac page widened — see [003-ui-review.md](003-ui-review.md)
 - Updated 2026-12-06: on the Mac, the episode card moved into the library's inspector column, the library stays mounted under the timeline, and the page takes the window title. The Mac section's "fixed detail column" is superseded — see [004-mac-inspector-page.md](004-mac-inspector-page.md)
+- Updated 2026-12-06: on iOS the timeline is a library view style named Timeline, not a sheet; the Goals bullet and the iOS section's button and sheet are superseded — see [005-ios-view-style.md](005-ios-view-style.md)

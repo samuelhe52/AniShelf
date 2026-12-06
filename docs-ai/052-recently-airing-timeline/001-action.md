@@ -30,7 +30,8 @@ into the commits above. The independent review's six findings:
 > The data layer described here was replaced the same day; see
 > [002-entry-driven-data.md](002-entry-driven-data.md).
 
-- The library toolbar opens a native "Recently Airing" sheet; on Mac a sidebar scope
+- The library toolbar opens a native "Recently Airing" sheet (a library view style
+  since [005](005-ios-view-style.md)); on Mac a sidebar scope
   under All Anime swaps the library for a timeline page with a fixed detail column.
 - `AiringTimelineStore` fetches TMDb discover (genre 16, any language) for the window,
   intersects it with watching and plan-to-watch entries by series ID, and resolves

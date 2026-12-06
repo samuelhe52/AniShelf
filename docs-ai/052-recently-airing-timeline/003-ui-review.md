@@ -10,7 +10,7 @@
 
 | Choice | Reason and alternative |
 | --- | --- |
-| Today moves to the bottom toolbar, at the trailing end, and stays there | Samuel first chose a glass button over the list, shown only while today was off screen; he then found it hard to discover. A system bottom-bar item is always in the same place, as in Calendar. Close stays alone at leading. |
+| Today moves to the bottom toolbar, at the trailing end, and stays there (now in the centre, and Close is gone: [005](005-ios-view-style.md)) | Samuel first chose a glass button over the list, shown only while today was off screen; he then found it hard to discover. A system bottom-bar item is always in the same place, as in Calendar. Close stays alone at leading. |
 | The episode still leads the card when TMDb has one; the series row then drops its poster | Samuel's choice of the three options. A poster and a still together competed. The alternatives were the still only after airing, or no still. |
 | The card order is series row, episode name, a block with the time and the reminder, synopsis, then the watched button | The episode is the subject, so its name is the largest text (title3, title2 when wide: TMDb names can join several titles). Time and reminder are both about when. |
 | The reminder is a row that opens the entry page's reminder menu (`EntryDetailAiringReminderMenuItems`) | The toggle looked like a per-episode setting and had no timing. A reminder belongs to the show, so aired episodes offer it too. |
