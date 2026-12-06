@@ -469,6 +469,9 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
     let entry: AnimeEntry
     let isSelected: Bool
     let open: (AiringTimelineRow) -> Void
+    /// Moves on when an upcoming exact time passes, so the dot and status turn to aired while the
+    /// list stays open, as the episode card does.
+    @State private var now = Date.now
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.row == rhs.row && lhs.entry === rhs.entry && lhs.isSelected == rhs.isSelected
@@ -575,6 +578,13 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .task(id: row.kind.exactTime) {
+            now = .now
+            guard let time = row.kind.exactTime, time > now else { return }
+            try? await Task.sleep(for: .seconds(time.timeIntervalSinceNow))
+            guard !Task.isCancelled else { return }
+            now = max(.now, time)
+        }
     }
 
     private var isUnverified: Bool {
@@ -584,14 +594,14 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
     private var status: LocalizedStringResource? {
         switch row.kind {
         case .exact(_, _, .disagrees): "Time Unverified"
-        case .exact(_, let time, _): time <= .now ? "Aired" : nil
+        case .exact(_, let time, _): time <= now ? "Aired" : nil
         case .expected: "Expected"
         case .aired: "Aired"
         }
     }
 
     private var dot: some View {
-        let upcoming = row.kind.exactTime.map { $0 > .now } ?? false
+        let upcoming = row.kind.exactTime.map { $0 > now } ?? false
         let expected = if case .expected = row.kind { true } else { false }
         return ZStack {
             Circle().fill(.tertiary)
