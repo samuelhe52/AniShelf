@@ -12,6 +12,8 @@ RELEASE_TESTING_EXPORT_OPTIONS ?= scripts/ReleaseTestingExportOptions.plist
 RELEASE_TESTING_MAC_EXPORT_OPTIONS ?= scripts/ReleaseTestingMacExportOptions.plist
 BUNDLE_ID ?= com.samuelhe.MyAnimeList
 APP_TEST_ONLY ?= MyAnimeListTests
+APP_TEST_SIM_TIMEOUT ?= 120
+APP_TEST_SIM_OUTPUT ?= xcbeautify --disable-logging
 DATAPROVIDER_TEST_FILTER ?=
 SKIP_APP_TESTS ?= MyAnimeListTests/InfoFetcherLiveFetchTests
 # Device and simulator lookups are memoized: each runs once, and only when a target reads its ID.
@@ -57,7 +59,7 @@ test-app-sim: ## Run app tests on the booted simulator
 	@[ -n "$(BOOTED_SIMULATOR_ID)" ] || { echo "No booted simulator found."; exit 1; }
 	@echo "Using simulator $(BOOTED_SIMULATOR_ID)"
 	@echo "Running MyAnimeList tests..."
-	@set -o pipefail; NSUnbufferedIO=YES xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) -destination "id=$(BOOTED_SIMULATOR_ID)" test $(APP_ONLY_TESTING_ARGS) $(SKIP_ONLY_TESTING_ARGS) -collect-test-diagnostics never 2>&1 | xcbeautify --disable-logging && echo "** TEST SUCCEEDED **"
+	@set -o pipefail; NSUnbufferedIO=YES xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) -destination "id=$(BOOTED_SIMULATOR_ID)" test $(APP_ONLY_TESTING_ARGS) $(SKIP_ONLY_TESTING_ARGS) -test-timeouts-enabled YES -default-test-execution-time-allowance $(APP_TEST_SIM_TIMEOUT) -maximum-test-execution-time-allowance $(APP_TEST_SIM_TIMEOUT) -collect-test-diagnostics never 2>&1 | $(APP_TEST_SIM_OUTPUT) && echo "** TEST SUCCEEDED **"
 	@echo "MyAnimeList tests completed."
 
 .PHONY: test-app-mac

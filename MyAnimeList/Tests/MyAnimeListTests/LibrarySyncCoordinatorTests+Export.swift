@@ -84,9 +84,7 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await coordinator.syncResult(trigger: .manualRetry)
         }
-        while !database.isSaveSuspended {
-            await Task.yield()
-        }
+        try await waitForSyncTestCondition("the mock CloudKit save to pause") { database.isSaveSuspended }
 
         database.resumeSuspendedSave()
         coordinator.cancelAllSync()
@@ -365,9 +363,7 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await coordinator.sync(trigger: .manualRetry)
         }
-        while !database.isSaveSuspended {
-            await Task.yield()
-        }
+        try await waitForSyncTestCondition("the mock CloudKit save to pause") { database.isSaveSuspended }
 
         entry.updateNotes("After export started", at: newerDirtyAt)
         try store.repository.save()
@@ -409,9 +405,7 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await coordinator.sync(trigger: .manualRetry)
         }
-        while !database.isSaveSuspended {
-            await Task.yield()
-        }
+        try await waitForSyncTestCondition("the mock CloudKit save to pause") { database.isSaveSuspended }
 
         entry.updateEpisodeNote(
             at: .init(seasonNumber: 1, episodeNumber: 2), text: "Edited mid-export",

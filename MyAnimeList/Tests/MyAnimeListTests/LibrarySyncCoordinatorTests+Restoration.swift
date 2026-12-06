@@ -79,21 +79,21 @@ extension LibrarySyncCoordinatorTests {
         let snapshots = restorationSnapshots(count: 18)
         let database = FakeCloudLibrarySyncDatabase(changes: [try makeChangeBatch(client: client, snapshots: snapshots)]
         )
-        var resume: CheckedContinuation<Void, Never>?
+        let hydration = SyncTestSuspension<Void>()
         let coordinator = LibrarySyncCoordinator(
             store: store, client: client, database: database, namespaceProvider: { makeNamespace() },
             hydrateMissingEntry: { snapshot, _ in
                 if snapshot.tmdbID == 1017 {
-                    await withCheckedContinuation { resume = $0 }
+                    await hydration.pause("the last restoration entry's hydration")
                 }
                 return restorationEntry(snapshot)
             }
         )
         let task = Task { await coordinator.bootstrapFirstEnablement(preference: nil) }
-        while resume == nil { await Task.yield() }
+        try await waitForSyncTestCondition("the last restoration entry's hydration to pause") { hydration.isWaiting }
         #expect(store.library.count == 16)
         task.cancel()
-        resume?.resume()
+        hydration.resume()
         #expect(await task.value == .skipped(.disabled))
         try store.repository.save()
         #expect(store.repository.existingEntry(identity: snapshots[16].identity) == nil)

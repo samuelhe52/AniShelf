@@ -163,9 +163,7 @@ extension LibrarySyncCoordinatorTests {
         fixture.database.suspendedFetchCount = 1
 
         let bootstrapTask = Task { await fixture.store.enableLibraryCloudSync() }
-        while !fixture.database.isFetchSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { fixture.database.isFetchSuspended }
 
         let queuedSyncTask = Task {
             await fixture.store.performLibrarySyncResult(trigger: .foreground)
@@ -252,9 +250,7 @@ extension LibrarySyncCoordinatorTests {
         )
 
         let bootstrapTask = Task { await store.enableLibraryCloudSync() }
-        while !database.isFetchSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
 
         store.cancelLibraryCloudSyncEnablement()
         database.resumeSuspendedFetch()
@@ -291,9 +287,7 @@ extension LibrarySyncCoordinatorTests {
         let bootstrapTask = Task {
             await store.bootstrapLibraryCloudSyncEnablement()
         }
-        while !database.isFetchSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
 
         store.cancelLibrarySyncForBackgroundExpiration()
 
@@ -321,10 +315,10 @@ extension LibrarySyncCoordinatorTests {
             namespaceProvider: { makeNamespace() }
         )
         let initial = Task { await store.performLibrarySyncResult(trigger: .appLaunch) }
-        while !database.isFetchSuspended { await Task.yield() }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
         store.disableLibraryCloudSync()
         let reenable = Task { await store.enableLibraryCloudSync() }
-        while !store.libraryCloudSyncStatus.isEnabled { await Task.yield() }
+        try await waitForSyncTestCondition("Cloud Sync to be enabled") { store.libraryCloudSyncStatus.isEnabled }
         #expect(database.ensureZoneCallCount == 1)
         database.resumeSuspendedFetch()
         #expect(await initial.value == .skipped(.disabled))
