@@ -47,6 +47,10 @@ final class AiringTimelineStore {
     /// requests end without a result, so they no longer hold back the next pass's.
     @ObservationIgnored private let cancelledOperations = Mutex<Set<UUID>>([])
 
+    #if os(iOS)
+        @ObservationIgnored var publishUpNext: ((AiringTimelineContent, AiringTimelineQuery) -> Void)?
+    #endif
+
     private let cache = AiringTimelineCache.shared
     private let pacer = TVMazeRequestPacer()
 
@@ -61,11 +65,18 @@ final class AiringTimelineStore {
     // MARK: - Entry Points
 
     /// Shows cached rows at once, then refreshes stale shows and the shows in view.
-    func open(query: AiringTimelineQuery, fetcher: InfoFetcher) async {
-        await run { operation in await self.open(query: query, fetcher: fetcher, operation: operation) }
+    func open(
+        query: AiringTimelineQuery, fetcher: InfoFetcher, loadingDays: ClosedRange<Date>? = nil
+    ) async {
+        await run { operation in
+            await self.open(query: query, fetcher: fetcher, loadingDays: loadingDays, operation: operation)
+        }
     }
 
-    private func open(query: AiringTimelineQuery, fetcher: InfoFetcher, operation: UUID) async {
+    private func open(
+        query: AiringTimelineQuery, fetcher: InfoFetcher, loadingDays: ClosedRange<Date>?, operation: UUID
+    ) async {
+        guard !Task.isCancelled else { return }
         let context = RecordsContext(fetcherID: query.fetcherID)
         if recordsContext != context {
             recordsContext = context
@@ -90,16 +101,22 @@ final class AiringTimelineStore {
         rebuildNow()
 
         await refreshTMDb(forcing: [], operation: operation)
+        guard self.query == query, !Task.isCancelled else { return }
         if holdsFirstContent {
             let release = Task {
                 try? await Task.sleep(for: Self.firstContentTVMazeWait)
                 if !Task.isCancelled { releaseFirstContent() }
             }
-            await loadTVMazeInView(force: false, operation: operation)
+            await loadTVMazeInView(force: false, loadingDays: loadingDays, operation: operation)
             release.cancel()
             releaseFirstContent()
         } else {
-            await loadTVMazeInView(force: false, operation: operation)
+            await loadTVMazeInView(force: false, loadingDays: loadingDays, operation: operation)
+        }
+        if self.query == query, !Task.isCancelled {
+            rebuildTask?.cancel()
+            rebuildTask = nil
+            rebuildNow()
         }
         endOperation(operation)
         await cache.sweepIfNeeded()
@@ -260,14 +277,16 @@ final class AiringTimelineStore {
     // MARK: - TVMaze
 
     /// `only` names shows to load whatever the view, even when another pass has them out.
-    private func loadTVMazeInView(force: Bool, only: Set<Int>? = nil, operation: UUID) async {
+    private func loadTVMazeInView(
+        force: Bool, only: Set<Int>? = nil, loadingDays: ClosedRange<Date>? = nil, operation: UUID
+    ) async {
         guard let query, let fetcher else { return }
         // From the records, not the published content: the rebuild for the TMDb results that just
         // came in can still be waiting, and the first content can be held.
         let content = AiringTimelineBuilder.content(records: records, query: query, now: .now)
         let inView =
             only.map { seriesIDs in content.days.flatMap(\.rows).filter { seriesIDs.contains($0.seriesID) } }
-            ?? rowsInView(content)
+            ?? rowsInView(content, loadingDays: loadingDays)
         let mappingStore = TVMazeConfirmedMappingStore.shared
         var targets: [(seriesID: Int, entry: LibraryEntryIdentity, record: AiringTimelineShowRecord, savedID: Int?)] =
             []
@@ -288,6 +307,7 @@ final class AiringTimelineStore {
             if needed { targets.append((seriesID, entry, record, savedID)) }
         }
         // The mapping reads above suspend; another pass can have claimed a show meanwhile.
+        guard self.query == query, !Task.isCancelled else { return }
         cancelled = cancelledOperations.withLock { $0 }
         if only == nil { targets.removeAll { tvMazeInFlight.covers($0.seriesID, cancelled: cancelled) } }
         guard !targets.isEmpty else { return }
@@ -370,8 +390,10 @@ final class AiringTimelineStore {
 
     // MARK: - Content
 
-    private func rowsInView(_ content: AiringTimelineContent) -> [AiringTimelineRow] {
-        let days = visibleDays ?? content.openingDays(calendar: query?.calendar ?? .current)
+    private func rowsInView(
+        _ content: AiringTimelineContent, loadingDays: ClosedRange<Date>? = nil
+    ) -> [AiringTimelineRow] {
+        let days = loadingDays ?? visibleDays ?? content.openingDays(calendar: query?.calendar ?? .current)
         return content.days.filter { days.contains($0.date) }.flatMap(\.rows)
     }
 
@@ -433,6 +455,11 @@ final class AiringTimelineStore {
         }
         let failures = !failedSeries.isDisjoint(with: query.entriesBySeries.keys)
         if failures != hasFailures { hasFailures = failures }
+        #if os(iOS)
+            if !failures || !next.days.isEmpty {
+                publishUpNext?(next, query)
+            }
+        #endif
     }
 }
 

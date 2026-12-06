@@ -21,7 +21,7 @@ enum AiringTimelinePolicy {
 
 // MARK: - Query
 
-struct AiringTimelineQuery: Equatable {
+struct AiringTimelineQuery: Equatable, Sendable {
     let candidates: Set<LibraryEntryIdentity>
     let language: Language
     let fetcherID: ObjectIdentifier
@@ -75,6 +75,39 @@ struct AiringTimelineQuery: Equatable {
             if lhsSeason != rhsSeason { return lhsSeason < rhsSeason }
             return lhs.rawID < rhs.rawID
         }
+    }
+}
+
+extension LibraryStore {
+    /// Watching and plan-to-watch entries by identity. Rows read their entry here: a lookup
+    /// through the repository is a SwiftData fetch, once per row on each update.
+    var airingTimelineEntries: [LibraryEntryIdentity: AnimeEntry] {
+        Dictionary(
+            library.lazy
+                .filter { $0.watchStatus == .watching || $0.watchStatus == .planToWatch }
+                .map { ($0.libraryIdentity, $0) },
+            uniquingKeysWith: { first, second in
+                AnimeEntryDuplicateResolver.preferredEntry(from: [first, second]) ?? first
+            }
+        )
+    }
+
+    func airingTimelineQuery(
+        entries: [LibraryEntryIdentity: AnimeEntry], now: Date = .now, timeZone: TimeZone = .current
+    ) -> AiringTimelineQuery {
+        AiringTimelineQuery(
+            candidates: Set(
+                entries.values.lazy
+                    .compactMap {
+                        AiringTimelineQuery.candidate(
+                            identity: $0.libraryIdentity, status: $0.watchStatus, seriesStatus: $0.detail?.status
+                        )
+                    }),
+            language: language,
+            fetcherID: ObjectIdentifier(infoFetcher),
+            now: now,
+            timeZone: timeZone
+        )
     }
 }
 
@@ -196,6 +229,17 @@ enum AiringTimelinePairing {
             }
         }
         return result
+    }
+}
+
+extension TMDbNextEpisodeSchedule {
+    /// TMDb fills unnamed episodes with labels that only repeat the number.
+    var meaningfulName: String? {
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        guard let number = episodeNumber else { return name }
+        let compact = name.filter { !$0.isWhitespace }.lowercased()
+        let placeholders = ["episode\(number)", "第\(number)集", "第\(number)話", "第\(number)话", "\(number)"]
+        return placeholders.contains(compact) ? nil : name
     }
 }
 

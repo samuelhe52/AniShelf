@@ -23,9 +23,11 @@
 		9F6A869F30BEB30B00DA5FFC /* ScreenSaverArtworkAnalysis in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = 9F6A86A030BEB30B00DA5FFC /* ScreenSaverArtworkAnalysis */; };
 		9FC4E0422F00000000000005 /* AniShelf.saver in Embed Screen Saver */ = {isa = PBXBuildFile; fileRef = 9FC4E0422F00000000000006 /* AniShelf.saver */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9FA17E520000000000000001 /* AiringNotificationContent.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000002 /* AiringNotificationContent.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		9FA17E530000000000000001 /* AniShelfWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000002 /* AniShelfWidgets.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9FA17E520000000000000003 /* AiringReminderCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000004 /* AiringReminderCard.swift */; };
 		9FA17E520000000000000020 /* EpisodeProgressDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */; };
 		9FA17E520000000000000011 /* UserNotificationsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000012 /* UserNotificationsUI.framework */; };
+		9FA17E530000000000000011 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000012 /* WidgetSnapshot.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +59,13 @@
 			remoteGlobalIDString = 9FA17E520000000000000006;
 			remoteInfo = AiringNotificationContent;
 		};
+		9FA17E530000000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9F8D66282D055FEF00CF355D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9FA17E530000000000000006;
+			remoteInfo = AniShelfWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -78,6 +87,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				9FA17E520000000000000001 /* AiringNotificationContent.appex in Embed App Extensions */,
+				9FA17E530000000000000001 /* AniShelfWidgets.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -93,9 +103,11 @@
 		9FC4E0422F00000000000006 /* AniShelf.saver */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AniShelf.saver; sourceTree = BUILT_PRODUCTS_DIR; };
 		9FC4E0422F0000000000000A /* ScreenSaverKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = ScreenSaverKit; sourceTree = "<group>"; };
 		9FA17E520000000000000002 /* AiringNotificationContent.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AiringNotificationContent.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9FA17E530000000000000002 /* AniShelfWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AniShelfWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9FA17E520000000000000004 /* AiringReminderCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AiringReminderCard.swift; path = MyAnimeList/Sources/Notifications/AiringReminderCard.swift; sourceTree = SOURCE_ROOT; };
 		9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EpisodeProgressDisplay.swift; path = MyAnimeList/Sources/Models/Library/EpisodeProgressDisplay.swift; sourceTree = SOURCE_ROOT; };
 		9FA17E520000000000000012 /* UserNotificationsUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotificationsUI.framework; path = System/Library/Frameworks/UserNotificationsUI.framework; sourceTree = SDKROOT; };
+		9FA17E530000000000000012 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetSnapshot.swift; path = MyAnimeList/Sources/Widgets/WidgetSnapshot.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -171,6 +183,7 @@
 				Tests/MyAnimeListTests/TVMazeConfirmedMappingStoreTests.swift,
 				Tests/MyAnimeListTests/TVMazeModelsTests.swift,
 				Tests/MyAnimeListTests/TVMazeResolverTests.swift,
+				Tests/MyAnimeListTests/UpNextWidgetTests.swift,
 				Tests/MyAnimeListTests/UserEntryInfoAndLibraryStatsTests.swift,
 				Tests/MyAnimeListTests/WhatsNewAndRefreshTests.swift,
 				Tests/MyAnimeListUITests/LibraryBenchmarkTests.swift,
@@ -250,6 +263,7 @@
 				Tests/MyAnimeListTests/TVMazeConfirmedMappingStoreTests.swift,
 				Tests/MyAnimeListTests/TVMazeModelsTests.swift,
 				Tests/MyAnimeListTests/TVMazeResolverTests.swift,
+				Tests/MyAnimeListTests/UpNextWidgetTests.swift,
 				Tests/MyAnimeListTests/UserEntryInfoAndLibraryStatsTests.swift,
 				Tests/MyAnimeListTests/WhatsNewAndRefreshTests.swift,
 			);
@@ -270,6 +284,14 @@
 				Info.plist,
 			);
 			target = 9FA17E520000000000000006 /* AiringNotificationContent */;
+		};
+		9FA17E530000000000000008 /* Exceptions for "AniShelfWidgets" folder in "AniShelfWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				AniShelfWidgets.entitlements,
+			);
+			target = 9FA17E530000000000000006 /* AniShelfWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -295,6 +317,14 @@
 				9FA17E520000000000000008 /* Exceptions for "AiringNotificationContent" folder in "AiringNotificationContent" target */,
 			);
 			path = AiringNotificationContent;
+			sourceTree = "<group>";
+		};
+		9FA17E530000000000000009 /* AniShelfWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				9FA17E530000000000000008 /* Exceptions for "AniShelfWidgets" folder in "AniShelfWidgets" target */,
+			);
+			path = AniShelfWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -350,6 +380,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9FA17E53000000000000000D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -362,6 +399,7 @@
 				9F8D66322D055FEF00CF355D /* MyAnimeList */,
 				9F93FC202DE202D80071FB56 /* Frameworks */,
 				9FA17E520000000000000009 /* AiringNotificationContent */,
+				9FA17E530000000000000009 /* AniShelfWidgets */,
 				9FA17E520000000000000004 /* AiringReminderCard.swift */,
 				9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */,
 				9F8D66312D055FEF00CF355D /* Products */,
@@ -374,6 +412,7 @@
 				9F8D66302D055FEF00CF355D /* AniShelf.app */,
 				9FC4E0422F00000000000006 /* AniShelf.saver */,
 				9FA17E520000000000000002 /* AiringNotificationContent.appex */,
+				9FA17E530000000000000002 /* AniShelfWidgets.appex */,
 				9F8D66402D055FF000CF355D /* MyAnimeListTests.xctest */,
 				9F8D664A2D055FF000CF355D /* MyAnimeListUITests.xctest */,
 			);
@@ -407,6 +446,7 @@
 			dependencies = (
 				9FC4E0422F0000000000000D /* PBXTargetDependency */,
 				9FA17E52000000000000000A /* PBXTargetDependency */,
+				9FA17E53000000000000000A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				9F8D66322D055FEF00CF355D /* MyAnimeList */,
@@ -514,6 +554,26 @@
 			productReference = 9FA17E520000000000000002 /* AiringNotificationContent.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		9FA17E530000000000000006 /* AniShelfWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9FA17E53000000000000000E /* Build configuration list for PBXNativeTarget "AniShelfWidgets" */;
+			buildPhases = (
+				9FA17E53000000000000000B /* Sources */,
+				9FA17E53000000000000000D /* Frameworks */,
+				9FA17E53000000000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				9FA17E530000000000000009 /* AniShelfWidgets */,
+			);
+			name = AniShelfWidgets;
+			productName = AniShelfWidgets;
+			productReference = 9FA17E530000000000000002 /* AniShelfWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -565,6 +625,7 @@
 				9F8D662F2D055FEF00CF355D /* MyAnimeList */,
 				9FC4E0422F00000000000008 /* AniShelfScreenSaver */,
 				9FA17E520000000000000006 /* AiringNotificationContent */,
+				9FA17E530000000000000006 /* AniShelfWidgets */,
 				9F8D663F2D055FF000CF355D /* MyAnimeListTests */,
 				9F8D66492D055FF000CF355D /* MyAnimeListUITests */,
 			);
@@ -601,6 +662,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		9FA17E52000000000000000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9FA17E53000000000000000C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -670,6 +738,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9FA17E53000000000000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9FA17E530000000000000011 /* WidgetSnapshot.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -694,6 +770,12 @@
 			platformFilters = (ios, );
 			target = 9FA17E520000000000000006 /* AiringNotificationContent */;
 			targetProxy = 9FA17E520000000000000005 /* PBXContainerItemProxy */;
+		};
+		9FA17E53000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (ios, );
+			target = 9FA17E530000000000000006 /* AniShelfWidgets */;
+			targetProxy = 9FA17E530000000000000005 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1063,6 +1145,27 @@
 			};
 			name = Debug;
 		};
+		9FA17E53000000000000000F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = AniShelfWidgets/AniShelfWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 768QBKMWKW;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AniShelfWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = AniShelf;
+				PRODUCT_BUNDLE_IDENTIFIER = com.samuelhe.MyAnimeList.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		9FA17E520000000000000010 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1073,6 +1176,27 @@
 				INFOPLIST_FILE = AiringNotificationContent/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AniShelf;
 				PRODUCT_BUNDLE_IDENTIFIER = com.samuelhe.MyAnimeList.AiringNotificationContent;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		9FA17E530000000000000010 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = AniShelfWidgets/AniShelfWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 768QBKMWKW;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AniShelfWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = AniShelf;
+				PRODUCT_BUNDLE_IDENTIFIER = com.samuelhe.MyAnimeList.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1136,6 +1260,15 @@
 			buildConfigurations = (
 				9FA17E52000000000000000F /* Debug */,
 				9FA17E520000000000000010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9FA17E53000000000000000E /* Build configuration list for PBXNativeTarget "AniShelfWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9FA17E53000000000000000F /* Debug */,
+				9FA17E530000000000000010 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

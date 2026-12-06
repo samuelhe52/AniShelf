@@ -85,6 +85,14 @@ struct MyAnimeListApp: App {
             airingReminderPruningEnabled: recoveryActivityGate.allowsLibraryActivity,
             allowsCloudSync: !startup.isLibraryFixture
         )
+        #if os(iOS)
+            if !startup.isLibraryFixture && !isSimulatedStartup {
+                AiringTimelineStore.shared.publishUpNext = { [weak libraryStore] content, query in
+                    guard let libraryStore else { return }
+                    UpNextWidgetPublisher.shared.publish(content: content, query: query, library: libraryStore)
+                }
+            }
+        #endif
         let whatsNew = WhatsNewController(defaults: startup.defaults)
         let supportStore = SupportStore()
         let appReview = AppReviewPromptController(defaults: startup.defaults)
@@ -364,6 +372,15 @@ struct MyAnimeListApp: App {
                 requestSync(trigger: .foreground)
             }
         }
+        #if os(iOS)
+            .onChange(
+                of: scenePhase == .active && hasTMDbAPIKey && !isLibraryBlocked && !isLibraryFixture, initial: true
+            ) {
+                _, active in
+                UpNextWidgetPublisher.shared.setForeground(active, library: libraryStore)
+            }
+            .modifier(WidgetURLReceiver())
+        #endif
         .modifier(AppReviewPromptPresenter(appReview: appReview))
         .globalToasts()
         .providesWindowSceneIdentifier(role: .library)
