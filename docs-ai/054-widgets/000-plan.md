@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Planned |
+| **Status** | In progress (slice 1 of 4 landed) |
 | **Anchor date** | 2026-12-07 |
 | **Related** | [052-recently-airing-timeline](../052-recently-airing-timeline/000-plan.md), [053-image-cache](../053-image-cache/000-plan.md), [051-rich-airing-notification](../051-rich-airing-notification/000-plan.md), [028-window-state-ownership](../028-window-state-ownership/000-plan.md) |
 
@@ -185,3 +185,4 @@ added to the Home Screen (and Lock Screen in slice 2) in light, dark, tinted, an
 appearances, the tap routes, and the empty states. Mac and iPad are not run.
 
 ## Amendments
+- Updated 2026-12-07: slice 1 landed (foundation and Up Next) — see [002-up-next.md](002-up-next.md)
