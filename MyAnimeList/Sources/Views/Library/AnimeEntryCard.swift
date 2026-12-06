@@ -14,8 +14,6 @@ import SwiftUI
         @AppStorage(.libraryOpenDetailWithSingleTap) private var openDetailWithSingleTap = false
         @Environment(\.libraryEntryDetailActivation) private var detailActivation
         @Environment(LibraryEntryInteractionState.self) private var interaction
-        @AppStorage(.libraryLongTermGalleryPosterCachingEnabled)
-        private var longTermGalleryPosterCachingEnabled = false
         @State private var imageLoaded = false
 
         let item: LibraryEntryDisplayItem
@@ -126,9 +124,7 @@ import SwiftUI
         private func posterImage(loaded: Binding<Bool>) -> some View {
             KFImageView(
                 image: snapshot.displayPosterImage(.posterFull),
-                diskCacheExpiration: LibraryImageCacheService.galleryPosterDiskCacheExpiration(
-                    longTermCachingEnabled: longTermGalleryPosterCachingEnabled
-                ),
+                diskCacheExpiration: .longTerm,
                 imageLoaded: loaded
             )
             .scaledToFill()

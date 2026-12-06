@@ -129,24 +129,6 @@ struct LibraryPreferenceDefaultsTests {
         #expect(preferences.load().groupStrategy == .none)
     }
 
-    @Test @MainActor func testLongTermGalleryPosterCachingDefaultsOff() {
-        let suiteName = "MyAnimeListTests.LongTermGalleryPosterCaching"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let preferences = LibraryPreferences(defaults: defaults)
-
-        #expect(defaults.object(forKey: .libraryLongTermGalleryPosterCachingEnabled) == nil)
-        #expect(!preferences.load().longTermGalleryPosterCachingEnabled)
-        #expect(!defaults.isLibraryLongTermGalleryPosterCachingEnabled)
-
-        preferences.saveLongTermGalleryPosterCachingEnabled(true)
-
-        #expect(preferences.load().longTermGalleryPosterCachingEnabled)
-        #expect(defaults.isLibraryLongTermGalleryPosterCachingEnabled)
-    }
-
     @Test @MainActor func testLibraryDefaultsPersistMultipleFiltersAndNewEntryStatus() throws {
         let defaults = UserDefaults.standard
         let keys = [

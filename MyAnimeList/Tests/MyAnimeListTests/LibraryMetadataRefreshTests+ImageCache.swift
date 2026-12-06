@@ -14,39 +14,25 @@ import Testing
 @testable import MyAnimeList
 
 extension LibraryMetadataRefreshTests {
-    @Test @MainActor func testLibraryImageCacheBuildsDefaultPrefetchTargetsWithoutLargeGalleryPoster()
-        throws
-    {
+    @Test @MainActor func testLibraryImageCacheBuildsPrefetchTargets() throws {
         let targets = Set(
             LibraryImageCacheService.imagePrefetchTargets(
                 posterPath: "/poster.jpg",
                 backdropPath: "/backdrop.jpg",
-                logoPath: "/logo.png",
-                longTermGalleryPosterCachingEnabled: false
+                logoPath: "/logo.png"
             )
         )
 
-        #expect(
-            targets
-                == Set(
-                    [
-                        TMDbImage(path: "/poster.jpg", variant: .posterThumbnail),
-                        TMDbImage(path: "/backdrop.jpg", variant: .backdrop),
-                        TMDbImage(path: "/logo.png", variant: .logo)
-                    ].compactMap(\.self))
-        )
-        #expect(targets.count == 3)
-    }
-
-    @Test @MainActor func testLibraryImageCacheIncludesLargeGalleryPosterWhenEnabled() throws {
-        let targets = LibraryImageCacheService.imagePrefetchTargets(
-            posterPath: "/poster.jpg",
-            backdropPath: nil,
-            logoPath: nil,
-            longTermGalleryPosterCachingEnabled: true
-        )
-
-        #expect(targets.map(\.variant) == [.posterThumbnail, .posterFull])
+        var expected = [
+            TMDbImage(path: "/poster.jpg", variant: .posterThumbnail),
+            TMDbImage(path: "/backdrop.jpg", variant: .backdrop),
+            TMDbImage(path: "/logo.png", variant: .logo)
+        ]
+        #if !os(macOS)
+            // The Gallery's poster; the Mac has no Gallery.
+            expected.append(TMDbImage(path: "/poster.jpg", variant: .posterFull))
+        #endif
+        #expect(targets == Set(expected.compactMap(\.self)))
     }
 
     @Test @MainActor func testLibraryImageCacheBuildsURLLevelPrefetchWorkItems() throws {
@@ -163,5 +149,4 @@ extension LibraryMetadataRefreshTests {
                 ])
         )
     }
-
 }

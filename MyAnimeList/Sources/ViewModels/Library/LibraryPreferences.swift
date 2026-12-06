@@ -23,7 +23,6 @@ struct LibraryPreferences {
         let defaultWatchStatus: AnimeEntry.WatchStatus
         let defaultFilters: Set<LibraryStore.AnimeFilter>
         let autoPrefetchImagesOnAddAndRestore: Bool
-        let longTermGalleryPosterCachingEnabled: Bool
         let categoryStripEnabled: Bool
         let categoriesEnabled: Bool
         let categories: [LibraryCategory]
@@ -53,10 +52,6 @@ struct LibraryPreferences {
                 forKey: .libraryAutoPrefetchImagesOnAddAndRestore,
                 defaultValue: false
             ),
-            longTermGalleryPosterCachingEnabled: loadBool(
-                forKey: .libraryLongTermGalleryPosterCachingEnabled,
-                defaultValue: false
-            ),
             categoryStripEnabled: loadBool(forKey: .libraryCategoryStripEnabled, defaultValue: true),
             categoriesEnabled: loadBool(forKey: .libraryCategoriesEnabled, defaultValue: true),
             categories: loadCategories(),
@@ -82,10 +77,6 @@ struct LibraryPreferences {
 
     func saveAutoPrefetchImagesOnAddAndRestore(_ value: Bool) {
         defaults.setValue(value, forKey: .libraryAutoPrefetchImagesOnAddAndRestore)
-    }
-
-    func saveLongTermGalleryPosterCachingEnabled(_ value: Bool) {
-        defaults.setValue(value, forKey: .libraryLongTermGalleryPosterCachingEnabled)
     }
 
     func saveCategoriesEnabled(_ value: Bool) {

@@ -104,7 +104,6 @@ struct LibraryCloudSyncPreferencesTests {
         defaults.set("series:42", forKey: .libraryLastInspectorDetailEntryIdentity)
         defaults.set("version-1", forKey: .lastSeenWhatsNewVersion)
         defaults.set(true, forKey: .libraryCloudSyncEnabled)
-        defaults.set(true, forKey: .libraryLongTermGalleryPosterCachingEnabled)
         defaults.set(Data([0x01]), forKey: "CloudLibrarySyncToken.test")
         defaults.set(true, forKey: .showProductionCompanyInsteadOfRuntime)
         defaults.set(true, forKey: .useTMDbRelayServer)
@@ -123,7 +122,6 @@ struct LibraryCloudSyncPreferencesTests {
         #expect(snapshot.payload[.libraryLastInspectorDetailEntryIdentity] == nil)
         #expect(snapshot.payload[.lastSeenWhatsNewVersion] == nil)
         #expect(snapshot.payload[.libraryCloudSyncEnabled] == nil)
-        #expect(snapshot.payload[.libraryLongTermGalleryPosterCachingEnabled] == nil)
         #expect(snapshot.payload["CloudLibrarySyncToken.test"] == nil)
 
         defaults.set(false, forKey: .showProductionCompanyInsteadOfRuntime)

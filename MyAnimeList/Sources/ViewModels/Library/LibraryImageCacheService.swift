@@ -14,12 +14,6 @@ import SwiftUI
 enum LibraryImageCacheService {
     private static let prefetchDiskCacheExpiration: StorageExpiration = .longTerm
 
-    static func galleryPosterDiskCacheExpiration(
-        longTermCachingEnabled: Bool = false
-    ) -> StorageExpiration {
-        longTermCachingEnabled ? .longTerm : .shortTerm
-    }
-
     /// Makes every cache write through `KingfisherManager.shared` use the library serializer.
     /// Library prefetch serializes on its own and passes the same serializer.
     static func configureCacheWrites() {
@@ -28,14 +22,10 @@ enum LibraryImageCacheService {
 
     static func prefetchImages<C: Collection>(
         for entries: C,
-        longTermGalleryPosterCachingEnabled: Bool = false,
         reporter: LibraryRefreshReporter = .toast
     )
     where C.Element == AnimeEntry {
-        let targets = imagePrefetchTargets(
-            for: entries,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
-        )
+        let targets = imagePrefetchTargets(for: entries)
         Task {
             _ = await prefetchImageTargetsNow(
                 targets,
@@ -48,13 +38,9 @@ enum LibraryImageCacheService {
     @discardableResult
     static func prefetchImagesNow<C: Collection>(
         for entries: C,
-        longTermGalleryPosterCachingEnabled: Bool = false,
         reporter: LibraryRefreshReporter = .toast
     ) async -> LibraryRefreshCompletion where C.Element == AnimeEntry {
-        let targets = imagePrefetchTargets(
-            for: entries,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
-        )
+        let targets = imagePrefetchTargets(for: entries)
         return await prefetchImageTargetsNow(
             targets,
             diskCacheExpiration: prefetchDiskCacheExpiration,
@@ -65,13 +51,9 @@ enum LibraryImageCacheService {
     @discardableResult
     static func prefetchImagesForRefreshPhaseNow<C: Collection>(
         for entries: C,
-        longTermGalleryPosterCachingEnabled: Bool = false,
         reporter: LibraryRefreshReporter
     ) async -> LibraryRefreshCompletion where C.Element == AnimeEntry {
-        let targets = imagePrefetchTargets(
-            for: entries,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
-        )
+        let targets = imagePrefetchTargets(for: entries)
         return await prefetchImagePhaseTargetsNow(
             targets,
             diskCacheExpiration: prefetchDiskCacheExpiration,
@@ -180,31 +162,30 @@ enum LibraryImageCacheService {
     }
 
     static func imagePrefetchTargets<C: Collection>(
-        for entries: C,
-        longTermGalleryPosterCachingEnabled: Bool = false
+        for entries: C
     ) -> [TMDbImage]
     where C.Element == AnimeEntry {
         entries.flatMap { entry in
             Self.imagePrefetchTargets(
                 posterPath: entry.selectedPosterPath,
                 backdropPath: entry.backdropPath,
-                logoPath: entry.detail?.logoImagePath,
-                longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
+                logoPath: entry.detail?.logoImagePath
             )
         }
     }
 
     /// The library's images at the variants the library views display.
-    ///
-    /// The full-size poster is added only when long-term gallery poster caching is enabled.
     static func imagePrefetchTargets(
         posterPath: String?,
         backdropPath: String?,
-        logoPath: String?,
-        longTermGalleryPosterCachingEnabled: Bool = false
+        logoPath: String?
     ) -> [TMDbImage] {
-        let posterVariants: [TMDbImageVariant] =
-            longTermGalleryPosterCachingEnabled ? [.posterThumbnail, .posterFull] : [.posterThumbnail]
+        #if os(macOS)
+            // The Mac has no Gallery; its full-size poster only stands in for a missing backdrop.
+            let posterVariants: [TMDbImageVariant] = [.posterThumbnail]
+        #else
+            let posterVariants: [TMDbImageVariant] = [.posterThumbnail, .posterFull]
+        #endif
         return posterVariants.compactMap { TMDbImage(path: posterPath, variant: $0) }
             + [
                 TMDbImage(path: backdropPath, variant: .backdrop),

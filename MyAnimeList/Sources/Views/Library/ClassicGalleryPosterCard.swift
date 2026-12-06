@@ -12,8 +12,6 @@ import SwiftUI
 struct ClassicGalleryPosterCard: View {
     @AppStorage(.libraryOpenDetailWithSingleTap) private var openDetailWithSingleTap = false
     @Environment(\.libraryEntryDetailActivation) private var detailActivation
-    @AppStorage(.libraryLongTermGalleryPosterCachingEnabled)
-    private var longTermGalleryPosterCachingEnabled = false
 
     var entry: AnimeEntry
     var snapshot: LibraryEntrySnapshot
@@ -63,9 +61,7 @@ struct ClassicGalleryPosterCard: View {
     private var posterImage: some View {
         KFImageView(
             image: snapshot.displayPosterImage(.posterFull),
-            diskCacheExpiration: LibraryImageCacheService.galleryPosterDiskCacheExpiration(
-                longTermCachingEnabled: longTermGalleryPosterCachingEnabled
-            ),
+            diskCacheExpiration: .longTerm,
             imageLoaded: $imageLoaded
         )
         .scaledToFill()

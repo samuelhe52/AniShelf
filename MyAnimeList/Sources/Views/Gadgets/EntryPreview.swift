@@ -9,9 +9,6 @@ import DataProvider
 import SwiftUI
 
 struct EntryContextMenuPreview: View {
-    @AppStorage(.libraryLongTermGalleryPosterCachingEnabled)
-    private var longTermGalleryPosterCachingEnabled = false
-
     var snapshot: LibraryEntrySnapshot
 
     init(entry: AnimeEntry) {
@@ -25,9 +22,7 @@ struct EntryContextMenuPreview: View {
     var body: some View {
         KFImageView(
             image: snapshot.displayPosterImage(.posterFull),
-            diskCacheExpiration: LibraryImageCacheService.galleryPosterDiskCacheExpiration(
-                longTermCachingEnabled: longTermGalleryPosterCachingEnabled
-            )
+            diskCacheExpiration: .longTerm
         )
         .scaledToFit()
     }

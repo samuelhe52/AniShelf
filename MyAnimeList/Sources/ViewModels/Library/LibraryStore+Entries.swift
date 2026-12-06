@@ -93,7 +93,6 @@ extension LibraryStore {
         let writer = LibraryMetadataRefreshWriter(modelContainer: dataProvider.sharedModelContainer)
         let refresher = LibraryMetadataRefresher(
             repository: repository,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled,
             applyMetadataRefresh: { updates, parentUpdates in
                 try Task.checkCancellation()
                 return try await writer.apply(updates: updates, parentUpdates: parentUpdates)
@@ -150,7 +149,8 @@ extension LibraryStore {
         } else {
             // A restored entry keeps its existing memberships except for deleted categories.
             let known = knownCategoryIDs
-            entry.updateCategoryIDs(memberships.filter(known.contains) + destinations.filter { !memberships.contains($0) })
+            entry.updateCategoryIDs(
+                memberships.filter(known.contains) + destinations.filter { !memberships.contains($0) })
         }
     }
 
@@ -240,9 +240,6 @@ extension LibraryStore {
     func prefetchImagesForDefaultBehavior<C: Collection>(_ entries: C)
     where C.Element == AnimeEntry {
         guard autoPrefetchImagesOnAddAndRestore else { return }
-        LibraryImageCacheService.prefetchImages(
-            for: entries,
-            longTermGalleryPosterCachingEnabled: longTermGalleryPosterCachingEnabled
-        )
+        LibraryImageCacheService.prefetchImages(for: entries)
     }
 }
