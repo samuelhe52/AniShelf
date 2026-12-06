@@ -506,7 +506,7 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                 .lineLimit(1)
                 .foregroundStyle(.secondary)
                 .airingTimelineTimeColumn()
-                .font(.caption.weight(.semibold).monospacedDigit())
+                .font(.caption.weight(.medium).monospacedDigit())
 
                 dot
                     .frame(width: 9, height: 9)
@@ -646,7 +646,7 @@ fileprivate struct AiringTimelineSkeleton: View {
                         HStack(spacing: 9) {
                             Text(verbatim: "00:00")
                                 .airingTimelineTimeColumn()
-                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .font(.caption.weight(.medium).monospacedDigit())
                             Circle().fill(.quaternary).frame(width: 9, height: 9)
                             RoundedRectangle(cornerRadius: 6).fill(.quaternary).frame(width: 36, height: 51)
                             VStack(alignment: .leading, spacing: 3) {
