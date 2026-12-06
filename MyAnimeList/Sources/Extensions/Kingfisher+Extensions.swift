@@ -15,6 +15,15 @@ extension StorageExpiration {
     static let shortTerm: StorageExpiration = .days(1)
     /// 180 seconds.
     static let transient: StorageExpiration = .seconds(180)
+
+    /// Whether entries kept this long count as library images.
+    var isLongTerm: Bool {
+        switch self {
+        case .never: true
+        case .days(let days): days >= 90
+        default: false
+        }
+    }
 }
 
 extension DefaultCacheSerializer {

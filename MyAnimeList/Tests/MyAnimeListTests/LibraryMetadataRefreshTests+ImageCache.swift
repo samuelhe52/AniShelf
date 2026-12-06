@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Kingfisher
 import SwiftData
 import TMDb
 import Testing
@@ -122,10 +123,15 @@ extension LibraryMetadataRefreshTests {
             LibraryImageCacheService.CachedImageKey(url: $0, processorIdentifier: "")
         }
 
+        let sourceKey = LibraryImageCacheService.CachedImageKey(
+            sourceURL: try #require(URL(string: "https://image.tmdb.org/t/p/original/poster.jpg"))
+        )
+
         #expect(
             LibraryImageCacheService.relatedCacheKeys(for: entry)
                 == Set(images.map(LibraryImageCacheService.CachedImageKey.init(image:)))
                 .union(unprocessedKeys)
+                .union([sourceKey])
         )
     }
 
@@ -148,5 +154,75 @@ extension LibraryMetadataRefreshTests {
                     URL(string: "https://image.tmdb.org/t/p/w500/custom.jpg")!
                 ])
         )
+    }
+
+    /// Search results write the library's thumbnail entry with a one-day expiry.
+    @Test func testLibraryImageCachePromotesSearchThumbnailToLongTerm() async throws {
+        let cache = ImageCache(name: "thumbnail-promotion-tests-\(UUID().uuidString)")
+        defer { cache.clearDiskCache() }
+        let thumbnail = try #require(TMDbImage(path: "/poster.jpg", variant: .posterThumbnail))
+        let key = thumbnail.url.cacheKey
+        let processorID = thumbnail.processor.identifier
+        try await cache.storeToDisk(
+            TestImageData.jpeg, forKey: key, processorIdentifier: processorID, expiration: .shortTerm)
+
+        let promoted = await LibraryImageCacheService.promoteCachedImage(
+            forKey: key, processor: thumbnail.processor, in: cache)
+
+        let expiry = try await Self.diskExpiry(in: cache, key: key, processorIdentifier: processorID)
+        #expect(promoted)
+        #expect(expiry > Self.longTermFloor)
+    }
+
+    /// A library view renews what it reads to the library's expiry; a search row never shortens it.
+    @Test func testLibraryImageViewRenewsDiskExpiryToLongTerm() {
+        func renewal(_ expiration: StorageExpiration) -> ExpirationExtending {
+            KingfisherParsedOptionsInfo(
+                KFImageView.displayOptions(processor: nil, cacheOriginalImage: false, diskCacheExpiration: expiration)
+            ).diskCacheAccessExtendingExpiration
+        }
+
+        guard case .expirationTime(.days(90)) = renewal(.longTerm) else {
+            Issue.record("Long-term views should renew to 90 days, got \(renewal(.longTerm))")
+            return
+        }
+        guard case .cacheTime = renewal(.shortTerm) else {
+            Issue.record("Short-term views should keep the entry's expiry, got \(renewal(.shortTerm))")
+            return
+        }
+    }
+
+    /// A search row puts a library thumbnail in memory; the library row then shows it without a
+    /// disk read, which is what would otherwise renew its one-day file.
+    @Test @MainActor func testLibraryImageViewRenewsDiskEntryOnMemoryHit() async throws {
+        let cache = ImageCache(name: "memory-hit-renewal-tests-\(UUID().uuidString)")
+        defer { cache.clearDiskCache() }
+        let thumbnail = try #require(TMDbImage(path: "/memory-hit.jpg", variant: .posterThumbnail))
+        let key = thumbnail.url.cacheKey
+        let processorID = thumbnail.processor.identifier
+        try await cache.storeToDisk(
+            TestImageData.jpeg, forKey: key, processorIdentifier: processorID, expiration: .shortTerm)
+
+        await KFImageView.renewDiskEntryAfterMemoryHit(
+            url: thumbnail.url, processor: thumbnail.processor, expiration: .longTerm, in: cache)
+
+        let expiry = try await Self.diskExpiry(in: cache, key: key, processorIdentifier: processorID)
+        #expect(expiry > Self.longTermFloor)
+    }
+
+    private static var longTermFloor: Date { .now.addingTimeInterval(30 * 24 * 60 * 60) }
+
+    /// The entry's expiry, waiting briefly for a renewal: Kingfisher writes it on its own queue
+    /// after the read returns.
+    private static func diskExpiry(in cache: ImageCache, key: String, processorIdentifier: String) async throws
+        -> Date
+    {
+        let path = cache.cachePath(forKey: key, processorIdentifier: processorIdentifier)
+        var expiry = Date.distantPast
+        for _ in 0..<50 where expiry <= longTermFloor {
+            try await Task.sleep(for: .milliseconds(20))
+            expiry = try #require(FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)
+        }
+        return expiry
     }
 }

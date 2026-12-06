@@ -239,7 +239,10 @@ extension LibraryStore {
 
     func prefetchImagesForDefaultBehavior<C: Collection>(_ entries: C)
     where C.Element == AnimeEntry {
-        guard autoPrefetchImagesOnAddAndRestore else { return }
+        guard autoPrefetchImagesOnAddAndRestore else {
+            LibraryImageCacheService.promoteCachedThumbnails(for: entries)
+            return
+        }
         LibraryImageCacheService.prefetchImages(for: entries)
     }
 }
