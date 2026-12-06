@@ -17,7 +17,10 @@ struct UpNextWidget: Widget {
         }
         .configurationDisplayName("Up Next")
         .description("See when the next episodes on your shelf air.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([
+            .systemSmall, .systemMedium, .systemLarge,
+            .accessoryRectangular, .accessoryInline, .accessoryCircular
+        ])
     }
 }
 
@@ -28,11 +31,22 @@ struct UpNextEntry: TimelineEntry {
 
     var rows: [UpNextWidgetRow] { snapshot?.upcoming(at: date, calendar: calendar) ?? [] }
 
-    var emptyMessage: LocalizedStringResource {
-        guard let snapshot else { return "Open AniShelf to load your airing schedule." }
-        guard snapshot.hasTrackedShows else { return "No tracked airing shows" }
-        if snapshot.rows.isEmpty { return "Nothing scheduled in the known range" }
-        return "Open AniShelf to update"
+    var relevance: TimelineEntryRelevance? {
+        guard let duration = snapshot?.relevanceDuration(at: date, calendar: calendar) else { return nil }
+        return TimelineEntryRelevance(score: 10, duration: duration)
+    }
+
+    func emptyMessage(compact: Bool = false) -> LocalizedStringResource {
+        guard let snapshot else {
+            return compact ? "Open AniShelf" : "Open AniShelf to load your airing schedule."
+        }
+        guard snapshot.hasTrackedShows else {
+            return compact ? "No tracked shows" : "No tracked airing shows"
+        }
+        if snapshot.rows.isEmpty {
+            return compact ? "No upcoming airings" : "Nothing scheduled in the known range"
+        }
+        return compact ? "Update in AniShelf" : "Open AniShelf to update"
     }
 }
 

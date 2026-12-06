@@ -33,6 +33,7 @@ struct WidgetSnapshotFiles: Sendable {
 
 struct UpNextWidgetSnapshot: Codable, Sendable, Equatable {
     static let currentVersion = 1
+    private static let relevanceLeadTime: TimeInterval = 3_600
     let version: Int
     let hasTrackedShows: Bool
     let rows: [UpNextWidgetRow]
@@ -64,6 +65,12 @@ struct UpNextWidgetSnapshot: Codable, Sendable, Equatable {
         .map(\.row)
     }
 
+    func relevanceDuration(at date: Date, calendar: Calendar) -> TimeInterval? {
+        guard let airtime = upcoming(at: date, calendar: calendar).first?.airtime else { return nil }
+        let duration = airtime.timeIntervalSince(date)
+        return duration <= Self.relevanceLeadTime ? duration : nil
+    }
+
     func entryDates(from now: Date, calendar: Calendar) -> [Date] {
         guard let last = rows.map({ $0.expiration(in: calendar) }).max(), last > now else { return [now] }
         var dates: Set<Date> = [now]
@@ -73,6 +80,8 @@ struct UpNextWidgetSnapshot: Codable, Sendable, Equatable {
             if let time = row.airtime {
                 let countdownStart = time.addingTimeInterval(-86_400)
                 if countdownStart > now { dates.insert(countdownStart) }
+                let relevanceStart = time.addingTimeInterval(-Self.relevanceLeadTime)
+                if relevanceStart > now { dates.insert(relevanceStart) }
             }
         }
         var day = now
@@ -105,6 +114,25 @@ struct UpNextWidgetRow: Codable, Sendable, Equatable, Identifiable {
         if let airtime { return airtime }
         guard let date = resolvedDay(in: calendar) else { return .distantPast }
         return calendar.dateInterval(of: .day, for: date)?.end ?? date
+    }
+
+    func formattedLockScreenTime(relativeTo date: Date, calendar: Calendar, locale: Locale) -> String {
+        let format = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let today = calendar.startOfDay(for: date)
+        guard let airtime else {
+            return (resolvedDay(in: calendar) ?? today).formatted(format.month(.abbreviated).day())
+        }
+        let clock = format.hour().minute()
+        if calendar.isDate(airtime, inSameDayAs: date) {
+            return airtime.formatted(clock)
+        }
+        // Adding days can carry a skipped midnight's 01:00 start to a day that starts at 00:00.
+        if let weekLater = calendar.date(byAdding: .day, value: 7, to: today),
+            airtime >= calendar.startOfDay(for: weekLater)
+        {
+            return airtime.formatted(clock.month(.abbreviated).day())
+        }
+        return airtime.formatted(clock.weekday(.abbreviated))
     }
 }
 
