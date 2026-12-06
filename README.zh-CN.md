@@ -73,6 +73,7 @@
 ```bash
 git clone https://github.com/samuelhe52/AniShelf.git
 cd AniShelf
+make hooks                   # 启用提交前检查
 open MyAnimeList.xcodeproj   # 然后按 ⌘R；首次启动时应用会提示输入 TMDb API 密钥
 ```
 

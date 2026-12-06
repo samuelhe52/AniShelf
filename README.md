@@ -73,6 +73,7 @@ Requires Xcode 27 and Swift 6.
 ```bash
 git clone https://github.com/samuelhe52/AniShelf.git
 cd AniShelf
+make hooks                   # enables the pre-commit checks
 open MyAnimeList.xcodeproj   # then ⌘R; the app asks for your TMDb API key on first launch
 ```
 

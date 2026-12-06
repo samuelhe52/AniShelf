@@ -256,6 +256,10 @@ format: ## Format Swift sources in place
 lint: ## Check Swift formatting
 	swift format lint -r -p .
 
+.PHONY: hooks
+hooks: ## Enable the pre-commit checks (string catalog, Swift file headers); run once per clone
+	git config core.hooksPath scripts/hooks
+
 # Help
 .PHONY: help
 help: ## List the available targets
