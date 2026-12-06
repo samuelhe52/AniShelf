@@ -133,18 +133,27 @@
             }
         }
 
+        func hasUnpublishedLibraryRevision(_ revision: LibraryRevision) -> Bool {
+            installedKinds.contains { kind in
+                kind != .upNext && canPublish(revision, for: kind, onlyIfUnpublished: true)
+            }
+        }
+
+        private func canPublish(_ revision: LibraryRevision, for kind: WidgetSnapshotKind, onlyIfUnpublished: Bool)
+            -> Bool
+        {
+            guard let written = writtenRevisions[kind], written.store == revision.store else { return true }
+            return onlyIfUnpublished ? revision.number > written.number : revision.number >= written.number
+        }
+
         func publish(
             _ snapshots: WidgetSnapshots, sources: Set<TMDbImage>, files: WidgetSnapshotFiles,
             library: LibraryPublication? = nil
         ) async {
             guard !Task.isCancelled else { return }
             let writableKinds = installedKinds.filter { kind in
-                guard let library, let written = writtenRevisions[kind], written.store == library.revision.store else {
-                    return true
-                }
-                return library.onlyIfUnpublished
-                    ? library.revision.number > written.number
-                    : library.revision.number >= written.number
+                guard let library else { return true }
+                return canPublish(library.revision, for: kind, onlyIfUnpublished: library.onlyIfUnpublished)
             }
 
             var updates = snapshots.keepingKinds(writableKinds)
@@ -222,7 +231,10 @@
                             return elapsed < Self.shelfArtworkRetryWindow ? pool.filter : nil
                         })
                     let savedRetries = heldShelf.startingRolloverRetries(for: waiting, at: retryDate)
-                    currentUpdates.shelf = nextShelf.keepingPools(from: savedRetries, for: waiting)
+                    currentUpdates.shelf =
+                        nextShelf
+                        .startingRotations(for: rollovers.subtracting(waiting), at: retryDate)
+                        .keepingPools(from: savedRetries, for: waiting)
                     shelfChanged = currentUpdates.shelf != residentUpdates.shelf
                 }
                 guard shelfChanged || !images.isEmpty else { return }

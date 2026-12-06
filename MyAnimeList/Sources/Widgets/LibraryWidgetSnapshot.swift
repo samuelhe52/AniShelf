@@ -160,6 +160,15 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
         return snapshot
     }
 
+    func startingRotations(for filters: Set<ShelfWidgetFilter>, at date: Date) -> Self {
+        var snapshot = self
+        let hour = Self.rotationHour(at: date)
+        for index in snapshot.pools.indices where filters.contains(snapshot.pools[index].filter) {
+            snapshot.pools[index].firstHour = hour
+        }
+        return snapshot
+    }
+
     struct Category: Codable, Sendable, Equatable, Identifiable {
         let id: String
         let name: String
@@ -173,6 +182,7 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
         let favorite: Bool
         let categoryIDs: [String]
         var poster: String?
+        var releaseYear: Int?
     }
 
     struct Pool: Codable, Sendable, Equatable {

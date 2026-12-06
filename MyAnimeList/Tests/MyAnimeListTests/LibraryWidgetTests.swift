@@ -275,6 +275,8 @@ struct LibraryWidgetTests {
                 images: Dictionary(uniqueKeysWithValues: posters.map { ($0, image) }))
 
             let attempts = Mutex(0)
+            let rollover = Date(timeIntervalSince1970: 48 * 3_600 + 3_599)
+            let clock = Mutex(rollover)
             let publisher = WidgetPublisher(
                 prepareArtwork: { _, needed in
                     #expect(
@@ -289,9 +291,11 @@ struct LibraryWidgetTests {
                     case 2:
                         return .init(
                             images: Dictionary(uniqueKeysWithValues: needed.keys.dropFirst().map { ($0, image) }))
-                    default: return .init(images: needed.mapValues { _ in image })
+                    default:
+                        clock.withLock { $0 = rollover.addingTimeInterval(2) }
+                        return .init(images: needed.mapValues { _ in image })
                     }
-                }, reload: { _ in }
+                }, reload: { _ in }, now: { clock.withLock { $0 } }
             )
             await publisher.updateInstallations(.init(kinds: [.fromYourShelf], shelfFilters: [.all]), files: files)
             let library = WidgetPublisher.LibraryPublication(
@@ -313,6 +317,11 @@ struct LibraryWidgetTests {
             #expect(Set(nextIDs).isDisjoint(with: firstIDs))
             #expect(next.imageFilenames.count == FromYourShelfSnapshot.poolLimit)
             #expect(next.pool(for: .all)?.rolloverRetryStartedAt == nil)
+            let publishedPool = try #require(next.pool(for: .all))
+            let publicationDate = clock.withLock { $0 }
+            #expect(publishedPool.firstHour == FromYourShelfSnapshot.rotationHour(at: publicationDate))
+            #expect(publishedPool.pick(at: publicationDate)?.id == nextIDs.first)
+            #expect(publishedPool.pick(at: publicationDate.addingTimeInterval(3_600))?.id == nextIDs.dropFirst().first)
             #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == next.imageFilenames)
         }
 
@@ -376,6 +385,20 @@ struct LibraryWidgetTests {
             #expect(nextPool.rolloverRetryStartedAt == nil)
             #expect(next.imageFilenames.count == FromYourShelfSnapshot.poolLimit - 1)
             #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == next.imageFilenames)
+        }
+
+        @MainActor @Test func shelfUsesLocalReleaseYearAtMidnightOnJanuaryFirst() throws {
+            let timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            let releaseDate = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+            let entry = AnimeEntry(name: "January release", onAirDate: releaseDate, type: .movie, tmdbID: 1)
+            let projection = ShelfWidgetProjection(entries: [entry], categories: [], releaseTimeZone: timeZone)
+
+            let (snapshot, _) = projection.snapshot(
+                filters: [.all], previous: nil, now: releaseDate, preparesArtwork: false
+            )
+            #expect(snapshot.pool(for: .all)?.picks.first?.releaseYear == 2026)
         }
 
         @MainActor @Test func progressOnlyRevisionRejectsOlderProgressAndLeavesShelfWritable() async throws {
@@ -521,6 +544,37 @@ struct LibraryWidgetTests {
             #expect(disabledRow.title == enabledRow.title)
             #expect(disabledRow.progress == nil)
             #expect(series.latestEpisodeProgressSummary?.watchedThroughEpisode == 4)
+        }
+
+        @MainActor @Test func widgetIncrementPreservesVisibleRowsAndTheirPosterAssignments() throws {
+            let first = AnimeEntry(
+                name: "First", type: .season(seasonNumber: 1, parentSeriesID: 42), posterPath: "/first.jpg", tmdbID: 43
+            )
+            let second = AnimeEntry(
+                name: "Second", type: .season(seasonNumber: 1, parentSeriesID: 44), posterPath: "/second.jpg",
+                tmdbID: 45
+            )
+            first.watchStatus = .watching
+            second.watchStatus = .watching
+            let now = Date.now
+            first.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 2, at: now)
+            second.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 1, at: now.addingTimeInterval(-60))
+            let entries = [first, second]
+            let before = LibraryWidgetPublisher.continueWatching(from: entries, tracksProgress: true).0
+            #expect(before.rows.map(\.id) == [first.libraryIdentity.rawID, second.libraryIdentity.rawID])
+            #expect(before.rows.first?.poster != nil)
+
+            second.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 2, at: now.addingTimeInterval(60))
+            let after = LibraryWidgetPublisher.continueWatching(
+                from: entries, tracksProgress: true, preservingOrderOf: before.rows.map(\.id)
+            ).0
+            #expect(after.rows.map(\.id) == before.rows.map(\.id))
+            #expect(after.rows.map(\.poster) == before.rows.map(\.poster))
+            #expect(after.rows.last?.progress?.watched == 2)
+            #expect(
+                LibraryWidgetPublisher.continueWatching(from: entries, tracksProgress: true).0.rows.first?.id
+                    == second.libraryIdentity.rawID
+            )
         }
     #endif
 

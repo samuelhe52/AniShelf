@@ -14,6 +14,130 @@ import Testing
 @testable import MyAnimeList
 
 extension LibrarySyncCoordinatorTests {
+    #if os(iOS)
+        @Test @MainActor func widgetPublishStartsAfterTokenCommitAndConfirmedLocalExport() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let store = makeSyncReadyStore()
+            let entry = AnimeEntry(name: "Local edit", type: .movie, tmdbID: 726)
+            entry.markCreatedForLibrary(at: .now)
+            try store.repository.newEntry(entry)
+            try store.syncChangeRecorder.dirtyQueueStore.replaceEntries([
+                .upsert(.init(identity: entry.libraryIdentity, dirtyAt: .now))
+            ])
+            store.rebuildSyncChangeTracking()
+
+            let defaultsName = "WidgetPublishToken.\(UUID().uuidString)"
+            let defaults = try #require(UserDefaults(suiteName: defaultsName))
+            defer { defaults.removePersistentDomain(forName: defaultsName) }
+            let tokens = CloudLibrarySyncChangeTokenStore(userDefaults: defaults)
+            let client = CloudLibrarySyncClient()
+            let database = FakeCloudLibrarySyncDatabase(changes: [makeEmptyChangeBatch()])
+            let coordinator = LibrarySyncCoordinator(
+                store: store, client: client, database: database, changeTokenStore: tokens,
+                quarantineStore: .init(url: directory.appendingPathComponent("quarantined-records.json")),
+                namespaceProvider: { makeNamespace() }
+            )
+            var published = false
+            coordinator.publishWidgetsAfterSync = { store in
+                published = true
+                #expect(tokens.token(for: CloudLibrarySyncClient.recordZoneID, namespace: makeNamespace()) != nil)
+                #expect(database.savedRecords.contains { $0.recordID == client.recordID(for: entry.libraryIdentity) })
+                #expect(store.syncChangeRecorder.dirtyQueueStore.load().entry(for: entry.libraryIdentity) == nil)
+            }
+
+            #expect(await coordinator.syncResult(trigger: .localChange) == .success)
+            #expect(published)
+        }
+
+        @Test @MainActor func emptySyncPublishesImportLeftPendingByExpiredExport() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+
+            let defaultsName = "ExpiredWidgetPublishToken.\(UUID().uuidString)"
+            let defaults = try #require(UserDefaults(suiteName: defaultsName))
+            defer { defaults.removePersistentDomain(forName: defaultsName) }
+            let preferences = LibraryPreferences(defaults: defaults)
+            var cloudSyncStatus = LibraryCloudSyncStatus.defaultValue
+            cloudSyncStatus.isEnabled = true
+            cloudSyncStatus.bootstrapState = .completed
+            cloudSyncStatus.lastCompletedScope = makeSyncScope()
+            preferences.saveCloudSyncStatus(cloudSyncStatus)
+
+            let queueURL = directory.appendingPathComponent("dirty-queue.json")
+            let store = LibraryStore(
+                dataProvider: DataProvider(url: directory.appendingPathComponent("Library.store")),
+                dirtyQueueStore: .init(url: queueURL), preferences: preferences, hasTMDbAPIKey: { true },
+                allowsCloudSync: false
+            )
+            try #require(store.syncChangeRecorder.dirtyQueueStore.url == queueURL)
+            try #require(store.syncCoordinator == nil)
+            try #require(store.syncChangeRecorder.onDirtyQueueChanged == nil)
+            let local = AnimeEntry(name: "Local edit", type: .movie, tmdbID: 727)
+            local.markCreatedForLibrary(at: .now)
+            try store.repository.newEntry(local)
+            try store.syncChangeRecorder.dirtyQueueStore.replaceEntries([
+                .upsert(.init(identity: local.libraryIdentity, dirtyAt: .now))
+            ])
+            store.rebuildSyncChangeTracking()
+
+            let files = WidgetSnapshotFiles(directory: directory.appendingPathComponent("Widgets"))
+            let publisher = WidgetPublisher(reload: { _ in })
+            let widgets = LibraryWidgetPublisher(
+                publisher: publisher, snapshotFiles: { files },
+                currentInstallations: { .init(kinds: [.fromYourShelf], shelfFilters: [.all]) }
+            )
+            await widgets.publishAfterSync(store)
+            let original = try #require(FromYourShelfSnapshot.read(from: files))
+            #expect(original.pool(for: .all)?.picks.map(\.id) == [local.libraryIdentity.rawID])
+
+            let tokens = CloudLibrarySyncChangeTokenStore(userDefaults: defaults)
+            let client = CloudLibrarySyncClient()
+            let importedID = LibraryEntryIdentity(entryType: .movie, tmdbID: 728)
+            let remote = makeSnapshot(identity: importedID, tmdbID: 728, entryType: .movie)
+            let database = FakeCloudLibrarySyncDatabase(changes: [
+                try makeChangeBatch(client: client, snapshots: [remote]), makeEmptyChangeBatch()
+            ])
+            database.suspendNextSave = true
+            let coordinator = LibrarySyncCoordinator(
+                store: store, client: client, database: database, changeTokenStore: tokens,
+                quarantineStore: .init(url: directory.appendingPathComponent("quarantined-records.json")),
+                namespaceProvider: { makeNamespace() },
+                hydrateMissingEntry: { _, _ in
+                    AnimeEntry(name: "Imported", type: .movie, tmdbID: 728)
+                }
+            )
+            coordinator.publishWidgetsAfterSync = { await widgets.publishAfterSync($0) }
+
+            let initialRevision = store.widgetDataRevision
+            let sync = Task { await coordinator.syncResult(trigger: .localChange) }
+            defer {
+                sync.cancel()
+                database.resumeSuspendedSave()
+            }
+            try await waitForSyncTestCondition("export starts after publishing a change token") {
+                database.isSaveSuspended
+            }
+            #expect(tokens.token(for: CloudLibrarySyncClient.recordZoneID, namespace: makeNamespace()) != nil)
+            try await waitForSyncTestCondition("the committed import invalidates the widget revision") {
+                store.widgetDataRevision != initialRevision
+            }
+            sync.cancel()
+            database.resumeSuspendedSave()
+            _ = await sync.value
+            #expect(FromYourShelfSnapshot.read(from: files) == original)
+
+            let revision = store.widgetDataRevision
+            let unpublished = WidgetPublisher.LibraryRevision(store: ObjectIdentifier(store), number: revision)
+            #expect(await publisher.hasUnpublishedLibraryRevision(unpublished))
+            #expect(await coordinator.syncResult(trigger: .localChange) == .success)
+            #expect(store.widgetDataRevision == revision)
+            let updated = FromYourShelfSnapshot.read(from: files)?.pool(for: .all)
+            #expect(updated?.picks.contains { $0.id == importedID.rawID } == true)
+            #expect(await !publisher.hasUnpublishedLibraryRevision(unpublished))
+        }
+    #endif
+
     @Test(arguments: [false, true])
     @MainActor func partialSaveAccountErrorIsPermanentAndUpdatesAvailability(
         permissionFailure: Bool

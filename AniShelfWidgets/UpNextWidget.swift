@@ -27,6 +27,7 @@ struct UpNextEntry: TimelineEntry {
     let date: Date
     let snapshot: UpNextWidgetSnapshot?
     let calendar: Calendar
+    var presentation: WidgetEntryPresentation = .live
 
     var rows: [UpNextWidgetRow] { snapshot?.upcoming(at: date, calendar: calendar) ?? [] }
 
@@ -35,17 +36,26 @@ struct UpNextEntry: TimelineEntry {
         return TimelineEntryRelevance(score: 10, duration: duration)
     }
 
-    func emptyMessage(compact: Bool = false) -> LocalizedStringResource {
-        guard let snapshot else {
-            return compact ? "Open AniShelf" : "Open AniShelf to load your airing schedule."
-        }
-        guard snapshot.hasTrackedShows else {
-            return compact ? "No tracked shows" : "No tracked airing shows"
-        }
-        if snapshot.rows.isEmpty {
-            return compact ? "No upcoming airings" : "Nothing scheduled in the known range"
-        }
-        return compact ? "Update in AniShelf" : "Open AniShelf to update"
+    var emptyMessage: LocalizedStringResource {
+        guard let snapshot else { return "Schedule unavailable" }
+        guard snapshot.hasTrackedShows else { return "No tracked shows" }
+        return snapshot.rows.isEmpty ? "No upcoming episodes" : "Schedule needs updating"
+    }
+
+    var emptyRecovery: LocalizedStringResource {
+        guard let snapshot else { return "Open AniShelf to update" }
+        guard snapshot.hasTrackedShows else { return "Track a show to see its airings." }
+        return snapshot.rows.isEmpty ? "Open Timeline to check the schedule." : "Open AniShelf to update"
+    }
+
+    func todayCount(in rows: [UpNextWidgetRow]) -> Int? {
+        guard let snapshot, snapshot.hasTrackedShows, snapshot.rows.isEmpty || !rows.isEmpty else { return nil }
+        let today = calendar.startOfDay(for: date)
+        return rows.prefix { displayDay(for: $0) == today }.count
+    }
+
+    func displayDay(for row: UpNextWidgetRow) -> Date {
+        row.resolvedDay(in: calendar) ?? calendar.startOfDay(for: date)
     }
 }
 
@@ -59,21 +69,18 @@ struct UpNextProvider: TimelineProvider {
 
     func placeholder(in context: Context) -> UpNextEntry {
         let now = Date.now
-        let calendar = self.calendar
-        let day = calendar.dateComponents([.year, .month, .day], from: now)
-        let rows = (1...6).map { number in
-            UpNextWidgetRow(
-                episode: .init(entryID: "", seriesID: number, seasonNumber: 1, episodeNumber: number),
-                title: "──────────", episodeTitle: nil,
-                day: day, airtime: now.addingTimeInterval(Double(number) * 3_600)
-            )
-        }
-        return UpNextEntry(date: now, snapshot: .init(hasTrackedShows: true, rows: rows), calendar: calendar)
+        return UpNextEntry(date: now, snapshot: sample(at: now), calendar: calendar, presentation: .placeholder)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (UpNextEntry) -> Void) {
+        let now = Date.now
         let snapshot = WidgetSnapshotFiles.shared.flatMap(UpNextWidgetSnapshot.read)
-        completion(UpNextEntry(date: .now, snapshot: snapshot, calendar: calendar))
+        completion(
+            UpNextEntry(
+                date: now, snapshot: snapshot ?? (context.isPreview ? sample(at: now) : nil),
+                calendar: calendar, presentation: context.isPreview ? .preview : .live
+            )
+        )
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<UpNextEntry>) -> Void) {
@@ -83,5 +90,21 @@ struct UpNextProvider: TimelineProvider {
         let dates = snapshot?.entryDates(from: now, calendar: calendar) ?? [now]
         let entries = dates.map { UpNextEntry(date: $0, snapshot: snapshot, calendar: calendar) }
         completion(Timeline(entries: entries, policy: .never))
+    }
+
+    private func sample(at now: Date) -> UpNextWidgetSnapshot {
+        let calendar = self.calendar
+        let first = now.addingTimeInterval(3_600)
+        let rows = (0..<6).map { index in
+            let artwork = WidgetSampleArtwork.allCases[index % WidgetSampleArtwork.allCases.count]
+            let time = first.addingTimeInterval(Double(index / 2) * 86_400 + Double(index % 2) * 3_600)
+            return UpNextWidgetRow(
+                episode: .init(entryID: artwork.rawValue, seriesID: index, seasonNumber: 1, episodeNumber: 5 + index),
+                title: artwork.title, episodeTitle: nil,
+                day: calendar.dateComponents([.year, .month, .day], from: time), airtime: time,
+                thumbnail: artwork.rawValue, poster: artwork.rawValue
+            )
+        }
+        return .init(hasTrackedShows: true, rows: rows)
     }
 }

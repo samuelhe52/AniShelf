@@ -50,6 +50,22 @@
         }
       }
     },
+    "A Forest of Lanterns" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "灯籠の森"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提灯森林"
+          }
+        }
+      }
+    },
     "Add One Episode" : {
       "localizations" : {
         "ja" : {
@@ -210,6 +226,22 @@
         }
       }
     },
+    "Edit Widget to change filters" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ウィジェットを編集」で条件を変更"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「编辑小组件」中更改筛选条件"
+          }
+        }
+      }
+    },
     "Episode %lld" : {
       "localizations" : {
         "ja" : {
@@ -322,6 +354,38 @@
         }
       }
     },
+    "Library unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを表示できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资料库不可用"
+          }
+        }
+      }
+    },
+    "No shows in progress" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴中の作品なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无在看作品"
+          }
+        }
+      }
+    },
     "No shows in progress." : {
       "localizations" : {
         "ja" : {
@@ -334,6 +398,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有正在观看的作品。"
+          }
+        }
+      }
+    },
+    "No titles match your filters" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "条件に合う作品なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有符合条件的作品"
           }
         }
       }
@@ -398,6 +478,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂无播出安排"
+          }
+        }
+      }
+    },
+    "No upcoming episodes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送予定なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无待播剧集"
           }
         }
       }
@@ -514,6 +610,22 @@
         }
       }
     },
+    "Open Timeline to check the schedule." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムラインで放送予定を確認"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开时间线查看播出日程。"
+          }
+        }
+      }
+    },
     "Plan to Watch" : {
       "localizations" : {
         "ja" : {
@@ -546,6 +658,38 @@
         }
       }
     },
+    "Schedule needs updating" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送予定の更新が必要です"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播出日程待更新"
+          }
+        }
+      }
+    },
+    "Schedule unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送予定を表示できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播出日程不可用"
+          }
+        }
+      }
+    },
     "Screen" : {
       "localizations" : {
         "ja" : {
@@ -558,6 +702,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "页面"
+          }
+        }
+      }
+    },
+    "Season %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーズン%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%lld季"
           }
         }
       }
@@ -583,7 +743,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "シーズン%1$lld・第%2$lld話／全%3$lld話"
+            "value" : "シーズン%1$lld・%2$lld/%3$lld話"
           }
         },
         "zh-Hans" : {
@@ -642,6 +802,38 @@
         }
       }
     },
+    "Set a show to Watching." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作品を「視聴中」に設定してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将作品设为「在看」。"
+          }
+        }
+      }
+    },
+    "Shelf unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを表示できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏不可用"
+          }
+        }
+      }
+    },
     "Status" : {
       "localizations" : {
         "ja" : {
@@ -654,6 +846,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "状态"
+          }
+        }
+      }
+    },
+    "The Comet Railway" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "彗星鉄道"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "彗星铁道"
+          }
+        }
+      }
+    },
+    "The Glass Lighthouse" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "硝子の灯台"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玻璃灯塔"
           }
         }
       }
@@ -734,6 +958,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今晚%@"
+          }
+        }
+      }
+    },
+    "Track a show to see its airings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作品を追跡すると放送予定が表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追踪作品以查看播出时间。"
           }
         }
       }

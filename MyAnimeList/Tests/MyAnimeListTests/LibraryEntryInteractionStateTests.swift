@@ -43,6 +43,25 @@ struct LibraryEntryInteractionStateTests {
             #expect(state.presentedDetailEntryID == nil)
         }
 
+        @Test @MainActor func widgetRouteClearsTheWorkflowAndUnderlyingDetails() throws {
+            let state = LibraryEntryInteractionState()
+            let entry = AnimeEntry.template(id: 42)
+            state.openDetails(for: entry)
+            state.actions.presentWorkflow(.sharing(entry.libraryIdentity))
+            guard case .workflow(let oldPresentation) = try #require(state.activeSheetRoute) else {
+                Issue.record("Expected a workflow on top of the detail presentation.")
+                return
+            }
+
+            state.dismissPresentationsForWidgetRoute()
+            #expect(state.activeSheetRoute == nil)
+            #expect(state.detailPresentation == nil)
+
+            state.actions.presentWorkflow(.sharing(entry.libraryIdentity))
+            state.sheetRouteDidDismiss(.workflow(oldPresentation))
+            #expect(state.activeSheetRoute != nil)
+        }
+
         // Selection must never invalidate the store's display cache; see docs-ai 023.
         @Test @MainActor func selectionTogglesReuseTheCachedDisplayList() throws {
             let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
@@ -335,7 +354,8 @@ struct LibraryEntryInteractionStateTests {
             state.pushTimelineEntry(entry)
 
             state.retargetTimelineEpisode(to: Self.secondRow)
-            #expect(state.detailPresentation?.item == .timelineEpisode(Self.secondRow, pushedEntry: entry.libraryIdentity))
+            #expect(
+                state.detailPresentation?.item == .timelineEpisode(Self.secondRow, pushedEntry: entry.libraryIdentity))
             #expect(state.inspectorPresentation?.item == state.detailPresentation?.item)
 
             // Editing the pushed entry can take its row off the timeline.

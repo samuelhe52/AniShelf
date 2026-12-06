@@ -578,7 +578,7 @@ import SwiftUI
             showProfileSettings = false
             showCategoryManager = false
             exitMultiSelection()
-            interaction.dismissDetails()
+            interaction.dismissPresentationsForWidgetRoute()
             switch request.route {
             case .timeline, .episode:
                 widgetRequest = request
