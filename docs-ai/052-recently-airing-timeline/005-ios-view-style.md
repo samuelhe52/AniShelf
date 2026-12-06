@@ -19,7 +19,7 @@ the Mac stays as it is.
 | Today replaces the browse menu in the bottom bar's centre; Close is gone | Filters and sort do not apply to the timeline. Replaces 003's Today at the bottom trailing end. |
 | The category strip hides, and the timeline ignores categories | As in Gallery, and as the Mac timeline. |
 | "Open" on the episode card opens the entry after the card's sheet has gone | On iPhone the entry opens in a sheet of its own. |
-| On iPad the page is a 720 pt column, centred | The rows keep their iPhone sizes; the sheet had about this width. |
+| On iPad the page fills the window | It first was a centred 720 pt column, the sheet's width. Since `4a009ceb` the card opens in the inspector column beside the page at regular width ([006](006-episode-in-detail-host.md)). |
 
 Rejected: Recently Airing paired with View Style at the bottom leading end. The bar
 put any second bottom-bar item beside Search, even inside one `ToolbarItemGroup`.
@@ -31,13 +31,10 @@ ways, the title and toolbar items, launching into the style, and opening an entr
 the episode card; Samuel checked the title animation. `make build-mac` passed. iPad
 and iPhone Duo were not run.
 
+The title behavior was revisited in [008-ios-title-transitions.md](008-ios-title-transitions.md).
+
 ## Open questions
 
-- On a style switch the new toolbar title flies in from the bar's top-left corner;
-  Samuel treats it as pre-existing and left it. `.geometryGroup()`, and clearing the
-  animation on the title with a fade transition that carries its own animation, did
-  not change it. Keeping both titles mounted and fading their opacity stopped it, but
-  the wider title then moved the shown one; that was rejected as a workaround.
 - The day strip sometimes opens off centre (for example on Nov 24 instead of today),
   including when the schedule is already loaded. Not diagnosed.
 

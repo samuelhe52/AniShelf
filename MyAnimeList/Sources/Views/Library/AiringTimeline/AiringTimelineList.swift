@@ -14,12 +14,17 @@ struct AiringTimelineDayStrip: View {
     let populatedDays: Set<Date>
     let focus: AiringTimelineFocus
     let onSelect: (Date) -> Void
+    /// Whether the host's inspector column shows. Toggling it resizes the strip, with an animation.
+    var isInspectorPresented = false
 
     private var highlightedDay: Date { focus.day ?? today }
 
     /// Days fully on screen.
     @State private var visibleDays: [Date] = []
     @State private var position = ScrollPosition(idType: Date.self)
+    /// The inspector state at the strip's last width. A different one means the width change
+    /// is the inspector's resize.
+    @State private var inspectorStateAtWidth = false
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -54,13 +59,31 @@ struct AiringTimelineDayStrip: View {
         }
         .scrollPosition($position, anchor: .center)
         .onChange(of: days.first) {
-            // Days added in front keep the scroll offset, which then shows the range's start;
-            // the strip goes back to the day it centered, in the same update.
-            let centered =
-                visibleDays.isEmpty ? position.viewID(type: Date.self) : visibleDays.sorted()[visibleDays.count / 2]
-            guard let centered, days.contains(centered) else { return }
-            position.scrollTo(id: centered, anchor: .center)
+            // Days added in front keep the scroll offset, which then shows the range's start; the
+            // strip goes back to the highlighted day in the same update. Not to the days it last
+            // saw: the range grows several times as shows load, and once those were already the
+            // front ones, the strip stayed months back.
+            guard days.contains(highlightedDay) else { return }
+            position.scrollTo(id: highlightedDay, anchor: .center)
         }
+        // A window resize keeps the offset from the leading edge, which can leave the
+        // highlighted day at an end or off the strip.
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { _, _ in
+            let animatesResize = inspectorStateAtWidth != isInspectorPresented
+            inspectorStateAtWidth = isInspectorPresented
+            guard days.contains(highlightedDay) else { return }
+            guard animatesResize else {
+                position.scrollTo(id: highlightedDay, anchor: .center)
+                return
+            }
+            // Scrolled in the animated resize's own update, the day ended off centre. Scrolled
+            // once the new width is laid out, it moves along with the resize.
+            let day = highlightedDay
+            Task { @MainActor in
+                withAnimation(.smooth(duration: 0.3)) { position.scrollTo(id: day, anchor: .center) }
+            }
+        }
+        .onAppear { inspectorStateAtWidth = isInspectorPresented }
         .onChange(of: highlightedDay, initial: true) { old, day in
             guard old != day, !visibleDays.isEmpty else {
                 position.scrollTo(id: day, anchor: .center)
@@ -131,6 +154,9 @@ struct AiringTimelineList: View {
     let isLoading: Bool
     let hasFailures: Bool
     let selection: AiringTimelineRow.ID?
+    /// Whether rows mark the selection and a press: only beside an inspector column, as a sheet
+    /// covers the list.
+    let highlightsRows: Bool
     let scrollRequest: AiringTimelinePage.ScrollRequest?
     let focus: AiringTimelineFocus
     let open: (AiringTimelineRow) -> Void
@@ -144,7 +170,8 @@ struct AiringTimelineList: View {
                 AiringTimelineSchedule(
                     days: days, entries: entries, today: today, firstDay: firstDay, calendar: calendar,
                     hasFailures: hasFailures,
-                    selection: selection, scrollRequest: scrollRequest, focus: focus, isPlaced: $isPlaced,
+                    selection: selection, highlightsRows: highlightsRows, scrollRequest: scrollRequest,
+                    focus: focus, isPlaced: $isPlaced,
                     open: open, refresh: refresh
                 )
                 .opacity(isPlaced ? 1 : 0)
@@ -212,6 +239,7 @@ fileprivate struct AiringTimelineSchedule: View {
     let calendar: Calendar
     let hasFailures: Bool
     let selection: AiringTimelineRow.ID?
+    let highlightsRows: Bool
     let scrollRequest: AiringTimelinePage.ScrollRequest?
     let focus: AiringTimelineFocus
     @Binding var isPlaced: Bool
@@ -268,7 +296,8 @@ fileprivate struct AiringTimelineSchedule: View {
                                 dayHeader(day, count: count, isFirst: isFirst)
                             case .episode(let row, let entry):
                                 AiringTimelineListRow(
-                                    row: row, entry: entry, isSelected: row.id == selection, open: open
+                                    row: row, entry: entry, isSelected: row.id == selection,
+                                    highlights: highlightsRows, open: open
                                 )
                                 .equatable()
                             }
@@ -468,6 +497,7 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
     let row: AiringTimelineRow
     let entry: AnimeEntry
     let isSelected: Bool
+    let highlights: Bool
     let open: (AiringTimelineRow) -> Void
     /// Moves on when an upcoming exact time passes, so the dot and status turn to aired while the
     /// list stays open, as the episode card does.
@@ -475,6 +505,7 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.row == rhs.row && lhs.entry === rhs.entry && lhs.isSelected == rhs.isSelected
+            && lhs.highlights == rhs.highlights
     }
 
     private var hasReminder: Bool {
@@ -532,8 +563,11 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                                 .font(.caption2)
                                 .foregroundStyle(.tint)
                                 .accessibilityLabel(EntryDetailL10n.notifications)
+                                .transition(.symbolEffect)
                         }
                     }
+                    // Reminders change in an async call, which carries no animation.
+                    .animation(.smooth(duration: 0.25), value: hasReminder)
                     HStack(spacing: 6) {
                         if let number = row.episode?.episodeNumber {
                             Text("Episode \(number)")
@@ -566,17 +600,8 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                 .padding(.trailing, 8)
             #endif
             .contentShape(.rect)
-            .background {
-                // Only the Mac selects rows. The highlight is outset sideways, as far on both
-                // sides, so the time and the day count stay in line with the day headers.
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.accentColor.opacity(0.13))
-                        .padding(.horizontal, -10)
-                }
-            }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AiringTimelineRowButtonStyle(isSelected: isSelected, highlights: highlights))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: row.kind.exactTime) {
             now = .now
@@ -612,6 +637,28 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                 .stroke(.secondary, style: StrokeStyle(lineWidth: 1, dash: [2, 1.5]))
                 .animation(.smooth(duration: 0.25)) { $0.opacity(expected ? 1 : 0) }
         }
+    }
+}
+
+/// Highlights the row the inspector shows, and a row while it is pressed; the iOS sheet selects
+/// none. The plain style dimmed a pressed row and faded it back in, which flashed the row that
+/// took the selection.
+fileprivate struct AiringTimelineRowButtonStyle: ButtonStyle {
+    let isSelected: Bool
+    let highlights: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let showsHighlight = highlights && (isSelected || configuration.isPressed)
+        return configuration.label
+            .background {
+                // Outset sideways, as far on both sides, so the time and the day count stay in
+                // line with the day headers.
+                if showsHighlight {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color.accentColor.opacity(0.13))
+                        .padding(.horizontal, -10)
+                }
+            }
     }
 }
 

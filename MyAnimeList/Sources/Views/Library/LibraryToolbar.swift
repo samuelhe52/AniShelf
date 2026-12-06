@@ -107,6 +107,7 @@ import SwiftUI
                 LibraryToolbarTitle(
                     scope: scope,
                     interaction: interaction,
+                    showsTimeline: libraryViewStyle == .airing,
                     showsCategoryStrip: showsCategoryStrip,
                     openCategoryManager: openCategoryManager
                 )
@@ -215,17 +216,36 @@ import SwiftUI
     fileprivate struct LibraryToolbarTitle: View {
         let scope: LibraryBrowseScope
         let interaction: LibraryEntryInteractionState
+        let showsTimeline: Bool
         let showsCategoryStrip: Bool
         let openCategoryManager: () -> Void
 
         private var store: LibraryStore { scope.store }
 
         var body: some View {
-            if scope.viewStyle == .airing {
-                AiringTimelineToolbarTitle()
-            } else {
-                libraryTitle
+            // Keep the principal item's root mounted so the bar can move it as one title.
+            ZStack(alignment: .leading) {
+                if showsTimeline {
+                    AiringTimelineToolbarTitle()
+                        .transition(titleContentTransition)
+                } else {
+                    ZStack(alignment: .leading) {
+                        libraryTitle
+                    }
+                    .transition(titleContentTransition)
+                }
             }
+        }
+
+        private var titleContentTransition: AnyTransition {
+            .asymmetric(
+                insertion: .opacity.animation(.easeInOut(duration: 0.18).delay(0.05)),
+                removal: .opacity.animation(.easeOut(duration: 0.14))
+            )
+        }
+
+        private var categoryTitleTransition: AnyTransition {
+            scope.activeCategory == nil ? .opacity : titleContentTransition
         }
 
         @ViewBuilder
@@ -253,8 +273,10 @@ import SwiftUI
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(Text("Switches the library category"))
+                .transition(categoryTitleTransition)
             } else {
                 capsule
+                    .transition(categoryTitleTransition)
             }
         }
 
