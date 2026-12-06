@@ -186,6 +186,13 @@ struct AiringTimelinePage: View {
             }
         #else
             .focusedSceneValue(\.refreshAiringTimeline, isActive ? macRefreshAction : nil)
+            // The page stays mounted while the library shows, so its query task does not rerun on
+            // return; this refreshes stale shows as reopening the page would.
+            .onChange(of: isActive) { _, active in
+                guard active else { return }
+                updateWindow()
+                Task { await timeline.open(query: self.query, fetcher: library.infoFetcher) }
+            }
             .onChange(of: timeline.revision, initial: true) {
                 guard content != nil else { return }
                 if let selection {
