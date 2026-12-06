@@ -231,6 +231,47 @@ struct AiringTimelineTests {
                 == .undo(episode: 9))
         #expect(AiringTimelineWatchedAction(entryType: .series, episode: episode, current: 11, limit: 12) == .watched)
     }
+
+    @Test func cancelledRequestsStopCoveringTheirShows() {
+        let scrolledPast = UUID()
+        let settled = UUID()
+        var requests = AiringTimelineRequests()
+        requests.claim(40, operation: scrolledPast, language: .english)
+
+        #expect(requests.covers(40, language: .english, cancelled: []))
+        #expect(!requests.covers(40, language: .japanese, cancelled: []))
+        // The next pass requests the show again rather than waiting on a request that ends empty.
+        #expect(!requests.covers(40, language: .english, cancelled: [scrolledPast]))
+
+        requests.claim(40, operation: settled, language: .english)
+        requests.release(40, operation: scrolledPast)
+        #expect(requests.covers(40, language: .english, cancelled: [scrolledPast]))
+        requests.release(40, operation: settled)
+        #expect(requests.isEmpty)
+
+        // A cancelled pass that never sent some jobs still frees them when it ends.
+        requests.claim(40, operation: scrolledPast)
+        requests.claim(41, operation: scrolledPast)
+        requests.claim(42, operation: settled)
+        let released = requests.releaseAll(operation: scrolledPast)
+        #expect(released)
+        #expect(requests.seriesIDs == [42])
+    }
+
+    @Test func cancelledWaitsTakeNoTVMazeSlots() async throws {
+        let pacer = TVMazeRequestPacer()
+        try await pacer.wait()
+        await withTaskGroup(of: Void.self) { group in
+            group.cancelAll()
+            group.addTask {
+                for _ in 0..<6 { try? await pacer.wait() }
+            }
+        }
+
+        // The next slot is 0.5 s out; six cancelled reservations would push it past 3 s.
+        let elapsed = try await ContinuousClock().measure { try await pacer.wait() }
+        #expect(elapsed < .seconds(1.5))
+    }
 }
 
 /// December 2026 in Tokyo.
