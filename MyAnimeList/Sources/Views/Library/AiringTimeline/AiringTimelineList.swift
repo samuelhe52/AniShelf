@@ -538,8 +538,11 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                                 .font(.caption2)
                                 .foregroundStyle(.tint)
                                 .accessibilityLabel(EntryDetailL10n.notifications)
+                                .transition(.symbolEffect)
                         }
                     }
+                    // Reminders change in an async call, which carries no animation.
+                    .animation(.smooth(duration: 0.25), value: hasReminder)
                     HStack(spacing: 6) {
                         if let number = row.episode?.episodeNumber {
                             Text("Episode \(number)")
