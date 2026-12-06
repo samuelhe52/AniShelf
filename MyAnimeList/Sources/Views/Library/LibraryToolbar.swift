@@ -101,15 +101,32 @@ import SwiftUI
             }
         }
 
+        /// iPad's wide bar leaves a centred title far from the content; it sits leading there.
+        private var leadsTitle: Bool {
+            environment.horizontalSizeClass == .regular
+        }
+
         @ToolbarContentBuilder
         private var topBarContent: some ToolbarContent {
-            ToolbarItem(placement: .principal) {
-                LibraryToolbarTitle(
-                    scope: scope,
-                    interaction: interaction,
-                    showsCategoryStrip: showsCategoryStrip,
-                    openCategoryManager: openCategoryManager
-                )
+            if leadsTitle {
+                ToolbarItem(placement: .platformLeading) {
+                    LibraryToolbarTitle(
+                        scope: scope,
+                        interaction: interaction,
+                        showsCategoryStrip: showsCategoryStrip,
+                        openCategoryManager: openCategoryManager
+                    )
+                }
+                .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .principal) {
+                    LibraryToolbarTitle(
+                        scope: scope,
+                        interaction: interaction,
+                        showsCategoryStrip: showsCategoryStrip,
+                        openCategoryManager: openCategoryManager
+                    )
+                }
             }
             if isReorderingCategories {
                 ToolbarItem(placement: .platformTrailing) {
@@ -119,7 +136,7 @@ import SwiftUI
                     .font(.headline.weight(.semibold))
                 }
             }
-            if supportsMultiSelection && !interaction.isMultiSelecting && !isReorderingCategories {
+            if !leadsTitle && supportsMultiSelection && !interaction.isMultiSelecting && !isReorderingCategories {
                 // Counterbalances the trailing controls so the principal title sits visually left of center.
                 ToolbarItem(placement: .platformTrailing) {
                     Color.clear
