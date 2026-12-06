@@ -19,6 +19,8 @@ This supersedes the separate leading Timeline item introduced by `a3c1c6f0`.
 An experiment with a persistent item at each placement shifted the List title
 because the empty leading item still reserved space.
 
+The Timeline placement was superseded by [009](009-leading-timeline-title.md).
+
 ## Validation
 
 On the iPhone 18 Pro simulator running iOS 27.2, recordings showed the title

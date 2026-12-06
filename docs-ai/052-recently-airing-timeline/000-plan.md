@@ -230,3 +230,4 @@ link to this work.
 - Updated 2026-12-06: on iOS the episode card is an item of the library's detail host, sharing entry detail's sheet, inspector and migration, and the card's Open pushes entry detail onto the card — see [006-episode-in-detail-host.md](006-episode-in-detail-host.md)
 - Updated 2026-12-06: on iPad the timeline page animates the inspector's late resize and the strip re-centres with it, the row's reminder bell animates, and the top bar's snapping trailing items are recorded as a known issue — see [007-ipad-inspector-motion.md](007-ipad-inspector-motion.md)
 - Updated 2026-12-06: the iOS library and Timeline titles share one persistent principal item — see [008-ios-title-transitions.md](008-ios-title-transitions.md)
+- Updated 2026-12-06: Timeline returns to the leading toolbar position; library titles continue to share a principal container — see [009-leading-timeline-title.md](009-leading-timeline-title.md)

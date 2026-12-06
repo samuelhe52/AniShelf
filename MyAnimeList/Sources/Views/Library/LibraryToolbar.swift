@@ -103,14 +103,20 @@ import SwiftUI
 
         @ToolbarContentBuilder
         private var topBarContent: some ToolbarContent {
-            ToolbarItem(placement: .principal) {
-                LibraryToolbarTitle(
-                    scope: scope,
-                    interaction: interaction,
-                    showsTimeline: libraryViewStyle == .airing,
-                    showsCategoryStrip: showsCategoryStrip,
-                    openCategoryManager: openCategoryManager
-                )
+            if libraryViewStyle == .airing {
+                ToolbarItem(placement: .platformLeading) {
+                    AiringTimelineToolbarTitle()
+                }
+                .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .principal) {
+                    LibraryToolbarTitle(
+                        scope: scope,
+                        interaction: interaction,
+                        showsCategoryStrip: showsCategoryStrip,
+                        openCategoryManager: openCategoryManager
+                    )
+                }
             }
             if isReorderingCategories {
                 ToolbarItem(placement: .platformTrailing) {
@@ -216,36 +222,25 @@ import SwiftUI
     fileprivate struct LibraryToolbarTitle: View {
         let scope: LibraryBrowseScope
         let interaction: LibraryEntryInteractionState
-        let showsTimeline: Bool
         let showsCategoryStrip: Bool
         let openCategoryManager: () -> Void
 
         private var store: LibraryStore { scope.store }
 
         var body: some View {
-            // Keep the principal item's root mounted so the bar can move it as one title.
+            // Keep the principal title mounted when the category menu gives way to the count.
             ZStack(alignment: .leading) {
-                if showsTimeline {
-                    AiringTimelineToolbarTitle()
-                        .transition(titleContentTransition)
-                } else {
-                    ZStack(alignment: .leading) {
-                        libraryTitle
-                    }
-                    .transition(titleContentTransition)
-                }
+                libraryTitle
             }
         }
 
-        private var titleContentTransition: AnyTransition {
-            .asymmetric(
-                insertion: .opacity.animation(.easeInOut(duration: 0.18).delay(0.05)),
-                removal: .opacity.animation(.easeOut(duration: 0.14))
-            )
-        }
-
         private var categoryTitleTransition: AnyTransition {
-            scope.activeCategory == nil ? .opacity : titleContentTransition
+            scope.activeCategory == nil
+                ? .opacity
+                : .asymmetric(
+                    insertion: .opacity.animation(.easeInOut(duration: 0.18).delay(0.05)),
+                    removal: .opacity.animation(.easeOut(duration: 0.14))
+                )
         }
 
         @ViewBuilder
