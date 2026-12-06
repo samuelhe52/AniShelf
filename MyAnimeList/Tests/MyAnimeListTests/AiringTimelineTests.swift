@@ -153,6 +153,15 @@ struct AiringTimelineTests {
         aired.tvMaze = record.tvMaze
         let airedRows = AiringTimelineBuilder.rows(for: aired, entries: [series], query: query, now: now)
         #expect(airedRows[1].kind == .exact(show: show, airStamp: jst(6, 1), dateAssessment: .agrees))
+
+        // TMDb has moved on while TVMaze still names the aired episode next: that time stays with
+        // the episode it pairs with, and the next one keeps its own date.
+        let behind = makeBroadcastTestShow(id: 7, nextEpisodeAiring: jstAiring(6, 1))
+        record.tvMaze = .init(show: behind, fetchedAt: now, episodes: [jstAiring(6, 1)])
+        let behindRows = AiringTimelineBuilder.rows(for: record, entries: [series], query: query, now: now)
+        #expect(behindRows[1].kind == .exact(show: behind, airStamp: jst(6, 1), dateAssessment: .agrees))
+        #expect(behindRows[2].kind == .expected(nil))
+        #expect(behindRows[2].day == next.airDate?.date(in: query.calendar))
     }
 
     @Test func rangeStopsAtTheBackLimitAndReachesAWeekAhead() throws {

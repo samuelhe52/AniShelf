@@ -367,6 +367,7 @@ enum AiringTimelineBuilder {
                 )
             } ?? [:]
 
+        let pairedTimes = Set(pairs.values)
         func entry(season: Int) -> LibraryEntryIdentity {
             AiringTimelineQuery.entry(in: entries, airingSeason: season) ?? mainEntry
         }
@@ -393,7 +394,11 @@ enum AiringTimelineBuilder {
             // name it next while TVMaze has moved on, and the rule then fell back to its TMDb date.
             if let show, let stamp = pairs[key] {
                 kind = .exact(show: show, airStamp: stamp, dateAssessment: .agrees)
-            } else if key == nextKey, let next = nextKind() {
+            } else if key == nextKey, let next = nextKind(),
+                // TVMaze can still name an aired episode next after TMDb moved on; its time is
+                // that episode's, paired above.
+                !(next.exactTime.map(pairedTimes.contains) ?? false)
+            {
                 kind = next
             } else if date < today || (date == today && isAiredOnTMDb(episode, last: schedule.lastEpisode)) {
                 kind = .aired
