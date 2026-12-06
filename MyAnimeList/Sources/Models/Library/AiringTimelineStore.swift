@@ -140,6 +140,11 @@ final class AiringTimelineStore {
     /// A replaced mapping must not leave the previous show's times on screen.
     func invalidateForMappingReplacement(seriesID: Int) {
         mappingRevisions[seriesID, default: 0] += 1
+        // Not loaded yet: the record on disk would bring the previous show back on the next open.
+        guard records[seriesID] != nil else {
+            Task { await cache.removeTVMaze(seriesID: seriesID) }
+            return
+        }
         guard records[seriesID]?.tvMaze != nil else { return }
         records[seriesID]?.tvMaze = nil
         if let record = records[seriesID] {
@@ -276,7 +281,18 @@ final class AiringTimelineStore {
         let floor = query.floorDay
         let context = RecordsContext(fetcherID: query.fetcherID)
         let revisions = mappingRevisions
-        for target in targets { tvMazeInFlight.claim(target.seriesID, operation: operation) }
+        for target in targets {
+            tvMazeInFlight.claim(target.seriesID, operation: operation)
+            // A match confirmed since this record loaded replaces the one it holds: the previous
+            // show's times, and its reminder action, must not stay up while the new one loads or
+            // if it fails.
+            if let savedID = target.savedID, let tvMaze = records[target.seriesID]?.tvMaze,
+                tvMaze.show?.id != savedID
+            {
+                records[target.seriesID]?.tvMaze = nil
+                if let record = records[target.seriesID] { Task { await cache.save(record) } }
+            }
+        }
         beginOperation(operation)
         scheduleRebuild()
 

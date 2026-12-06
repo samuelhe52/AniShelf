@@ -55,6 +55,15 @@ actor AiringTimelineCache {
         try? storage?.store(value: record, forKey: key(record.seriesID), writeOptions: .atomic)
     }
 
+    /// Drops a show's TVMaze part, for a replaced mapping. The TMDb part stays.
+    func removeTVMaze(seriesID: Int) {
+        guard var record = try? storage?.value(forKey: key(seriesID), extendingExpiration: .none),
+            record.tvMaze != nil
+        else { return }
+        record.tvMaze = nil
+        save(record)
+    }
+
     /// Removes expired and over-limit files at most once a day.
     func sweepIfNeeded(now: Date = .now) {
         guard let storage, lastSweep.map({ now.timeIntervalSince($0) > 24 * 60 * 60 }) ?? true else { return }
