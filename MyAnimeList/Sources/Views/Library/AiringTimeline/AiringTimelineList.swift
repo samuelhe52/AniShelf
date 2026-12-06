@@ -54,12 +54,18 @@ struct AiringTimelineDayStrip: View {
         }
         .scrollPosition($position, anchor: .center)
         .onChange(of: days.first) {
-            // Days added in front keep the scroll offset, which then shows the range's start;
-            // the strip goes back to the day it centered, in the same update.
-            let centered =
-                visibleDays.isEmpty ? position.viewID(type: Date.self) : visibleDays.sorted()[visibleDays.count / 2]
-            guard let centered, days.contains(centered) else { return }
-            position.scrollTo(id: centered, anchor: .center)
+            // Days added in front keep the scroll offset, which then shows the range's start; the
+            // strip goes back to the highlighted day in the same update. Not to the days it last
+            // saw: the range grows several times as shows load, and once those were already the
+            // front ones, the strip stayed months back.
+            guard days.contains(highlightedDay) else { return }
+            position.scrollTo(id: highlightedDay, anchor: .center)
+        }
+        // A window resize keeps the offset from the leading edge, which can leave the
+        // highlighted day at an end or off the strip.
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { _, _ in
+            guard days.contains(highlightedDay) else { return }
+            position.scrollTo(id: highlightedDay, anchor: .center)
         }
         .onChange(of: highlightedDay, initial: true) { old, day in
             guard old != day, !visibleDays.isEmpty else {
