@@ -70,9 +70,7 @@ import SwiftUI
                             limitsPosterBias: limitsPosterBias
                         )
                     )
-                    galleryScroll(layout: layout, size: geometry.size)
-                        // A reflow changes the slot stride. Restore the selected ID in the new layout.
-                        .id(layout.slotWidth)
+                    galleryViewport(layout: layout, size: geometry.size)
                         .overlay(alignment: .top) {
                             if layout.showsHeader, let entry = currentEntry {
                                 AnimeEntryDates(entry: entry, maximumWidth: layout.cardSize.width)
@@ -115,8 +113,10 @@ import SwiftUI
             var window: CGFloat
         }
 
-        /// The view's bounds widened on both sides. A clip shape, not a mask, keeps the carousel
-        /// out of offscreen rendering; at an overhang of 0 it matches `.clipped()`.
+        /// The view's bounds widened on both sides.
+        ///
+        /// A clip shape, not a mask, keeps the carousel out of offscreen rendering.
+        /// At an overhang of 0 it matches `.clipped()`.
         private struct HorizontallyExtendedRect: Shape {
             var overhang: CGFloat
 
@@ -134,7 +134,33 @@ import SwiftUI
             currentEntryID.flatMap { scope.displayedEntry(for: $0) }
         }
 
-        private func galleryScroll(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
+        private func galleryViewport(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
+            galleryScroll(layout: layout, slotHeight: size.height)
+                // A reflow changes the slot stride. Restore the selected ID in the new layout.
+                .id(layout.slotWidth)
+                // Keep the scroll geometry fixed as the inspector changes the visible pane.
+                // Otherwise the scroll view can adjust its offset as the margins change,
+                // moving the posters separately from the caption and inspector animation.
+                .frame(width: windowWidth)
+                .frame(width: size.width)
+                // Keep painting under the inspector while it slides in.
+                .clipShape(HorizontallyExtendedRect(overhang: abs(inspectorShift)))
+                .contentShape(.interaction, Rectangle())
+                .overlay(alignment: .trailing) {
+                    if interaction.inspectorPresentation != nil {
+                        LinearGradient(
+                            colors: [.clear, Color.platformSystemBackground],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 36)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
+        }
+
+        private func galleryScroll(layout: LibraryGalleryLayoutPolicy.Layout, slotHeight: CGFloat) -> some View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(scope.displayItems) { item in
@@ -142,8 +168,8 @@ import SwiftUI
                             item: item,
                             isCentered: currentEntryID == item.id,
                             layout: layout,
-                            viewportWidth: size.width,
-                            slotHeight: size.height,
+                            viewportWidth: windowWidth,
+                            slotHeight: slotHeight,
                             detailActions: detailActions,
                             onToggleFavorite: toggleFavorite,
                             onCenter: { center(item.id) }
@@ -152,7 +178,7 @@ import SwiftUI
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, max(0, (size.width - layout.slotWidth) / 2), for: .scrollContent)
+            .contentMargins(.horizontal, max(0, (windowWidth - layout.slotWidth) / 2), for: .scrollContent)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("library-gallery")
             .animation(.default, value: scope.groupStrategy)
@@ -160,21 +186,7 @@ import SwiftUI
             .animation(.default, value: scope.sortStrategy)
             .animation(.default, value: scope.filters)
             .scrollClipDisabled()
-            // Widened while shifted, so the posters stay visible until the inspector covers them.
-            .clipShape(HorizontallyExtendedRect(overhang: abs(inspectorShift)))
             .coordinateSpace(name: LibraryGalleryLayoutPolicy.viewportSpace)
-            .overlay(alignment: .trailing) {
-                if interaction.inspectorPresentation != nil {
-                    LinearGradient(
-                        colors: [.clear, Color.platformSystemBackground],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 36)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                }
-            }
             .scrollPosition(id: $currentEntryID)
             .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             // Hold the restored card until the user swipes.
