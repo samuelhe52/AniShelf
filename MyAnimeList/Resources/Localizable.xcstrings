@@ -9490,22 +9490,6 @@
         }
       }
     },
-    "Next 7 Days" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今後7日間"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未来7天"
-          }
-        }
-      }
-    },
     "Next Airing" : {
       "localizations" : {
         "ja" : {
