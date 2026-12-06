@@ -186,7 +186,7 @@ import SwiftUI
                             .inspectorColumnWidth(min: 400, ideal: 480, max: 520)
                     } else if showsTimelineEpisode {
                         AiringTimelineEpisodePanel(selection: timelineSelection, openEntry: openTimelineEntry)
-                            .presentationBackground(Color.platformSystemGroupedBackground)
+                            .presentationBackground(LibraryEntryDetailHost.inspector.pageBackground)
                             .inspectorColumnWidth(min: 400, ideal: 480, max: 520)
                     }
                 }

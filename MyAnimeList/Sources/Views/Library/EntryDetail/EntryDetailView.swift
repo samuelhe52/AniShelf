@@ -156,7 +156,7 @@ struct EntryDetailView: View {
             #endif
             .transition(.opacity)
         }
-        .animation(entryReplacementAnimation, value: session.instanceID)
+        .animation(Self.entryReplacementAnimation, value: session.instanceID)
         .heroIgnoresTopSafeArea(showsHero)
         .hiddenNavigationBarBackground()
         #if !os(macOS)
@@ -290,11 +290,12 @@ struct EntryDetailView: View {
 
     // MARK: - Hero
 
-    /// The iPad inspector cross-fades to another entry.
+    /// The iPad inspector cross-fades to another entry, and the timeline's episode card to another
+    /// episode.
     ///
     /// The Mac inspector swaps instantly, as Mail and Finder do; a fade there also draws its
     /// material cards flat dark.
-    private var entryReplacementAnimation: Animation? {
+    static var entryReplacementAnimation: Animation? {
         #if os(macOS)
             nil
         #else

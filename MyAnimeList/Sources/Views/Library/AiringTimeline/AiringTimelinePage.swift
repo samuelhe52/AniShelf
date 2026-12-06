@@ -192,7 +192,7 @@ struct AiringTimelinePage: View {
                 .onAppear { selection.isSheetOnScreen = true }
                 .onDisappear { selection.isSheetOnScreen = false }
                 .presentationDetents([.fraction(0.75), .large])
-                .presentationBackground(Color.platformSystemGroupedBackground)
+                .presentationBackground(LibraryEntryDetailHost.sheet.pageBackground)
             }
         #else
             .focusedSceneValue(\.refreshAiringTimeline, isActive ? macRefreshAction : nil)
@@ -369,23 +369,28 @@ fileprivate struct AiringTimelineVisibleDaysLoader: View {
                 timeline.content?.days.lazy.flatMap(\.rows).first { $0.id == id }
             }
             NavigationStack {
-                ScrollView {
-                    if let row, let entry = library.repository.existingEntry(identity: row.entryID) {
-                        AiringTimelineEpisodeCard(
-                            row: row,
-                            entry: entry,
-                            // The inspector column is compact.
-                            wide: sizeClass == .regular,
-                            openEntry: { openEntry(entry) },
-                            refresh: { await timeline.refresh(seriesID: row.seriesID) }
-                        )
-                        .id(row.id)
-                        .padding(20)
-                        .frame(maxWidth: 680)
-                        .frame(maxWidth: .infinity)
+                ZStack {
+                    ScrollView {
+                        if let row, let entry = library.repository.existingEntry(identity: row.entryID) {
+                            AiringTimelineEpisodeCard(
+                                row: row,
+                                entry: entry,
+                                // The inspector column is compact.
+                                wide: sizeClass == .regular,
+                                openEntry: { openEntry(entry) },
+                                refresh: { await timeline.refresh(seriesID: row.seriesID) }
+                            )
+                            .padding(20)
+                            .frame(maxWidth: 680)
+                            .frame(maxWidth: .infinity)
+                        }
                     }
+                    .preferredNavigationBarScrollEdgeEffect()
+                    // Another episode opens at its top and cross-fades in, as entry detail does.
+                    .id(row?.id)
+                    .transition(.opacity)
                 }
-                .preferredNavigationBarScrollEdgeEffect()
+                .animation(EntryDetailView.entryReplacementAnimation, value: row?.id)
                 .navigationTitle("Episode Details")
                 .inlineNavigationTitle()
                 .toolbar {
