@@ -424,7 +424,7 @@ fileprivate struct AiringTimelineEpisodeHeading: View {
         // TMDb names can run to several titles joined by slashes; title3 keeps them in a few lines.
         let titleFont: Font = wide ? .title2.bold() : .title3.bold()
         VStack(alignment: .leading, spacing: 3) {
-            if let name = episode.name, !Self.isPlaceholder(name, number: episode.episodeNumber) {
+            if let name = episode.meaningfulName {
                 if let number = episode.episodeNumber {
                     Text("Episode \(number)")
                         .font(.subheadline.weight(.medium))
@@ -440,13 +440,7 @@ fileprivate struct AiringTimelineEpisodeHeading: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// TMDb fills unnamed episodes with "Episode 10", "第 10 集" or "第10話", which only repeat the
-    /// number.
-    static func isPlaceholder(_ name: String, number: Int?) -> Bool {
-        guard let number else { return false }
-        let compact = name.filter { !$0.isWhitespace }.lowercased()
-        return ["episode\(number)", "第\(number)集", "第\(number)話", "第\(number)话", "\(number)"].contains(compact)
-    }
+
 }
 
 /// The reminder as a row that opens the entry page's reminder menu.

@@ -6,6 +6,7 @@
 //
 
 import DataProvider
+import Observation
 import SwiftUI
 
 #if !os(macOS)
@@ -20,6 +21,9 @@ import SwiftUI
         @Environment(LibraryBrowseScope.self) var scope
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
+        @Environment(\.windowSceneIdentifier) private var windowSceneIdentifier
+        @State private var widgetRequest: WidgetRouteCoordinator.Request?
+        private let widgetRoutes = WidgetRouteCoordinator.shared
         @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
         @Environment(AppReviewPromptController.self) var appReview
 
@@ -97,14 +101,26 @@ import SwiftUI
                     openDetails(entry)
                 }
             )
+            .onChange(of: widgetRoutes.pending, initial: true) { claimWidgetRoute() }
+            .onChange(of: windowSceneIdentifier) { claimWidgetRoute() }
+            .onChange(of: AppWindowCoordinator.shared.registeredWindowIDs) {
+                Task { @MainActor in claimWidgetRoute() }
+            }
+            .task(id: widgetRequest?.token) { [widgetRequest] in
+                guard let widgetRequest, case .episode(let episode) = widgetRequest.route else { return }
+                await openWidgetEpisode(episode, requestToken: widgetRequest.token)
+            }
             .onChange(of: scope.displayIDs) { pruneSelection() }
             .onChange(of: libraryViewStyle) { old, new in
                 // The timeline's episodes take the detail host: an entry left open from the
                 // library would sit beside a page that does not show it, and an episode card
                 // beside one that does not list it.
-                if new == .airing || interaction.presentedTimelineRowID != nil {
+                if (new == .airing && widgetRequest == nil)
+                    || new != .airing && interaction.presentedTimelineRowID != nil
+                {
                     interaction.dismissDetails()
                 }
+                if new != .airing { widgetRequest = nil }
             }
         }
 
@@ -484,7 +500,10 @@ import SwiftUI
                             rowID: interaction.presentedTimelineRowID,
                             highlightsRow: horizontalSizeClass == .regular,
                             isInspectorPresented: interaction.inspectorPresentation != nil,
-                            present: presentTimelineEpisode,
+                            present: { rowID in
+                                widgetRequest = nil
+                                presentTimelineEpisode(rowID)
+                            },
                             retarget: { interaction.retargetTimelineEpisode(to: $0) }
                         )
                     )
@@ -550,7 +569,49 @@ import SwiftUI
                 || interaction.actions.workflowPresentation != nil
         }
 
+        private func claimWidgetRoute() {
+            guard
+                let request = widgetRoutes.claim(
+                    for: windowSceneIdentifier, isSceneConnected: WindowScenes.canReceiveRoute)
+            else { return }
+            browse.isSearching = false
+            showProfileSettings = false
+            showCategoryManager = false
+            exitMultiSelection()
+            interaction.dismissDetails()
+            widgetRequest = request
+            libraryViewStyleBinding.wrappedValue = .airing
+        }
+
+        private func openWidgetEpisode(_ episode: WidgetRoute.Episode, requestToken: UUID) async {
+            guard !Task.isCancelled, widgetRequest?.token == requestToken else { return }
+            let timeline = AiringTimelineStore.shared
+            if episode.row(in: timeline.content) == nil {
+                let query = store.airingTimelineQuery(entries: store.airingTimelineEntries)
+                await timeline.open(query: query, fetcher: store.infoFetcher)
+                guard !Task.isCancelled, widgetRequest?.token == requestToken else { return }
+                // The page or foreground refresh can already own the requests this open skipped.
+                let waitingForRow = Observations {
+                    episode.row(in: timeline.content) == nil && timeline.isRefreshing
+                }
+                for await waiting in waitingForRow where !waiting {
+                    break
+                }
+            }
+            guard !Task.isCancelled, widgetRequest?.token == requestToken, libraryViewStyle == .airing else { return }
+            if let row = episode.row(in: timeline.content) {
+                presentTimelineEpisode(row.id)
+            } else if let entry = store.repository.existingEntry(identityRawID: episode.entryID) {
+                presentEntryDetails(entry)
+            }
+        }
+
         func openDetails(_ entry: AnimeEntry) {
+            widgetRequest = nil
+            presentEntryDetails(entry)
+        }
+
+        private func presentEntryDetails(_ entry: AnimeEntry) {
             prepareAndConfigureDetailHost(for: entry)
             interaction.openDetails(for: entry)
         }
@@ -562,6 +623,7 @@ import SwiftUI
 
         /// The episode card's Open: the entry's detail pushes onto the card.
         private func pushTimelineEntry(_ entry: AnimeEntry) {
+            widgetRequest = nil
             LibraryDetailHostCoordination.prepareDetailSession(
                 for: entry,
                 detailSessionStore: detailSessionStore,
@@ -571,6 +633,7 @@ import SwiftUI
         }
 
         func editDetails(_ entry: AnimeEntry) {
+            widgetRequest = nil
             prepareAndConfigureDetailHost(for: entry)
             interaction.setEditingEntry(entry)
         }

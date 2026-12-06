@@ -29,36 +29,9 @@ struct AiringTimelinePage: View {
     @State private var scrollRequest: ScrollRequest?
     @State private var focus = AiringTimelineFocus()
 
-    /// Watching and plan-to-watch entries by identity. Rows read their entry here: a lookup
-    /// through the repository is a SwiftData fetch, once per row on each update.
-    private var candidateEntries: [LibraryEntryIdentity: AnimeEntry] {
-        Dictionary(
-            library.library.lazy
-                .filter { $0.watchStatus == .watching || $0.watchStatus == .planToWatch }
-                .map { ($0.libraryIdentity, $0) },
-            uniquingKeysWith: { first, second in
-                AnimeEntryDuplicateResolver.preferredEntry(from: [first, second]) ?? first
-            }
-        )
+    private var query: AiringTimelineQuery {
+        library.airingTimelineQuery(entries: library.airingTimelineEntries, now: windowDate, timeZone: timeZone)
     }
-
-    private func query(entries: [LibraryEntryIdentity: AnimeEntry]) -> AiringTimelineQuery {
-        AiringTimelineQuery(
-            candidates: Set(
-                entries.values.lazy
-                    .compactMap {
-                        AiringTimelineQuery.candidate(
-                            identity: $0.libraryIdentity, status: $0.watchStatus, seriesStatus: $0.detail?.status
-                        )
-                    }),
-            language: library.language,
-            fetcherID: ObjectIdentifier(library.infoFetcher),
-            now: windowDate,
-            timeZone: timeZone
-        )
-    }
-
-    private var query: AiringTimelineQuery { query(entries: candidateEntries) }
 
     /// The row the list highlights: the inspector's. A sheet covers the list, so it marks none.
     private var highlightedRowID: AiringTimelineRow.ID? {
@@ -78,8 +51,8 @@ struct AiringTimelinePage: View {
     }
 
     var body: some View {
-        let entries = candidateEntries
-        let query = query(entries: entries)
+        let entries = library.airingTimelineEntries
+        let query = library.airingTimelineQuery(entries: entries, now: windowDate, timeZone: timeZone)
         let today = query.today
         let content = timeline.content
         let days = content?.days ?? []

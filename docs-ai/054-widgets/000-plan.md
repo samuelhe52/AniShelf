@@ -1,0 +1,188 @@
+# 054 — Widgets: Plan
+
+| | |
+| --- | --- |
+| **Status** | In progress (slice 1 of 4 landed) |
+| **Anchor date** | 2026-12-07 |
+| **Related** | [052-recently-airing-timeline](../052-recently-airing-timeline/000-plan.md), [053-image-cache](../053-image-cache/000-plan.md), [051-rich-airing-notification](../051-rich-airing-notification/000-plan.md), [028-window-state-ownership](../028-window-state-ownership/000-plan.md) |
+
+## Background
+
+AniShelf has no widgets. External PR `davidch81-tech/AniShelf#1` (stacked on the closed
+PR #33) added two iOS widgets, Recently Airing and Random from Library. Samuel used it
+as a reference only, as with #33. What it got wrong, and what this plan avoids:
+
+- It was built on #33's timeline model, which 052 replaced with `AiringTimelineStore`.
+- Every Recently Airing size showed one episode, and its timeline had one entry, so an
+  aired episode stayed on screen until the app published again.
+- App launch and backgrounding ran a full network refresh, against 052's rule that no
+  provider request happens before the timeline opens.
+- Every library save rewrote the whole library (with synopses) to JSON and reloaded all
+  widgets; up to 48 cached images were stored at full size.
+- It showed `S01E02` codes and a TVmaze/TMDb source label, both rejected in 052.003.
+- Four of its records chased white text over images in tinted and clear modes.
+
+What it got right and this plan keeps: an App Group snapshot rather than a shared store,
+downsampled widget images, and the random widget's folder and status filter.
+
+## Goals
+
+Slices, each its own PR, merged before the next starts:
+
+| Slice | Content |
+| --- | --- |
+| 1 | Foundation and Up Next on the Home Screen: App Group, the iOS widget extension, the snapshot and image writer, publishing from `AiringTimelineStore`, the widget-gated foreground refresh, Up Next small/medium/large, the tap route. |
+| 2 | Up Next beyond the Home Screen: Lock Screen (rectangular, inline, circular), StandBy readability, Smart Stack relevance. |
+| 3 | Library widgets: Continue Watching (small/medium/large and Lock Screen rectangular) and From Your Shelf (small/medium/large, folder and status filter); library publishing on save. |
+| 4 | Could-have: iOS 27 interactive "+1 episode" on Continue Watching, and a Control Center control that opens Timeline. |
+
+### Non-goals
+
+- Mac widgets, the iPad extra-large Week layout, and a pinned-show widget (needs the
+  unmerged 019 App Intents branch). Deferred, not rejected.
+- Background refresh for widgets. Samuel ruled it out.
+- A shared SwiftData store in the App Group (see Alternatives).
+- Live Activities and a stats widget.
+
+## Design / Approach
+
+### Data: a snapshot in the App Group
+
+- App Group `group.com.samuelhe.MyAnimeList` on the iOS app and the new widget extension
+  (`com.samuelhe.MyAnimeList.Widgets`, iOS only, embedded like
+  `AiringNotificationContent` with an iOS platform filter). Lab and the Mac app do not
+  get the group.
+- One small versioned JSON file per data kind (Up Next in slice 1, library widgets in
+  slice 3). The widget treats a missing, unreadable, or newer-version file as "no data".
+- The app stores raw values (dates, numbers, titles in the library's display language),
+  not formatted strings. The widget formats dates when it draws, so text such as
+  "in 2 hours" stays current.
+- The writer only writes when the encoded payload changed, and reloads only the widget
+  kinds whose data changed (`reloadTimelines(ofKind:)`).
+
+### Images
+
+- The app produces every widget image; the extension never touches the network.
+- Source: the Kingfisher cache through the existing `TMDbImageVariant`s (cache first,
+  download otherwise). Output: downsampled to the size the widget draws (thumbnail about
+  240 px long edge, single-item poster about 540 px), encoded compactly (HEIC or JPEG at
+  about 0.7), stored in the App Group under a stable hash of the source URL.
+- After each publish, the writer deletes every image no current snapshot references, and
+  holds the folder under a hard cap of 5 MB. Measured on 2026-12-06: a 360×540 poster
+  re-encoded as HEIC is 33–55 KB; a 160×240 JPEG is 17–24 KB.
+
+### Up Next freshness (no background refresh)
+
+- The timeline's data stays in `AiringTimelineStore` and its disk cache (052.002). The
+  app publishes Up Next whenever the store's content changes, whether the Timeline page
+  or the widget refresh caused it.
+- Widget-gated foreground refresh (Samuel's choice): when the app becomes active and
+  `WidgetCenter` reports an installed Up Next widget, the app opens the store with the
+  library's query without showing the page. The store's existing freshness rules apply
+  (12 hours for records with an upcoming date, 7 days otherwise). TVMaze times load for
+  today through the next 7 days, as if those days were in view. Without an installed
+  widget, 052's rule stands: nothing is requested before Timeline opens.
+- The widget's own timeline advances without the app: one entry now, one at each exact
+  airtime, and one at each midnight. When the known rows run out it shows an
+  "Open AniShelf to update" state.
+
+### Up Next content
+
+- The same shows as Timeline: the gated watching and plan-to-watch entries.
+- Rows from now through the end of the snapshot (at most about 40 rows, 14 days).
+- An episode leaves the widget at its airtime (Samuel's choice). Expected (date-only)
+  rows show their date only, never a clock time, and sort to the end of their day, as in
+  Timeline. A flagged ("time unverified") row keeps its time; no tag on the widget.
+- "Episode 10", never `S01E10`; TMDb placeholder episode names count as no name; no
+  source label.
+- Sizes:
+  - Small: the next episode. Poster, series title, "Episode 10", and a time line
+    ("Tonight 23:00", weekday and time, or the date for an expected row) with a relative
+    countdown when less than a day away.
+  - Medium: the next three rows, with a time column as in Timeline.
+  - Large: about six rows grouped under day headers (Today, Tomorrow, weekday).
+- Empty states: no tracked airing shows; nothing in the known range; no data yet.
+
+### Rendering
+
+- Text never sits on top of an image; the widget uses the system container background.
+- Images use `widgetAccentedRenderingMode(.accentedDesaturated)` (Samuel's default, to
+  be judged on device), so tinted and clear-glass Home Screens recolor them with the
+  rest of the widget.
+- Check every size in light, dark, tinted, and clear appearances.
+
+### Tap route
+
+- A URL scheme `anishelf://`. Up Next rows (per-row `Link` in medium and large,
+  `widgetURL` in small) open the episode: the window switches to the Timeline view style
+  and presents that episode's card in the detail host (052.006), once the store's
+  content contains the row. If the row cannot be found, it opens the entry's detail.
+  Empty states open Timeline. Library widgets (slice 3) open the entry's detail.
+- With several windows, one window claims the route, following
+  `AiringReminderCoordinator.claimPendingRoute`.
+
+### Lock Screen and StandBy (slice 2)
+
+- Rectangular: next series title and "Episode 10 · 23:00" or the relative time.
+- Inline: series title and time.
+- Circular: today's episode count.
+- StandBy uses the small family; check its readability.
+- Relevance: entries near an airtime score higher, so Smart Stack can surface Up Next.
+
+### Library widgets (slice 3)
+
+- Continue Watching: watching entries by latest `trackingUpdatedAt`, with progress
+  ("EP 8 / 12"). It shows a "behind" count only where stored episode air dates make it
+  certain. Small one show, medium three, large six; Lock Screen rectangular one.
+- From Your Shelf: `AppIntentConfiguration` with a category (the app's term) and a
+  status filter (all, plan to watch, watching, watched, dropped, favorites). The app
+  picks about 24 titles for each installed configuration (read through `WidgetCenter`),
+  plus a default pool for configurations it has not seen yet, and prepares their images.
+  A new pick every hour. Tap opens the entry.
+- Published on library save, debounced, only when the widgets' payload changed. This
+  includes saves applied by sync.
+
+### Interactions and controls (slice 4, could-have)
+
+- "+1 episode" on Continue Watching through `Button(intent:)`. The store is not in the
+  App Group, so the intent runs in the app (`allowedExecutionTargets = .main`, iOS 27)
+  and writes through `updateEpisodeProgress`, so sync records the change. On iOS 26 the
+  button does not appear.
+- A Control Center control that opens Timeline.
+
+### Strings
+
+The extension keeps its own `Localizable.xcstrings`, following
+`AiringNotificationContent`; app-side strings go in the app catalog. Every string has
+`ja` and `zh-Hans`. Widget names: "Up Next", "Continue Watching", "From Your Shelf".
+
+### Credit
+
+Slices 1 and 3 carry `Co-authored-by: davidch81-tech
+<davidch81-tech@users.noreply.github.com>` (App Group snapshot and downsampled images;
+category and status filter).
+
+## Alternatives & decisions
+
+| Choice | Reason and alternative |
+| --- | --- |
+| Snapshot, not the SwiftData store in the App Group | Samuel's choice after review. Moving the store needs a crash-safe one-way migration, breaks downgrades, risks 0xdead10cc on background writes, lets a new widget meet an unmigrated store after updates, and still leaves the airing rows and images as snapshots. Text data is small (well under 100 KB); images dominate either way. |
+| Widget-gated foreground refresh, no background refresh | Without it Up Next updates only when Timeline opens. Background refresh was ruled out. |
+| Timeline built from airtimes | The widget stays correct between app launches; the fork's 30-minute single entry left aired episodes on screen. |
+| Images produced by the app, budgeted and swept | The extension stays offline and within memory; disk stays small. The fork cached 48 full-size images. |
+| Episodes leave at airtime | Samuel's choice. Keeping today's aired episodes would pair with a mark-watched action later. |
+| Same shows as Timeline, no widget setting | Samuel's choice; one rule for both surfaces. |
+| `accentedDesaturated` images | Samuel's default; judged on device. Full color was the alternative. |
+| Pre-picked pools for the random widget | The widget never needs the whole library. |
+| Tap switches to Timeline and opens the card | Episode cards belong to the Timeline style on iOS (052.006). The fallback is the entry detail. |
+| Mac, iPad Week, pinned show deferred | This run verifies on the iPhone simulator only; pinned show needs 019. |
+
+## Validation
+
+Per slice: `make build`, `make build-mac` (shared code must still build for the Mac),
+the smallest relevant tests, and runtime checks on the booted iPhone simulator: widgets
+added to the Home Screen (and Lock Screen in slice 2) in light, dark, tinted, and clear
+appearances, the tap routes, and the empty states. Mac and iPad are not run.
+
+## Amendments
+- Updated 2026-12-07: slice 1 landed (foundation and Up Next) — see [002-up-next.md](002-up-next.md)
