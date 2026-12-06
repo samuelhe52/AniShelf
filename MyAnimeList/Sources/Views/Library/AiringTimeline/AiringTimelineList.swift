@@ -639,11 +639,16 @@ fileprivate struct AiringTimelineRowButtonStyle: ButtonStyle {
     let isSelected: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        #if os(iOS)
+            let showsHighlight = UIDevice.current.userInterfaceIdiom == .pad && (isSelected || configuration.isPressed)
+        #else
+            let showsHighlight = isSelected || configuration.isPressed
+        #endif
+        return configuration.label
             .background {
                 // Outset sideways, as far on both sides, so the time and the day count stay in
                 // line with the day headers.
-                if isSelected || configuration.isPressed {
+                if showsHighlight {
                     RoundedRectangle(cornerRadius: 12)
                         .fill(Color.accentColor.opacity(0.13))
                         .padding(.horizontal, -10)
