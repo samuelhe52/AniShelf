@@ -20,6 +20,12 @@ enum LibraryImageCacheService {
         longTermCachingEnabled ? .longTerm : .shortTerm
     }
 
+    /// Makes every cache write through `KingfisherManager.shared` use the library serializer.
+    /// Library prefetch serializes on its own and passes the same serializer.
+    static func configureCacheWrites() {
+        KingfisherManager.shared.defaultOptions.append(.cacheSerializer(DefaultCacheSerializer.library))
+    }
+
     static func prefetchImages<C: Collection>(
         for entries: C,
         longTermGalleryPosterCachingEnabled: Bool = false,
@@ -318,7 +324,7 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
     ) async -> Data? {
         await withCheckedContinuation { continuation in
             processingQueue.async {
-                let data = DefaultCacheSerializer.default.data(with: image, original: originalData)
+                let data = DefaultCacheSerializer.library.data(with: image, original: originalData)
                 continuation.resume(returning: data)
             }
         }
@@ -438,7 +444,7 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
                         reason: .cannotSerializeImage(
                             image: image,
                             original: originalData,
-                            serializer: DefaultCacheSerializer.default
+                            serializer: DefaultCacheSerializer.library
                         )
                     )
                 }
