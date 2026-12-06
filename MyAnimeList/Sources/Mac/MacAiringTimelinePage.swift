@@ -51,7 +51,7 @@
                             entry: entry,
                             wide: false,
                             openEntry: { openEntry(entry) },
-                            refresh: { await timeline.refresh() }
+                            refresh: { await timeline.refresh(seriesID: row.seriesID) }
                         )
                         // Flat grouped boxes and margins, as in the library's inspector.
                         .environment(\.popupPanelStyle, .grouped)

@@ -14,6 +14,7 @@ struct AiringTimelineEpisodeCard: View {
     let entry: AnimeEntry
     let wide: Bool
     let openEntry: () -> Void
+    /// Refetches the row's show, after its match is confirmed.
     let refresh: () async -> Void
 
     private let airingReminders = AiringReminderCoordinator.shared

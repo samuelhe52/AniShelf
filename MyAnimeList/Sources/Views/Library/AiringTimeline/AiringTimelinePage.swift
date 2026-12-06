@@ -270,7 +270,7 @@ struct AiringTimelinePage: View {
                     entry: entry,
                     wide: wide,
                     openEntry: { openEntry(entry) },
-                    refresh: refresh
+                    refresh: { await timeline.refresh(seriesID: row.seriesID) }
                 )
             }
         }

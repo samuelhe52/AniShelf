@@ -137,6 +137,19 @@ final class AiringTimelineStore {
         }
     }
 
+    /// After a match is confirmed: refetches the show, whether or not its rows are in view. The
+    /// Mac inspector keeps a card open after its row scrolls away.
+    func refresh(seriesID: Int) async {
+        await run { operation in
+            self.beginOperation(operation)
+            await self.refreshTMDb(forcing: [seriesID], operation: operation)
+            // A lookup still out for the show predates the match: its result is dropped, and this
+            // pass requests the show rather than waiting on it.
+            self.mappingRevisions[seriesID, default: 0] += 1
+            await self.loadTVMazeInView(force: true, only: [seriesID], operation: operation)
+        }
+    }
+
     /// A replaced mapping must not leave the previous show's times on screen.
     func invalidateForMappingReplacement(seriesID: Int) {
         mappingRevisions[seriesID, default: 0] += 1
@@ -246,11 +259,15 @@ final class AiringTimelineStore {
 
     // MARK: - TVMaze
 
-    private func loadTVMazeInView(force: Bool, operation: UUID) async {
+    /// `only` names shows to load whatever the view, even when another pass has them out.
+    private func loadTVMazeInView(force: Bool, only: Set<Int>? = nil, operation: UUID) async {
         guard let query, let fetcher else { return }
         // From the records, not the published content: the rebuild for the TMDb results that just
         // came in can still be waiting, and the first content can be held.
-        let inView = rowsInView(AiringTimelineBuilder.content(records: records, query: query, now: .now))
+        let content = AiringTimelineBuilder.content(records: records, query: query, now: .now)
+        let inView =
+            only.map { seriesIDs in content.days.flatMap(\.rows).filter { seriesIDs.contains($0.seriesID) } }
+            ?? rowsInView(content)
         let mappingStore = TVMazeConfirmedMappingStore.shared
         var targets: [(seriesID: Int, entry: LibraryEntryIdentity, record: AiringTimelineShowRecord, savedID: Int?)] =
             []
@@ -258,7 +275,7 @@ final class AiringTimelineStore {
         let today = query.calendarToday
         var cancelled = cancelledOperations.withLock { $0 }
         for (seriesID, rows) in Dictionary(grouping: inView, by: \.seriesID) {
-            guard !tvMazeInFlight.covers(seriesID, cancelled: cancelled), let record = records[seriesID],
+            guard only != nil || !tvMazeInFlight.covers(seriesID, cancelled: cancelled), let record = records[seriesID],
                 let entry = rows.first?.entryID
             else { continue }
             let savedID = await mappingStore.showID(forTMDbSeriesID: seriesID)
@@ -272,7 +289,7 @@ final class AiringTimelineStore {
         }
         // The mapping reads above suspend; another pass can have claimed a show meanwhile.
         cancelled = cancelledOperations.withLock { $0 }
-        targets.removeAll { tvMazeInFlight.covers($0.seriesID, cancelled: cancelled) }
+        if only == nil { targets.removeAll { tvMazeInFlight.covers($0.seriesID, cancelled: cancelled) } }
         guard !targets.isEmpty else { return }
 
         let loader = AiringTimelineLoader(fetcher: fetcher, language: query.language)
