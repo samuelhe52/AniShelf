@@ -20,6 +20,9 @@ import SwiftUI
         let horizontalSizeClass: PlatformHorizontalSizeClass?
         let isSearching: Bool
         let isShowingProfileSettings: Bool
+        /// The timeline's inspector holds its own episodes, so a window opening on it does not
+        /// restore the last entry.
+        let isShowingTimeline: Bool
         @Binding var workspaceState: LibraryInspectorDetailWorkspaceState
         @Binding var persistedLastInspectorDetailEntryIdentity: String?
         @Binding var adaptsInspectorNatively: Bool
@@ -167,6 +170,7 @@ import SwiftUI
         }
 
         private func restorePresentedDetailIfNeeded() {
+            guard !isShowingTimeline else { return }
             let restorationAction = workspaceState.initialRestorationAction(
                 for: interaction.desiredDetailHost,
                 presentedDetailEntryIdentity: interaction.presentedDetailEntryID,
@@ -211,6 +215,7 @@ import SwiftUI
             horizontalSizeClass: PlatformHorizontalSizeClass?,
             isSearching: Bool,
             isShowingProfileSettings: Bool,
+            isShowingTimeline: Bool,
             workspaceState: Binding<LibraryInspectorDetailWorkspaceState>,
             persistedLastInspectorDetailEntryIdentity: Binding<String?>,
             adaptsInspectorNatively: Binding<Bool>
@@ -223,6 +228,7 @@ import SwiftUI
                     horizontalSizeClass: horizontalSizeClass,
                     isSearching: isSearching,
                     isShowingProfileSettings: isShowingProfileSettings,
+                    isShowingTimeline: isShowingTimeline,
                     workspaceState: workspaceState,
                     persistedLastInspectorDetailEntryIdentity: persistedLastInspectorDetailEntryIdentity,
                     adaptsInspectorNatively: adaptsInspectorNatively

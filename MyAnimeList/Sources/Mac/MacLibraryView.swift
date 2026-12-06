@@ -57,7 +57,7 @@
         /// The batch the Delete menu command asked to delete, awaiting confirmation.
         @State var pendingBatchDeletion: [AnimeEntry]?
         /// The timeline's selected row, which the inspector shows while the timeline does.
-        @State var timelineSelection = MacAiringTimelineSelection()
+        @State var timelineSelection = AiringTimelineSelection()
         /// Whether this window has shown the timeline, which then stays mounted.
         @State var hasOpenedAiringTimeline = false
 

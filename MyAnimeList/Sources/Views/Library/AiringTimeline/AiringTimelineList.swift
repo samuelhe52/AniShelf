@@ -573,8 +573,9 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
             #endif
             .contentShape(.rect)
             .background {
-                // Only the Mac selects rows. The highlight is outset sideways, as far on both
-                // sides, so the time and the day count stay in line with the day headers.
+                // The row the inspector shows; the iOS sheet selects none. The highlight is
+                // outset sideways, as far on both sides, so the time and the day count stay in
+                // line with the day headers.
                 if isSelected {
                     RoundedRectangle(cornerRadius: 12)
                         .fill(Color.accentColor.opacity(0.13))

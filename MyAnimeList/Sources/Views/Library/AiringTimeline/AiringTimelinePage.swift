@@ -13,12 +13,15 @@ struct AiringTimelinePage: View {
     @Environment(\.scenePhase) private var scenePhase
 
     let openEntry: (AnimeEntry) -> Void
+    /// The row whose episode card shows.
+    let selection: AiringTimelineSelection
     #if os(macOS)
-        /// The row the window's inspector shows.
-        let macSelection: MacAiringTimelineSelection
         /// The window keeps the page mounted while the library shows; only the shown page
         /// contributes toolbar items and commands.
         let isActive: Bool
+    #else
+        /// Whether the library shows the card in its inspector column; otherwise it is a sheet.
+        let showsEpisodeInInspector: Bool
     #endif
 
     private let timeline = AiringTimelineStore.shared
@@ -27,18 +30,9 @@ struct AiringTimelinePage: View {
     @State private var scrollRequest: ScrollRequest?
     @State private var focus = AiringTimelineFocus()
     #if os(iOS)
-        @State private var presentedEpisode: AiringTimelineRow?
         /// The entry the episode card asked to open, opened once the card's sheet has gone.
         @State private var entryToOpen: AnimeEntry?
     #endif
-
-    private var selection: AiringTimelineRow.ID? {
-        #if os(macOS)
-            macSelection.rowID
-        #else
-            nil
-        #endif
-    }
 
     /// Watching and plan-to-watch entries by identity. Rows read their entry here: a lookup
     /// through the repository is a SwiftData fetch, once per row on each update.
@@ -71,7 +65,19 @@ struct AiringTimelinePage: View {
 
     private var query: AiringTimelineQuery { query(entries: candidateEntries) }
 
+    /// The row the list highlights: the inspector's. A sheet covers the list, so it marks none.
+    private var highlightedRowID: AiringTimelineRow.ID? {
+        #if os(macOS)
+            selection.rowID
+        #else
+            showsEpisodeInInspector ? selection.rowID : nil
+        #endif
+    }
+
     var body: some View {
+        #if os(iOS)
+            let _ = selection.showsInInspector = showsEpisodeInInspector
+        #endif
         let entries = candidateEntries
         let query = query(entries: entries)
         let today = query.today
@@ -105,22 +111,17 @@ struct AiringTimelinePage: View {
                 calendar: query.calendar,
                 isLoading: content == nil,
                 hasFailures: timeline.hasFailures,
-                selection: selection,
+                selection: highlightedRowID,
                 scrollRequest: scrollRequest,
                 focus: focus,
                 open: select,
                 refresh: { await refresh() }
             )
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(macOS)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Opaque over the library page the window keeps beneath it.
             .background(Color.platformSystemBackground)
-        #else
-            // The rows keep their iPhone sizes, so a wide iPad window centers the column the
-            // sheet used to have.
-            .frame(maxWidth: 720, maxHeight: .infinity)
-            .frame(maxWidth: .infinity)
         #endif
         .toolbar {
             #if os(macOS)
@@ -167,13 +168,14 @@ struct AiringTimelinePage: View {
                 updateWindow()
             }
             .onChange(of: timeline.revision) {
-                guard content != nil, let presentedEpisode else { return }
-                self.presentedEpisode = refreshedRow(for: presentedEpisode.id, in: rows)
+                guard content != nil, let id = selection.rowID else { return }
+                selection.rowID = refreshedRow(for: id, in: rows)?.id
             }
             .sheet(
                 isPresented: Binding(
-                    get: { presentedEpisode != nil },
-                    set: { if !$0 { presentedEpisode = nil } }
+                    get: { !showsEpisodeInInspector && selection.rowID != nil },
+                    // The sheet also goes when the card moves to the inspector, which keeps it.
+                    set: { if !$0 && !selection.showsInInspector { selection.rowID = nil } }
                 ),
                 onDismiss: {
                     // On iPhone the entry opens in a sheet of its own, which cannot present while
@@ -183,12 +185,12 @@ struct AiringTimelinePage: View {
                     openEntry(entry)
                 }
             ) {
-                AiringTimelineEpisodeSheet { wide in
-                    if let presentedEpisode {
-                        episodeCard(for: presentedEpisode, wide: wide)
-                        .id(presentedEpisode.id)
-                    }
+                AiringTimelineEpisodePanel(selection: selection) { entry in
+                    entryToOpen = entry
+                    selection.rowID = nil
                 }
+                .onAppear { selection.isSheetOnScreen = true }
+                .onDisappear { selection.isSheetOnScreen = false }
                 .presentationDetents([.fraction(0.75), .large])
                 .presentationBackground(Color.platformSystemGroupedBackground)
             }
@@ -203,10 +205,10 @@ struct AiringTimelinePage: View {
             }
             .onChange(of: timeline.revision, initial: true) {
                 guard content != nil else { return }
-                if let selection {
-                    macSelection.rowID = refreshedRow(for: selection, in: rows)?.id
+                if let id = selection.rowID {
+                    selection.rowID = refreshedRow(for: id, in: rows)?.id
                 } else {
-                    macSelection.rowID = (rows.first { !$0.kind.isAired(at: .now) } ?? rows.first)?.id
+                    selection.rowID = (rows.first { !$0.kind.isAired(at: .now) } ?? rows.first)?.id
                 }
             }
         #endif
@@ -242,11 +244,7 @@ struct AiringTimelinePage: View {
     }
 
     private func select(_ row: AiringTimelineRow) {
-        #if os(macOS)
-            macSelection.rowID = row.id
-        #else
-            presentedEpisode = row
-        #endif
+        selection.rowID = row.id
     }
 
     #if os(macOS)
@@ -265,23 +263,22 @@ struct AiringTimelinePage: View {
         await timeline.refresh()
     }
 
-    #if os(iOS)
-        @ViewBuilder
-        private func episodeCard(for row: AiringTimelineRow, wide: Bool) -> some View {
-            if let entry = library.repository.existingEntry(identity: row.entryID) {
-                AiringTimelineEpisodeCard(
-                    row: row,
-                    entry: entry,
-                    wide: wide,
-                    openEntry: {
-                        entryToOpen = entry
-                        presentedEpisode = nil
-                    },
-                    refresh: { await timeline.refresh(seriesID: row.seriesID) }
-                )
-            }
-        }
-    #endif
+}
+
+/// The timeline row whose episode card shows: in the inspector column, or in a sheet at compact
+/// width on iOS.
+///
+/// The page and the card share it. On the Mac, neither re-renders the window when it changes.
+@MainActor @Observable
+final class AiringTimelineSelection {
+    var rowID: AiringTimelineRow.ID?
+    /// Whether the iOS episode sheet is on screen, through its dismissal. The inspector waits for
+    /// it to leave: presented while a sheet leaves, SwiftUI reports a spurious inspector
+    /// dismissal (docs-ai 031), which would clear the selection.
+    var isSheetOnScreen = false
+    /// Whether the card belongs in the inspector, as of the page's latest update. A widened window
+    /// dismisses the sheet through the binding of the update before, whose own value is stale.
+    @ObservationIgnored var showsInInspector = false
 }
 
 /// The coming week at a glance: the Mac window's subtitle and the iOS toolbar title's second line.
@@ -335,10 +332,10 @@ fileprivate struct AiringTimelineVisibleDaysLoader: View {
 
 #if os(iOS)
     fileprivate struct AiringTimelineCloseButton: View {
-        @Environment(\.dismiss) private var dismiss
+        let action: () -> Void
 
         var body: some View {
-            Button(action: dismiss.callAsFunction) { SheetCloseLabel() }
+            Button(action: action) { SheetCloseLabel() }
                 .accessibilityLabel("Done")
         }
     }
@@ -367,23 +364,43 @@ fileprivate struct AiringTimelineVisibleDaysLoader: View {
         }
     }
 
-    fileprivate struct AiringTimelineEpisodeSheet<Card: View>: View {
+    /// The selected episode's card: the page's sheet at compact width, the library's inspector
+    /// column at regular width. Closing it clears the selection.
+    struct AiringTimelineEpisodePanel: View {
+        @Environment(LibraryStore.self) private var library
         @Environment(\.horizontalSizeClass) private var sizeClass
-        @ViewBuilder let card: (Bool) -> Card
+        let selection: AiringTimelineSelection
+        let openEntry: (AnimeEntry) -> Void
 
         var body: some View {
+            let timeline = AiringTimelineStore.shared
+            let row = selection.rowID.flatMap { id in
+                timeline.content?.days.lazy.flatMap(\.rows).first { $0.id == id }
+            }
             NavigationStack {
                 ScrollView {
-                    card(sizeClass == .regular)
+                    if let row, let entry = library.repository.existingEntry(identity: row.entryID) {
+                        AiringTimelineEpisodeCard(
+                            row: row,
+                            entry: entry,
+                            // The inspector column is compact.
+                            wide: sizeClass == .regular,
+                            openEntry: { openEntry(entry) },
+                            refresh: { await timeline.refresh(seriesID: row.seriesID) }
+                        )
+                        .id(row.id)
                         .padding(20)
                         .frame(maxWidth: 680)
                         .frame(maxWidth: .infinity)
+                    }
                 }
                 .preferredNavigationBarScrollEdgeEffect()
                 .navigationTitle("Episode Details")
                 .inlineNavigationTitle()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { AiringTimelineCloseButton() }
+                    ToolbarItem(placement: .cancellationAction) {
+                        AiringTimelineCloseButton { selection.rowID = nil }
+                    }
                 }
             }
         }

@@ -39,6 +39,9 @@ import SwiftUI
         @State private var isInspectorColumnPresented = false
         /// Whether the native inspector adapts across size-class changes, as on iPhone Duo.
         @State private var adaptsInspectorNatively = false
+        /// The timeline's selected episode, which the inspector column shows when no entry detail
+        /// does.
+        @State private var timelineSelection = AiringTimelineSelection()
 
         // Persistent UI preference
         @AppStorage(.libraryScoringEnabled) var scoringEnabled = true
@@ -84,6 +87,7 @@ import SwiftUI
                 horizontalSizeClass: horizontalSizeClass,
                 isSearching: browse.isSearching,
                 isShowingProfileSettings: showProfileSettings,
+                isShowingTimeline: libraryViewStyle == .airing,
                 workspaceState: $inspectorDetailWorkspaceState,
                 persistedLastInspectorDetailEntryIdentity: persistedInspectorDetailEntryIdentity,
                 adaptsInspectorNatively: $adaptsInspectorNatively
@@ -97,6 +101,29 @@ import SwiftUI
                 }
             )
             .onChange(of: scope.displayIDs) { pruneSelection() }
+            .onChange(of: libraryViewStyle) { old, new in
+                // The timeline's inspector holds its episodes: an entry left open from the
+                // library would sit beside a page that does not show it.
+                if new == .airing {
+                    interaction.dismissDetails()
+                } else if old == .airing {
+                    timelineSelection.rowID = nil
+                }
+            }
+            .onChange(of: timelineSelection.rowID) { _, id in
+                // A row takes the inspector column from the entry its card opened.
+                guard id != nil, libraryViewStyle == .airing, interaction.presentedDetailEntryID != nil else { return }
+                interaction.dismissDetails()
+            }
+        }
+
+        /// Whether the inspector column shows the timeline's selected episode.
+        ///
+        /// Where detail is a sheet, the timeline presents the card in a sheet of its own. Moving
+        /// to the inspector, the card waits for that sheet to leave, as detail does.
+        private var showsTimelineEpisodeInInspector: Bool {
+            libraryViewStyle == .airing && timelineSelection.rowID != nil && detailHostPolicy.host == .inspector
+                && interaction.presentedDetailEntryID == nil && !timelineSelection.isSheetOnScreen
         }
 
         /// This window's inspector entry, falling back to the shared last-inspected entry for a
@@ -131,6 +158,7 @@ import SwiftUI
                 $0.host == .inspector ? $0 : nil
             }
             let retiringPresentationID = interaction.retiringDetailHostPresentationID
+            let showsTimelineEpisode = showsTimelineEpisodeInInspector
             let presentedSheetRoute = interaction.activeSheetRoute
             let activeSheetRoute = Binding<LibraryEntrySheetRoute?>(
                 get: { interaction.activeSheetRoute },
@@ -156,10 +184,17 @@ import SwiftUI
                         detailHostContent(presentation: inspectorContentPresentation, session: detailSession)
                             .presentationBackground(inspectorContentPresentation.host.pageBackground)
                             .inspectorColumnWidth(min: 400, ideal: 480, max: 520)
+                    } else if showsTimelineEpisode {
+                        AiringTimelineEpisodePanel(selection: timelineSelection, openEntry: openTimelineEntry)
+                            .presentationBackground(Color.platformSystemGroupedBackground)
+                            .inspectorColumnWidth(min: 400, ideal: 480, max: 520)
                     }
                 }
                 .onChange(of: inspectorPresentation?.id, initial: true) {
-                    isInspectorColumnPresented = inspectorPresentation != nil
+                    isInspectorColumnPresented = inspectorPresentation != nil || showsTimelineEpisode
+                }
+                .onChange(of: showsTimelineEpisode) {
+                    isInspectorColumnPresented = inspectorPresentation != nil || showsTimelineEpisode
                 }
                 .sheet(item: activeSheetRoute) { route in
                     sheetContent(for: route, detailSession: detailSession)
@@ -200,11 +235,16 @@ import SwiftUI
         ///
         /// A natively adapting inspector briefly reports `false` and then `true` while it turns into
         /// a sheet, so its dismissals wait until the presentation has stayed closed.
+        ///
+        /// The timeline's episode card is handled the same way: a dismissal still current clears
+        /// the timeline's selection, unless the window narrowed and the card moved to the page's
+        /// sheet.
         private func syncInspectorColumn(
             systemPresented: Bool,
             presentation: LibraryEntryDetailHostPresentation?
         ) {
-            let settlesNativeAdaptation = !systemPresented && adaptsInspectorNatively
+            let dismissedEpisode = !systemPresented && presentation == nil && showsTimelineEpisodeInInspector
+            let settlesNativeAdaptation = !systemPresented && (adaptsInspectorNatively || dismissedEpisode)
             Task { @MainActor in
                 if settlesNativeAdaptation {
                     try? await Task.sleep(for: .milliseconds(400))
@@ -215,7 +255,17 @@ import SwiftUI
                     interaction.detailHostDidDismiss(presentation)
                     return
                 }
-                isInspectorColumnPresented = current != nil
+                // This closure's copy of the view holds the size class from before; the selection
+                // has the page's latest. A narrowed window moves the card to the page's sheet.
+                let episodeInInspector =
+                    libraryViewStyle == .airing && timelineSelection.rowID != nil
+                    && timelineSelection.showsInInspector && !timelineSelection.isSheetOnScreen
+                    && interaction.presentedDetailEntryID == nil
+                if dismissedEpisode {
+                    if current == nil, episodeInInspector { timelineSelection.rowID = nil }
+                    return
+                }
+                isInspectorColumnPresented = current != nil || episodeInInspector
             }
         }
 
@@ -417,7 +467,11 @@ import SwiftUI
             case .airing:
                 // Not a layout of the browsed entries: the timeline picks its own shows.
                 LibraryEntryPage(id: .airing, layoutIDs: []) {
-                    AiringTimelinePage(openEntry: openDetails)
+                    AiringTimelinePage(
+                        openEntry: openDetails,
+                        selection: timelineSelection,
+                        showsEpisodeInInspector: detailHostPolicy.host == .inspector
+                    )
                 }
             }
         }
@@ -483,6 +537,12 @@ import SwiftUI
         func openDetails(_ entry: AnimeEntry) {
             prepareAndConfigureDetailHost(for: entry)
             interaction.openDetails(for: entry)
+        }
+
+        /// The episode card's Open: the entry's detail takes the inspector column from the card.
+        private func openTimelineEntry(_ entry: AnimeEntry) {
+            timelineSelection.rowID = nil
+            openDetails(entry)
         }
 
         func editDetails(_ entry: AnimeEntry) {
