@@ -197,17 +197,19 @@ class LibraryStore {
 
     init(
         dataProvider: DataProvider,
+        dirtyQueueStore: LibraryEntrySyncDirtyQueueStore? = nil,
         preferences: LibraryPreferences = .init(),
         hasTMDbAPIKey: @escaping @MainActor () -> Bool = {
             guard let key = TMDbAPIKeyStorage().retrieveKey() else { return false }
             return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         },
+        airingReminderCoordinator: AiringReminderCoordinator? = nil,
         airingReminderPruningEnabled: Bool = false,
         allowsCloudSync: Bool = true
     ) {
         self.dataProvider = dataProvider
         self.allowsCloudSync = allowsCloudSync
-        let syncChangeRecorder = LibrarySyncChangeRecorder(dataProvider: dataProvider)
+        let syncChangeRecorder = LibrarySyncChangeRecorder(dataProvider: dataProvider, dirtyQueueStore: dirtyQueueStore)
         let repository = LibraryRepository(
             dataProvider: dataProvider,
             syncChangeRecorder: syncChangeRecorder
@@ -231,7 +233,7 @@ class LibraryStore {
         setupUpdateLibrary()
         setupTMDbAPIConfigurationChangeMonitor()
         if !dataProvider.inMemory {
-            AiringReminderCoordinator.shared.cardProvider = { [weak repository] subscription in
+            airingReminderCoordinator?.cardProvider = { [weak repository] subscription in
                 guard let entry = repository?.existingEntry(identityRawID: subscription.entryIdentityRawID)
                 else { return nil }
                 let watched = EpisodeProgressDisplay.watchedEpisodeCount(

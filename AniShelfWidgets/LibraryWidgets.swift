@@ -22,7 +22,7 @@ struct OpenTimelineControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "OpenTimeline") {
             ControlWidgetButton(action: OpenWidgetTimelineIntent(target: .timeline)) {
-                Label("Open Timeline", systemImage: "calendar")
+                Label("Open Timeline", systemImage: "calendar.badge.clock")
             }
         }
         .displayName("Open Timeline")
@@ -47,6 +47,7 @@ struct ContinueWatchingEntry: TimelineEntry {
     let date: Date
     let snapshot: ContinueWatchingSnapshot?
     let calendar: Calendar
+    var presentation: WidgetEntryPresentation = .live
 
     static func rowLimit(for family: WidgetFamily) -> Int {
         switch family {
@@ -63,19 +64,18 @@ struct ContinueWatchingEntry: TimelineEntry {
 
 fileprivate struct ContinueWatchingProvider: TimelineProvider {
     func placeholder(in context: Context) -> ContinueWatchingEntry {
-        let rows = (1...6).map { number in
-            ContinueWatchingSnapshot.Row(
-                id: String(number), title: "──────────",
-                progress: .init(seasonNumber: nil, watched: number, total: 12, unwatchedAirDays: nil)
-            )
-        }
-        return ContinueWatchingEntry(
-            date: .now, snapshot: .init(rows: rows), calendar: ContinueWatchingSnapshot.calendar)
+        ContinueWatchingEntry(
+            date: .now, snapshot: sample, calendar: ContinueWatchingSnapshot.calendar, presentation: .placeholder
+        )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ContinueWatchingEntry) -> Void) {
-        let entry = ContinueWatchingEntry(date: .now, snapshot: snapshot, calendar: ContinueWatchingSnapshot.calendar)
-        completion(context.isPreview ? placeholder(in: context) : entry)
+        completion(
+            ContinueWatchingEntry(
+                date: .now, snapshot: snapshot ?? (context.isPreview ? sample : nil),
+                calendar: ContinueWatchingSnapshot.calendar, presentation: context.isPreview ? .preview : .live
+            )
+        )
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ContinueWatchingEntry>) -> Void) {
@@ -92,6 +92,17 @@ fileprivate struct ContinueWatchingProvider: TimelineProvider {
 
     private var snapshot: ContinueWatchingSnapshot? {
         WidgetSnapshotFiles.shared.flatMap(ContinueWatchingSnapshot.read)
+    }
+
+    private var sample: ContinueWatchingSnapshot {
+        let rows = WidgetSampleArtwork.allCases.enumerated().map { index, artwork in
+            ContinueWatchingSnapshot.Row(
+                id: artwork.rawValue, title: artwork.title,
+                progress: .init(seasonNumber: 1, watched: 4 + index, total: 12, unwatchedAirDays: nil),
+                thumbnail: artwork.rawValue, poster: artwork.rawValue
+            )
+        }
+        return .init(rows: rows)
     }
 }
 
@@ -113,31 +124,30 @@ struct FromYourShelfWidget: Widget {
 struct FromYourShelfEntry: TimelineEntry {
     let date: Date
     let pool: FromYourShelfSnapshot.Pool?
+    var presentation: WidgetEntryPresentation = .live
 
     var pick: FromYourShelfSnapshot.Pick? { pool?.pick(at: date) }
 }
 
 fileprivate struct FromYourShelfProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> FromYourShelfEntry {
-        FromYourShelfEntry(
-            date: .now,
-            pool: .init(
-                filter: .all,
-                picks: [
-                    .init(id: "", title: "──────────", status: .watching, favorite: false, categoryIDs: [])
-                ]))
+        FromYourShelfEntry(date: .now, pool: sample, presentation: .placeholder)
     }
 
     func snapshot(for configuration: FromYourShelfConfiguration, in context: Context) async -> FromYourShelfEntry {
-        if context.isPreview { return placeholder(in: context) }
-        return FromYourShelfEntry(date: .now, pool: pool(for: configuration))
+        let snapshot = self.snapshot
+        return FromYourShelfEntry(
+            date: .now,
+            pool: snapshot?.pool(for: configuration.filter) ?? (snapshot == nil && context.isPreview ? sample : nil),
+            presentation: context.isPreview ? .preview : .live
+        )
     }
 
     func timeline(for configuration: FromYourShelfConfiguration, in context: Context) async -> Timeline<
         FromYourShelfEntry
     > {
         let now = Date.now
-        let pool = pool(for: configuration)
+        let pool = snapshot?.pool(for: configuration.filter)
         let current = FromYourShelfEntry(date: now, pool: pool)
         guard let pool, pool.picks.count > 1 else {
             return Timeline(entries: [current], policy: .never)
@@ -154,7 +164,20 @@ fileprivate struct FromYourShelfProvider: AppIntentTimelineProvider {
         )
     }
 
-    private func pool(for configuration: FromYourShelfConfiguration) -> FromYourShelfSnapshot.Pool? {
-        WidgetSnapshotFiles.shared.flatMap(FromYourShelfSnapshot.read)?.pool(for: configuration.filter)
+    private var snapshot: FromYourShelfSnapshot? {
+        WidgetSnapshotFiles.shared.flatMap(FromYourShelfSnapshot.read)
+    }
+
+    private var sample: FromYourShelfSnapshot.Pool {
+        let artwork = WidgetSampleArtwork.lighthouse
+        return .init(
+            filter: .all,
+            picks: [
+                .init(
+                    id: artwork.rawValue, title: artwork.title, status: .watched, favorite: false,
+                    categoryIDs: [], poster: artwork.rawValue
+                )
+            ]
+        )
     }
 }

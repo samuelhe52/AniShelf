@@ -82,6 +82,7 @@ struct MyAnimeListApp: App {
                 guard let key = keyStorage.key else { return false }
                 return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             },
+            airingReminderCoordinator: startupBootstrap.provider.inMemory ? nil : .shared,
             airingReminderPruningEnabled: recoveryActivityGate.allowsLibraryActivity,
             allowsCloudSync: !startup.isLibraryFixture
         )
@@ -120,15 +121,10 @@ struct MyAnimeListApp: App {
         LibrarySyncNotificationBridge.configureSyncHandler { [libraryStore, recoveryActivityGate] in
             guard recoveryActivityGate.allowsLibraryActivity else { return .noData }
             guard !libraryStore.requiresDuplicateRepair else { return .noData }
-            #if os(iOS)
-                let widgetRevision = libraryStore.widgetDataRevision
-            #endif
             let result = await libraryStore.performLibrarySyncResult(trigger: .cloudNotification)
             #if os(iOS)
                 // The import can finish while active, before the debounced widget write.
-                await LibraryWidgetPublisher.shared.publishAfterSync(
-                    libraryStore, startingAt: widgetRevision, allowsForeground: true
-                )
+                await LibraryWidgetPublisher.shared.publishAfterSync(libraryStore, allowsForeground: true)
             #endif
             switch result {
             case .success:

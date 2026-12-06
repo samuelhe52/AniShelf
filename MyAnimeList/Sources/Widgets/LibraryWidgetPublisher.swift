@@ -23,10 +23,25 @@
         }
 
         private let logger = Logger(subsystem: .bundleIdentifier, category: "WidgetSnapshot")
+        private let publisher: WidgetPublisher
+        private let snapshotFiles: () -> WidgetSnapshotFiles?
+        private let currentInstallations: () async throws -> WidgetInstallations
         private weak var library: LibraryStore?
         private var installedKinds = Set<WidgetSnapshotKind>()
         private var task: Task<Void, Never>?
         private var isForeground = false
+
+        init(
+            publisher: WidgetPublisher = .shared,
+            snapshotFiles: @escaping () -> WidgetSnapshotFiles? = { WidgetSnapshotFiles.shared },
+            currentInstallations: @escaping () async throws -> WidgetInstallations = {
+                try await WidgetInstallations(WidgetCenter.shared.currentConfigurations())
+            }
+        ) {
+            self.publisher = publisher
+            self.snapshotFiles = snapshotFiles
+            self.currentInstallations = currentInstallations
+        }
 
         func setActivity(_ activity: Activity, library: LibraryStore) {
             switch activity {
@@ -55,12 +70,8 @@
             libraryDidChange(library)
         }
 
-        func publishAfterSync(_ library: LibraryStore, startingAt revision: Int, allowsForeground: Bool = false) async {
-            guard allowsForeground || !isForeground, !library.dataProvider.inMemory,
-                library.widgetDataRevision != revision
-            else {
-                return
-            }
+        func publishAfterSync(_ library: LibraryStore, allowsForeground: Bool = false) async {
+            guard !Task.isCancelled, allowsForeground || !isForeground, !library.dataProvider.inMemory else { return }
             await publish(library: library, preparesArtwork: false, onlyIfUnpublished: true)
         }
 
@@ -80,19 +91,23 @@
         private func publish(
             library: LibraryStore, preparesArtwork: Bool, progressOnly: Bool = false, onlyIfUnpublished: Bool = false
         ) async {
-            guard let installed = try? await WidgetCenter.shared.currentConfigurations(), !Task.isCancelled else {
+            guard let installations = try? await currentInstallations(), !Task.isCancelled else {
                 return
             }
-            let installations = WidgetInstallations(installed)
             let libraryKinds = installations.kinds.intersection([.continueWatching, .fromYourShelf])
             installedKinds = libraryKinds
-            await WidgetPublisher.shared.updateInstallations(installations)
-            guard !Task.isCancelled, !libraryKinds.isEmpty, let files = WidgetSnapshotFiles.shared else { return }
+            let files = snapshotFiles()
+            await publisher.updateInstallations(installations, files: files)
+            guard !Task.isCancelled, !libraryKinds.isEmpty, let files else { return }
 
+            let storeID = ObjectIdentifier(library)
+            if onlyIfUnpublished {
+                // A cancelled sync may have committed the import in an earlier pass.
+                let revision = WidgetPublisher.LibraryRevision(store: storeID, number: library.widgetDataRevision)
+                guard await publisher.hasUnpublishedLibraryRevision(revision), !Task.isCancelled else { return }
+            }
+            let revision = WidgetPublisher.LibraryRevision(store: storeID, number: library.widgetDataRevision)
             do {
-                let revision = WidgetPublisher.LibraryRevision(
-                    store: ObjectIdentifier(library), number: library.widgetDataRevision
-                )
                 // A background context can save changes to an already-registered entry or child.
                 // Project from committed state, including changes to progress made by sync.
                 let context = ModelContext(library.dataProvider.sharedModelContainer)
@@ -107,8 +122,10 @@
                 // A queued foreground save can reach this point after the scene resigned.
                 let canPrepareArtwork = preparesArtwork && isForeground
                 if libraryKinds.contains(.continueWatching) {
+                    let previousRows = progressOnly ? ContinueWatchingSnapshot.read(from: files)?.rows ?? [] : []
                     let (snapshot, sources) = Self.continueWatching(
-                        from: visible, tracksProgress: library.tracksEpisodeProgress
+                        from: visible, tracksProgress: library.tracksEpisodeProgress,
+                        preservingOrderOf: previousRows.map(\.id)
                     )
                     snapshots.continueWatching = snapshot
                     if canPrepareArtwork { artwork.formUnion(sources) }
@@ -119,7 +136,7 @@
                     } else {
                         nil
                     }
-                await WidgetPublisher.shared.publish(
+                await publisher.publish(
                     snapshots, sources: artwork, files: files,
                     library: .init(
                         revision: revision, shelf: shelf, preparesArtwork: canPrepareArtwork,
@@ -131,10 +148,15 @@
             }
         }
 
-        static func continueWatching(from entries: [AnimeEntry], tracksProgress: Bool)
-            -> (ContinueWatchingSnapshot, Set<TMDbImage>)
-        {
+        static func continueWatching(
+            from entries: [AnimeEntry], tracksProgress: Bool, preservingOrderOf previousIDs: [String] = []
+        ) -> (ContinueWatchingSnapshot, Set<TMDbImage>) {
+            // A widget's increment keeps the visible rows in their seats, including the hero poster.
+            let positions = Dictionary(previousIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
             let watching = entries.filter { $0.watchStatus == .watching }.sorted {
+                let leftPosition = positions[$0.libraryIdentity.rawID] ?? Int.max
+                let rightPosition = positions[$1.libraryIdentity.rawID] ?? Int.max
+                if leftPosition != rightPosition { return leftPosition < rightPosition }
                 let left = $0.trackingUpdatedAt ?? .distantPast
                 let right = $1.trackingUpdatedAt ?? .distantPast
                 if left != right { return left > right }
@@ -211,15 +233,19 @@
         private let ranked: [Candidate]
 
         @MainActor
-        init(entries: [AnimeEntry], categories: [LibraryCategory]) {
+        init(entries: [AnimeEntry], categories: [LibraryCategory], releaseTimeZone: TimeZone = .autoupdatingCurrent) {
             let categoryIDs = Set(categories.map(\.id))
+            // TMDb decodes date-only metadata at Gregorian midnight in the current time zone.
+            var releaseCalendar = Calendar(identifier: .gregorian)
+            releaseCalendar.timeZone = releaseTimeZone
             self.categories = categories.map { .init(id: $0.id, name: $0.name) }
             ranked = entries.map { entry in
                 let id = entry.libraryIdentity.rawID
                 let pick = FromYourShelfSnapshot.Pick(
                     id: id, title: entry.displayName, seasonNumber: entry.seasonNumber,
                     status: Self.shelfStatus(entry.watchStatus),
-                    favorite: entry.favorite, categoryIDs: categoryIDs.intersection(entry.categoryIDs).sorted()
+                    favorite: entry.favorite, categoryIDs: categoryIDs.intersection(entry.categoryIDs).sorted(),
+                    releaseYear: entry.onAirDate.map { releaseCalendar.component(.year, from: $0) }
                 )
                 return Candidate(rank: Self.rank(id), pick: pick, posterPath: entry.selectedPosterPath)
             }.sorted { $0.rank.lexicographicallyPrecedes($1.rank) }

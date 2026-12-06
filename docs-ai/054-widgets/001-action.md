@@ -1,0 +1,46 @@
+# 054 — Widgets: Action Log
+
+## Timeline
+
+| Date | Change | Ref |
+| --- | --- | --- |
+| 2026-12-07 | Slice 1: App Group snapshot, widget extension, Up Next small/medium/large, widget-gated foreground refresh, tap route ([002](002-up-next.md)) | PR #36, `8094231d` |
+| 2026-12-07 | Slice 2: Up Next on the Lock Screen, StandBy, Smart Stack relevance ([003](003-lock-screen.md)) | PR #37, `951feec0` |
+| 2026-12-07 | Slice 3: Continue Watching and From Your Shelf, library publishing ([004](004-library-widgets.md)) | PR #38, `6e345879` |
+| 2026-12-07 | Slice 4: shelf rotation and sync publishing follow-ups, iOS 27 "+1", Open Timeline control ([005](005-interactions.md)) | PR #39, `08a2724b` |
+| 2026-12-07 | Slice 5: design review and refinement, slice 4's carry-overs ([006](006-design.md)) | PR #40 |
+
+Each slice was implemented by a Codex executor and reviewed by fresh Codex reviewers
+(three rounds for slice 1, four, the cap, for the others), in one overnight run that
+Claude Code orchestrated.
+
+## Outcome & current state (as of 2026-12-07)
+
+- iOS widget extension `AniShelfWidgets/` (`com.samuelhe.MyAnimeList.Widgets`): Up Next
+  (`UpNextWidget.swift`, `UpNextWidgetView.swift`), Continue Watching and From Your Shelf
+  (`LibraryWidgets.swift`, `LibraryWidgetViews.swift`), shared layout pieces and gallery
+  samples (`WidgetComponents.swift`, `WidgetSamples.swift`), its own string catalog.
+- App side, `MyAnimeList/Sources/Widgets/`: snapshot model and files
+  (`WidgetSnapshot.swift`, `LibraryWidgetSnapshot.swift`), image budget and sweep
+  (`WidgetSnapshotWriter.swift`), publishers (`WidgetPublisher.swift`,
+  `UpNextWidgetPublisher.swift`, `LibraryWidgetPublisher.swift`), shelf configuration
+  (`FromYourShelfConfiguration.swift`), routing (`WidgetURLReceiver.swift`), and the
+  +1 and Open Timeline intents (`WidgetInteractionIntents.swift`).
+- Data reaches the widgets only through versioned JSON and downsampled images in the App
+  Group `group.com.samuelhe.MyAnimeList`; the SwiftData store stays in the app container.
+
+## Deviations from plan
+
+- Slice 4 also took slice 3's follow-ups that affect ordinary use; slice 5 (design review)
+  was added by Samuel during the run.
+- Up Next large fits whole day groups to its height rather than a fixed six rows.
+
+## Open questions
+
+- The signed `make build` and Xcode Cloud fail until the provisioning profiles include
+  the App Group for `com.samuelhe.MyAnimeList` and `com.samuelhe.MyAnimeList.Widgets`.
+- Verified only on the iPhone simulator: Mac (build only), iPad layouts and
+  multi-window routing, physical devices, live CloudKit delivery, StandBy night mode,
+  Smart Stack promotion, privacy redaction, the +1 number animation and iOS 26 (code only).
+- `accentedDesaturated` images still need Samuel's on-device judgment ([006](006-design.md)).
+- Deferred review findings are listed in each slice record's Follow-ups.

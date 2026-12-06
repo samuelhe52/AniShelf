@@ -142,6 +142,13 @@
             }
         }
 
+        func dismissPresentationsForWidgetRoute() {
+            dismissDetails()
+            if let workflow = actions.workflowPresentation {
+                actions.workflowPresentationDidDismiss(workflow)
+            }
+        }
+
         func enterMultiSelection() {
             isMultiSelecting = true
         }
