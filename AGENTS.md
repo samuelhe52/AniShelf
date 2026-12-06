@@ -50,6 +50,7 @@
 - When adjacent schema versions mostly share the same entry payload, prefer shared plain DTO bridges such as `AnimeEntryMigrationDTO` and `AnimeEntryDetailDTO` instead of re-copying field lists in `MigrationPlan.swift`. Treat those DTOs as transient migration/fetch bridges, not persisted SwiftData model types.
 - During SwiftData schema version bumps, qualify versioned model references inside older schema helper/bridge files, for example `SchemaV2_7_3.AnimeEntrySeasonSummary` instead of bare `AnimeEntrySeasonSummary`. Once `CurrentSchema` advances, unqualified names in older versioned files can resolve to the new schema types and break the build.
 - When you change or add user-facing text, update `MyAnimeList/Resources/Localizable.xcstrings` with `ja` and `zh-Hans` translations. In those, write CJK text directly next to Latin letters, digits, and format placeholders without a space (`关于AniShelf`, `%lld件`); system typography adds the gap.
+- Edit the catalog with `xcstrings-crud`, not by hand or with ad hoc scripts; it keeps Xcode's exact format, so diffs stay minimal. Add new keys yourself. The tool can't set comments, `extractionState`, or substitutions; edit those few fields by hand and keep the file's sorted key order.
 
 ## Website Maintenance
 
