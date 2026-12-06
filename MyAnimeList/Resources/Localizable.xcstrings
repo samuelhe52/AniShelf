@@ -34,7 +34,7 @@
       }
     },
     "%@" : {
-
+      "shouldTranslate" : false
     },
     "%@ %@" : {
       "localizations" : {
@@ -44,7 +44,8 @@
             "value" : "%1$@ %2$@"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "%@ aired %lld minutes ago." : {
       "localizations" : {
@@ -516,7 +517,7 @@
       }
     },
     "%lld entries. Two entries deliberately fail every metadata restoration attempt. Use Retry three times to expose their discard actions." : {
-
+      "shouldTranslate" : false
     },
     "%lld episodes" : {
       "localizations" : {
@@ -1473,7 +1474,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新增原生 macOS 版本，针对桌面端重新设计 UI 与交互。"
+            "value" : "新增原生macOS版本，针对桌面端重新设计UI与交互。"
           }
         }
       }
@@ -1681,7 +1682,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "适配 iPhone Duo。"
+            "value" : "适配iPhone Duo。"
           }
         }
       }
@@ -3051,7 +3052,7 @@
       }
     },
     "Broadcast Policy" : {
-
+      "shouldTranslate" : false
     },
     "Built-in release notes" : {
       "localizations" : {
@@ -4031,7 +4032,7 @@
       }
     },
     "Completed Sync" : {
-
+      "shouldTranslate" : false
     },
     "Confirm" : {
       "localizations" : {
@@ -4734,7 +4735,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "支持自定义资料库分类，可批量将动画加入多个分类，并支持 iCloud 同步与备份。"
+            "value" : "支持自定义资料库分类，可批量将动画加入多个分类，并支持iCloud同步与备份。"
           }
         }
       }
@@ -5242,7 +5243,7 @@
       }
     },
     "Deleted" : {
-
+      "shouldTranslate" : false
     },
     "Deleted Category" : {
       "localizations" : {
@@ -7232,7 +7233,7 @@
       }
     },
     "Following menu action" : {
-
+      "shouldTranslate" : false
     },
     "For example: fantasy anime I finished, or movies from Studio Ghibli" : {
       "localizations" : {
@@ -7669,7 +7670,7 @@
       }
     },
     "Hold deletions until Retry" : {
-
+      "shouldTranslate" : false
     },
     "Homepage" : {
       "localizations" : {
@@ -7826,7 +7827,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "优化了 iCloud 同步的错误提示与处理。"
+            "value" : "优化了iCloud同步的错误提示与处理。"
           }
         }
       }
@@ -7890,7 +7891,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "改善资料库搜索、API 密钥输入界面。"
+            "value" : "改善资料库搜索、API密钥输入界面。"
           }
         }
       }
@@ -7979,16 +7980,16 @@
       "shouldTranslate" : false
     },
     "Inject failures" : {
-
+      "shouldTranslate" : false
     },
     "Injected failures are off. The next Retry will load the pending entries and clear the other notices." : {
-
+      "shouldTranslate" : false
     },
     "Injected failures are off. The next Retry will restore the two pending entries and complete bootstrap." : {
-
+      "shouldTranslate" : false
     },
     "Injected failures are off. Upload This Library re-creates the iCloud data and completes sync." : {
-
+      "shouldTranslate" : false
     },
     "Install or update the screen saver from Settings." : {
       "localizations" : {
@@ -10505,7 +10506,7 @@
       }
     },
     "Open airtime menu" : {
-
+      "shouldTranslate" : false
     },
     "Open entries in Infuse, Kazumi, or bilibili from the detail page, and set up quick access with a swipe in List view." : {
       "localizations" : {
@@ -10518,7 +10519,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "支持在详情页中跳转至 Infuse、Kazumi 和哔哩哔哩，并可设置在列表页面下通过侧滑快速跳转"
+            "value" : "支持在详情页中跳转至Infuse、Kazumi和哔哩哔哩，并可设置在列表页面下通过侧滑快速跳转"
           }
         }
       }
@@ -11345,7 +11346,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "支持半星评分（如 4.5 星），可通过滑动调整分数。"
+            "value" : "支持半星评分（如4.5星），可通过滑动调整分数。"
           }
         }
       }
@@ -12505,7 +12506,7 @@
       }
     },
     "Restoration" : {
-
+      "shouldTranslate" : false
     },
     "Restore" : {
       "localizations" : {
@@ -12925,7 +12926,7 @@
       }
     },
     "Scenario" : {
-
+      "shouldTranslate" : false
     },
     "Schedule" : {
       "localizations" : {
@@ -13253,7 +13254,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "シーズン%1$lld 第%2$lld話のノート"
+            "value" : "シーズン%1$lld・第%2$lld話のノート"
           }
         },
         "zh-Hans" : {
@@ -14535,7 +14536,7 @@
       }
     },
     "Sync succeeded, but two entries couldn't be loaded, two changes weren't uploaded, and one record is unreadable. The entry TMDb no longer lists can be discarded right away." : {
-
+      "shouldTranslate" : false
     },
     "Synced" : {
       "localizations" : {
@@ -14587,7 +14588,7 @@
       }
     },
     "Synthetic iCloud Library" : {
-
+      "shouldTranslate" : false
     },
     "System (%@)" : {
       "localizations" : {
@@ -17636,7 +17637,7 @@
       }
     },
     "iCloud Sync Preview" : {
-
+      "shouldTranslate" : false
     },
     "iCloud Sync isn't available in this build." : {
       "localizations" : {
@@ -17655,7 +17656,7 @@
       }
     },
     "iCloud data was deleted in iCloud settings. Upload stays blocked while failures are injected." : {
-
+      "shouldTranslate" : false
     },
     "iCloud didn't accept these changes. They stay saved on this device, and AniShelf tries uploading them again on later syncs." : {
       "localizations" : {
