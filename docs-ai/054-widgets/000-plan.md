@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | In progress (slices 1–3 of 5 landed) |
+| **Status** | In progress (slices 1–4 of 5 landed) |
 | **Anchor date** | 2026-12-07 |
 | **Related** | [052-recently-airing-timeline](../052-recently-airing-timeline/000-plan.md), [053-image-cache](../053-image-cache/000-plan.md), [051-rich-airing-notification](../051-rich-airing-notification/000-plan.md), [028-window-state-ownership](../028-window-state-ownership/000-plan.md) |
 
@@ -35,7 +35,7 @@ Slices, each its own PR, merged before the next starts:
 | 2 | Up Next beyond the Home Screen: Lock Screen (rectangular, inline, circular), StandBy readability, Smart Stack relevance. |
 | 3 | Library widgets: Continue Watching (small/medium/large and Lock Screen rectangular) and From Your Shelf (small/medium/large, folder and status filter); library publishing on save. |
 | 4 | Slice 3 follow-ups that affect ordinary use (shelf rotation beyond 24 titles, background sync publishing, poster eviction; see [004](004-library-widgets.md)), then the could-haves: iOS 27 interactive "+1 episode" on Continue Watching, and a Control Center control that opens Timeline. |
-| 5 | Design review and refinement of every widget and family (added by Samuel on 2026-12-07): a separate UX reviewer compares them with Apple's own widgets and the HIG on the simulator, and the findings are fixed. |
+| 5 | Design review and refinement of every widget and family (added by Samuel on 2026-12-07): a separate UX reviewer compares them with Apple's own widgets and the HIG on the simulator, and the findings are fixed; slice 4's follow-ups (see [005](005-interactions.md)) go first. |
 
 ### Non-goals
 
@@ -189,3 +189,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-07: slice 1 landed (foundation and Up Next) — see [002-up-next.md](002-up-next.md)
 - Updated 2026-12-07: slice 2 landed (Lock Screen, StandBy, relevance) — see [003-lock-screen.md](003-lock-screen.md)
 - Updated 2026-12-07: slice 3 landed (library widgets); slice 5 (design review) added by Samuel; slice 4 takes slice 3's follow-ups — see [004-library-widgets.md](004-library-widgets.md)
+- Updated 2026-12-07: slice 4 landed (follow-ups, +1, Timeline control); its follow-ups move into slice 5 — see [005-interactions.md](005-interactions.md)

@@ -41,6 +41,11 @@ struct ContinueWatchingSnapshot: WidgetSnapshot {
         /// One calendar day per unwatched episode, when all remaining episodes are dated.
         let unwatchedAirDays: [DateComponents]?
 
+        var nextEpisode: Int? {
+            guard watched < Int.max, total.map({ watched < $0 }) ?? true else { return nil }
+            return watched + 1
+        }
+
         func behindCount(at date: Date, calendar: Calendar) -> Int? {
             guard let days = airDates(in: calendar) else { return nil }
             let today = calendar.startOfDay(for: date)
@@ -114,6 +119,7 @@ struct ShelfWidgetFilter: Codable, Sendable, Hashable {
 struct FromYourShelfSnapshot: WidgetSnapshot {
     static let kind = WidgetSnapshotKind.fromYourShelf
     static let rotationInterval: TimeInterval = 3_600
+    static let poolLimit = 24
     let version: Int
     let categories: [Category]
     private(set) var pools: [Pool]
@@ -122,6 +128,36 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
         version = Self.currentVersion
         self.categories = categories
         self.pools = pools
+    }
+
+    func rollingFilters(from previous: Self) -> Set<ShelfWidgetFilter> {
+        Set(
+            pools.compactMap { pool in
+                guard let hour = pool.firstHour,
+                    let previousHour = previous.pools.first(where: { $0.filter == pool.filter })?.firstHour,
+                    hour > previousHour
+                else { return nil }
+                return pool.filter
+            })
+    }
+
+    func keepingPools(from previous: Self, for filters: Set<ShelfWidgetFilter>) -> Self {
+        Self(
+            categories: categories,
+            pools: pools.map { pool in
+                guard filters.contains(pool.filter) else { return pool }
+                return previous.pools.first(where: { $0.filter == pool.filter }) ?? pool
+            }
+        )
+    }
+
+    func startingRolloverRetries(for filters: Set<ShelfWidgetFilter>, at date: Date) -> Self {
+        var snapshot = self
+        for index in snapshot.pools.indices
+        where filters.contains(snapshot.pools[index].filter) && snapshot.pools[index].rolloverRetryStartedAt == nil {
+            snapshot.pools[index].rolloverRetryStartedAt = date
+        }
+        return snapshot
     }
 
     struct Category: Codable, Sendable, Equatable, Identifiable {
@@ -142,13 +178,27 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
     struct Pool: Codable, Sendable, Equatable {
         let filter: ShelfWidgetFilter
         var picks: [Pick]
+        // Older snapshots rotate from the Unix epoch until the app republishes them.
+        var firstHour: Int?
+        // The first ranked title on the last published page for this exact filter.
+        var pageStartID: String?
+        // Persist the first failed attempt while this page is held, including across app launches.
+        var rolloverRetryStartedAt: Date?
 
         func pick(at date: Date) -> Pick? {
             guard !picks.isEmpty else { return nil }
-            let hour = Int(floor(date.timeIntervalSince1970 / FromYourShelfSnapshot.rotationInterval))
-            let offset = (hour % picks.count + picks.count) % picks.count
-            return picks[offset]
+            let hour = FromYourShelfSnapshot.rotationHour(at: date)
+            return picks[FromYourShelfSnapshot.cyclicIndex(hour - (firstHour ?? 0), count: picks.count)]
         }
+    }
+
+    static func rotationHour(at date: Date) -> Int {
+        Int(floor(date.timeIntervalSince1970 / rotationInterval))
+    }
+
+    static func cyclicIndex(_ index: Int, count: Int) -> Int {
+        let offset = index % count
+        return offset < 0 ? offset + count : offset
     }
 
     /// Nil means an unseen configuration needs a publish from the app.
@@ -160,7 +210,7 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
         guard let fallback = pools.first(where: { $0.filter == .all }) else { return nil }
         let matching = fallback.picks.filter(filter.includes)
         guard !matching.isEmpty || fallback.picks.isEmpty else { return nil }
-        return Pool(filter: filter, picks: matching)
+        return Pool(filter: filter, picks: matching, firstHour: fallback.firstHour)
     }
 
     mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {

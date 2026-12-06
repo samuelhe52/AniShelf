@@ -1255,6 +1255,22 @@
         }
       }
     },
+    "Add One Episode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴済みエピソードを1話追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标记又看了1集"
+          }
+        }
+      }
+    },
     "Add a free API key once to unlock search, posters, and more." : {
       "localizations" : {
         "ja" : {
@@ -2117,6 +2133,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AniShelf资料库"
+          }
+        }
+      }
+    },
+    "AniShelf Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfの画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelf页面"
           }
         }
       }
@@ -6094,6 +6126,22 @@
         }
       }
     },
+    "Episode Number" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エピソード番号"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "集数编号"
+          }
+        }
+      }
+    },
     "Episode Progress" : {
       "localizations" : {
         "ja" : {
@@ -8544,6 +8592,22 @@
         }
       }
     },
+    "Library Entry" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリ項目"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏条目"
+          }
+        }
+      }
+    },
     "Library Recovery Required" : {
       "localizations" : {
         "ja" : {
@@ -10485,6 +10549,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开通知设置"
+          }
+        }
+      }
+    },
+    "Open Timeline" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムラインを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开时间轴"
           }
         }
       }
@@ -13008,6 +13088,22 @@
         }
       }
     },
+    "Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "页面"
+          }
+        }
+      }
+    },
     "Screen Saver" : {
       "localizations" : {
         "ja" : {
@@ -13293,6 +13389,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第0季为特别篇"
+          }
+        }
+      }
+    },
+    "Season Number" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーズン番号"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "季度编号"
           }
         }
       }

@@ -395,18 +395,14 @@ extension LibrarySyncCoordinatorTests {
                 moreComing: false
             )
         ])
-        var hydrationContinuation: CheckedContinuation<Void, Never>?
-        var isHydrationSuspended = false
+        let hydration = SyncTestSuspension<Void>()
         let coordinator = LibrarySyncCoordinator(
             store: store,
             client: client,
             database: database,
             namespaceProvider: { namespace },
             hydrateMissingEntry: { snapshot, _ in
-                isHydrationSuspended = true
-                await withCheckedContinuation { continuation in
-                    hydrationContinuation = continuation
-                }
+                await hydration.pause("remote entry hydration")
                 return AnimeEntry(
                     name: "Hydrated Placeholder",
                     type: snapshot.entryType,
@@ -418,16 +414,14 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await coordinator.sync(trigger: .manualRetry)
         }
-        while !isHydrationSuspended {
-            await Task.yield()
-        }
+        try await waitForSyncTestCondition("remote entry hydration to pause") { hydration.isWaiting }
 
         unrelated.updateNotes(
             "User edit during hydration",
             at: referenceDate(year: 2026, month: 5, day: 12)
         )
         try store.repository.save()
-        hydrationContinuation?.resume()
+        hydration.resume()
 
         _ = await syncTask.value
 
@@ -463,23 +457,21 @@ extension LibrarySyncCoordinatorTests {
         let database = FakeCloudLibrarySyncDatabase(changes: [
             try makeChangeBatch(client: client, snapshots: [missing, remoteLocal])
         ])
-        var continuation: CheckedContinuation<Void, Never>?
-        var suspended = false
+        let hydration = SyncTestSuspension<Void>()
         let coordinator = LibrarySyncCoordinator(
             store: store, client: client, database: database,
             namespaceProvider: { makeNamespace() },
             hydrateMissingEntry: { snapshot, _ in
-                suspended = true
-                await withCheckedContinuation { continuation = $0 }
+                await hydration.pause("the missing entry's hydration")
                 return AnimeEntry(name: "Hydrated", type: snapshot.entryType, tmdbID: snapshot.tmdbID)
             }
         )
         let task = Task { await coordinator.syncResult(trigger: .manualRetry) }
-        while !suspended { await Task.yield() }
+        try await waitForSyncTestCondition("the missing entry's hydration to pause") { hydration.isWaiting }
 
         local.updateNotes("Later local notes", at: referenceDate(year: 2026, month: 5, day: 10))
         try store.repository.save()
-        continuation?.resume()
+        hydration.resume()
         #expect(await task.value == .success)
         #expect(local.notes == "Later local notes")
         let exported = try database.savedRecords.map { try savedSnapshot(from: $0, client: client) }
@@ -501,8 +493,7 @@ extension LibrarySyncCoordinatorTests {
             )
         ])
         var hydrationCount = 0
-        var hydrationContinuation: CheckedContinuation<Void, Never>?
-        var isSecondHydrationSuspended = false
+        let hydration = SyncTestSuspension<Void>()
         let coordinator = LibrarySyncCoordinator(
             store: store,
             client: client,
@@ -516,10 +507,7 @@ extension LibrarySyncCoordinatorTests {
                     tmdbID: snapshot.tmdbID
                 )
                 if hydrationCount == 2 {
-                    isSecondHydrationSuspended = true
-                    await withCheckedContinuation { continuation in
-                        hydrationContinuation = continuation
-                    }
+                    await hydration.pause("the second entry's hydration")
                 }
                 return entry
             }
@@ -528,15 +516,13 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await coordinator.syncResult(trigger: .manualRetry)
         }
-        while !isSecondHydrationSuspended {
-            await Task.yield()
-        }
+        try await waitForSyncTestCondition("the second entry's hydration to pause") { hydration.isWaiting }
 
         #expect(store.repository.existingEntry(identity: firstIdentity) == nil)
         #expect(store.repository.existingEntry(identity: secondIdentity) == nil)
 
         syncTask.cancel()
-        hydrationContinuation?.resume()
+        hydration.resume()
         let result = await syncTask.value
 
         let unrelated = AnimeEntry(name: "Later local save", type: .movie, tmdbID: 714)

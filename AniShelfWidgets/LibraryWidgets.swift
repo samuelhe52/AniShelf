@@ -14,6 +14,19 @@ struct AniShelfWidgetBundle: WidgetBundle {
         UpNextWidget()
         ContinueWatchingWidget()
         FromYourShelfWidget()
+        OpenTimelineControl()
+    }
+}
+
+struct OpenTimelineControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "OpenTimeline") {
+            ControlWidgetButton(action: OpenWidgetTimelineIntent(target: .timeline)) {
+                Label("Open Timeline", systemImage: "calendar")
+            }
+        }
+        .displayName("Open Timeline")
+        .description("Open AniShelf’s airing Timeline.")
     }
 }
 

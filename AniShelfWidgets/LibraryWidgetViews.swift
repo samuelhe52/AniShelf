@@ -17,13 +17,19 @@ struct ContinueWatchingView: View {
         if let first = rows.first {
             switch family {
             case .accessoryRectangular:
-                WatchingRow(row: first, behind: entry.behindCount(for: first), posterHeight: nil)
-                    .widgetURL(WidgetRoute.entry(first.id).url)
-                    .privacySensitive()
+                WatchingRow(
+                    row: first, behind: entry.behindCount(for: first), posterHeight: nil, showsEpisodeButton: true
+                )
+                .widgetURL(WidgetRoute.entry(first.id).url)
+                .privacySensitive()
             case .systemSmall:
                 VStack(alignment: .leading, spacing: 6) {
                     LibraryWidgetHeading(title: "Continue Watching", icon: "play.circle.fill")
-                    WidgetPoster(filename: first.poster ?? first.thumbnail, width: 42, height: 60)
+                    HStack(alignment: .bottom) {
+                        WidgetPoster(filename: first.poster ?? first.thumbnail, width: 42, height: 60)
+                        Spacer(minLength: 0)
+                        AddEpisodeButton(row: first)
+                    }
                     WatchingRow(row: first, behind: entry.behindCount(for: first), posterHeight: nil)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -34,8 +40,12 @@ struct ContinueWatchingView: View {
                 VStack(alignment: .leading, spacing: large ? 7 : 4) {
                     LibraryWidgetHeading(title: "Continue Watching", icon: "play.circle.fill")
                     ForEach(rows.prefix(ContinueWatchingEntry.rowLimit(for: family))) { row in
-                        Link(destination: WidgetRoute.entry(row.id).url) {
-                            WatchingRow(row: row, behind: entry.behindCount(for: row), posterHeight: large ? 36 : 27)
+                        HStack(spacing: 6) {
+                            Link(destination: WidgetRoute.entry(row.id).url) {
+                                WatchingRow(
+                                    row: row, behind: entry.behindCount(for: row), posterHeight: large ? 36 : 27)
+                            }
+                            AddEpisodeButton(row: row)
                         }
                     }
                 }
@@ -51,10 +61,29 @@ struct ContinueWatchingView: View {
     }
 }
 
+fileprivate struct AddEpisodeButton: View {
+    let row: ContinueWatchingSnapshot.Row
+
+    var body: some View {
+        if #available(iOS 27.0, *),
+            let progress = row.progress, let episode = progress.nextEpisode,
+            let season = progress.seasonNumber ?? row.seasonNumber
+        {
+            Button(intent: AddWidgetEpisodeIntent(entryID: row.id, season: season, episode: episode)) {
+                Text(verbatim: "+1").font(.caption2.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+            .accessibilityLabel("Add one episode to \(row.title), season \(season)")
+        }
+    }
+}
+
 fileprivate struct WatchingRow: View {
     let row: ContinueWatchingSnapshot.Row
     let behind: Int?
     let posterHeight: CGFloat?
+    var showsEpisodeButton = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -62,17 +91,22 @@ fileprivate struct WatchingRow: View {
                 WidgetPoster(filename: row.thumbnail, width: posterHeight * 2 / 3, height: posterHeight)
             }
             VStack(alignment: .leading, spacing: 1) {
-                LibraryWidgetTitle(title: row.title, seasonNumber: row.seasonNumber)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(posterHeight == nil ? 2 : 1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    LibraryWidgetTitle(title: row.title, seasonNumber: row.seasonNumber)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(posterHeight == nil ? 2 : 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if showsEpisodeButton {
+                        AddEpisodeButton(row: row)
+                    }
+                }
                 if let progress = row.progress {
                     WatchingProgress(progress: progress, behind: behind)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: showsEpisodeButton ? .contain : .combine)
     }
 }
 

@@ -86,6 +86,11 @@ struct MyAnimeListApp: App {
             allowsCloudSync: !startup.isLibraryFixture
         )
         #if os(iOS)
+            WidgetIntentActions.recordEpisode = { [libraryStore, recoveryActivityGate] entryID, season, episode in
+                guard recoveryActivityGate.allowsLibraryActivity, !isSimulatedStartup else { return }
+                try libraryStore.recordWidgetEpisode(entryID: entryID, season: season, episode: episode)
+                await LibraryWidgetPublisher.shared.publishAfterProgressIntent(libraryStore)
+            }
             if !startup.isLibraryFixture && !isSimulatedStartup {
                 AiringTimelineStore.shared.publishUpNext = { [weak libraryStore] content, query in
                     guard let libraryStore else { return }
@@ -116,14 +121,14 @@ struct MyAnimeListApp: App {
             guard recoveryActivityGate.allowsLibraryActivity else { return .noData }
             guard !libraryStore.requiresDuplicateRepair else { return .noData }
             #if os(iOS)
-                let beforeSync = libraryStore.librarySaveRevision
+                let widgetRevision = libraryStore.widgetDataRevision
             #endif
             let result = await libraryStore.performLibrarySyncResult(trigger: .cloudNotification)
             #if os(iOS)
-                // The bridge completes the silent push as soon as this handler returns.
-                if libraryStore.librarySaveRevision != beforeSync {
-                    await LibraryWidgetPublisher.shared.publishAfterBackgroundSyncSave(libraryStore)
-                }
+                // The import can finish while active, before the debounced widget write.
+                await LibraryWidgetPublisher.shared.publishAfterSync(
+                    libraryStore, startingAt: widgetRevision, allowsForeground: true
+                )
             #endif
             switch result {
             case .success:

@@ -50,6 +50,38 @@
         }
       }
     },
+    "Add One Episode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴済みエピソードを1話追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标记又看了1集"
+          }
+        }
+      }
+    },
+    "Add one episode to %@, season %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、シーズン%2$lldの視聴済みエピソードを1話追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将%1$@第%2$lld季的观看进度增加1集"
+          }
+        }
+      }
+    },
     "All Categories" : {
       "localizations" : {
         "ja" : {
@@ -78,6 +110,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有状态"
+          }
+        }
+      }
+    },
+    "AniShelf Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfの画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelf页面"
           }
         }
       }
@@ -194,6 +242,22 @@
         }
       }
     },
+    "Episode Number" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エピソード番号"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "集数编号"
+          }
+        }
+      }
+    },
     "Episodes remaining today" : {
       "localizations" : {
         "ja" : {
@@ -238,6 +302,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "来自收藏库"
+          }
+        }
+      }
+    },
+    "Library Entry" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリ項目"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏条目"
           }
         }
       }
@@ -402,6 +482,38 @@
         }
       }
     },
+    "Open AniShelf’s airing Timeline." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfの放送タイムラインを開きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开AniShelf的播出时间轴。"
+          }
+        }
+      }
+    },
+    "Open Timeline" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムラインを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开时间轴"
+          }
+        }
+      }
+    },
     "Plan to Watch" : {
       "localizations" : {
         "ja" : {
@@ -434,6 +546,22 @@
         }
       }
     },
+    "Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "页面"
+          }
+        }
+      }
+    },
     "Season %lld · EP %lld" : {
       "localizations" : {
         "ja" : {
@@ -462,6 +590,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第%1$lld季·第%2$lld集／共%3$lld集"
+          }
+        }
+      }
+    },
+    "Season Number" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーズン番号"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "季度编号"
           }
         }
       }
@@ -510,6 +654,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "状态"
+          }
+        }
+      }
+    },
+    "Timeline" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムライン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间轴"
           }
         }
       }
