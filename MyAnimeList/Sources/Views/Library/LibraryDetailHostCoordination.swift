@@ -157,7 +157,7 @@ import SwiftUI
 
         private func reconcileInspectorDetailPersistence() {
             switch LibraryInspectorDetailWorkspaceState.persistenceAction(
-                for: interaction.presentedDetailEntryID,
+                for: interaction.restorableDetailEntryID,
                 committedHostPresentation: interaction.detailHostPresentation
             ) {
             case .clear:

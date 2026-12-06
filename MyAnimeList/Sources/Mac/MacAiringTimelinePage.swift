@@ -16,10 +16,9 @@
     struct MacAiringTimelinePage: View {
         let selection: AiringTimelineSelection
         let isActive: Bool
-        let openEntry: (AnimeEntry) -> Void
 
         var body: some View {
-            AiringTimelinePage(openEntry: openEntry, selection: selection, isActive: isActive)
+            AiringTimelinePage(selection: selection, isActive: isActive)
         }
     }
 

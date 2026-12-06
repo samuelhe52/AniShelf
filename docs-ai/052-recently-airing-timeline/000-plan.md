@@ -227,3 +227,4 @@ link to this work.
 - Updated 2026-12-05: Today moved over the list, the episode card was reorganized, and the Mac page widened — see [003-ui-review.md](003-ui-review.md)
 - Updated 2026-12-06: on the Mac, the episode card moved into the library's inspector column, the library stays mounted under the timeline, and the page takes the window title. The Mac section's "fixed detail column" is superseded — see [004-mac-inspector-page.md](004-mac-inspector-page.md)
 - Updated 2026-12-06: on iOS the timeline is a library view style named Timeline, not a sheet; the Goals bullet and the iOS section's button and sheet are superseded — see [005-ios-view-style.md](005-ios-view-style.md)
+- Updated 2026-12-06: on iOS the episode card is an item of the library's detail host, sharing entry detail's sheet, inspector and migration, and the card's Open pushes entry detail onto the card — see [006-episode-in-detail-host.md](006-episode-in-detail-host.md)

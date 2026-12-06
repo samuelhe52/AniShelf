@@ -37,6 +37,9 @@ struct EntryDetailView: View {
     private let onEditingRequestHandled: ((UUID) -> Void)?
     private let hostPresentationID: UUID?
     private let isCurrentHostPresentation: ((UUID) -> Bool)?
+    /// Pushed onto another page, such as a timeline episode card: the system Back button leaves,
+    /// and `onClose` goes back.
+    private let isPushed: Bool
 
     @State private var conversionTask: Task<Void, Never>?
     @State private var conversionTaskID: UUID?
@@ -73,7 +76,8 @@ struct EntryDetailView: View {
         editingRequestID: UUID? = nil,
         onEditingRequestHandled: ((UUID) -> Void)? = nil,
         hostPresentationID: UUID? = nil,
-        isCurrentHostPresentation: ((UUID) -> Bool)? = nil
+        isCurrentHostPresentation: ((UUID) -> Bool)? = nil,
+        isPushed: Bool = false
     ) {
         self.session = session
         self.detailHost = detailHost
@@ -82,6 +86,7 @@ struct EntryDetailView: View {
         self.onEditingRequestHandled = onEditingRequestHandled
         self.hostPresentationID = hostPresentationID
         self.isCurrentHostPresentation = isCurrentHostPresentation
+        self.isPushed = isPushed
     }
 
     var body: some View {
@@ -164,6 +169,8 @@ struct EntryDetailView: View {
             .animation(.default) { page in
                 page.toolbar { toolbarContent }
             }
+            // Leaving with unsaved changes asks, through the X; Back would keep them silently.
+            .navigationBarBackButtonHidden(isPushed && hasUnsavedUserInfoChanges)
         #endif
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(hasUnsavedUserInfoChanges)
@@ -674,8 +681,11 @@ struct EntryDetailView: View {
                 }
             }
         }
-        ToolbarItem(placement: .sheetTrailing) {
-            EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+        // Pushed, Back stands in for the checkmark until there is something to save.
+        if !isPushed || hasUnsavedUserInfoChanges {
+            ToolbarItem(placement: .sheetTrailing) {
+                EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+            }
         }
     }
 

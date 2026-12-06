@@ -185,9 +185,7 @@
                         }
                         .macLibraryPageShown(!showsTimeline)
                     if hasOpenedAiringTimeline || showsTimeline {
-                        MacAiringTimelinePage(
-                            selection: timelineSelection, isActive: showsTimeline, openEntry: openDetails
-                        )
+                        MacAiringTimelinePage(selection: timelineSelection, isActive: showsTimeline)
                         .macLibraryPageShown(showsTimeline)
                     }
                 }
