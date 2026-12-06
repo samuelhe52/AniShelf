@@ -572,18 +572,8 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                 .padding(.trailing, 8)
             #endif
             .contentShape(.rect)
-            .background {
-                // The row the inspector shows; the iOS sheet selects none. The highlight is
-                // outset sideways, as far on both sides, so the time and the day count stay in
-                // line with the day headers.
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.accentColor.opacity(0.13))
-                        .padding(.horizontal, -10)
-                }
-            }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AiringTimelineRowButtonStyle(isSelected: isSelected))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: row.kind.exactTime) {
             now = .now
@@ -619,6 +609,26 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                 .stroke(.secondary, style: StrokeStyle(lineWidth: 1, dash: [2, 1.5]))
                 .animation(.smooth(duration: 0.25)) { $0.opacity(expected ? 1 : 0) }
         }
+    }
+}
+
+/// Highlights the row the inspector shows, and a row while it is pressed; the iOS sheet selects
+/// none. The plain style dimmed a pressed row and faded it back in, which flashed the row that
+/// took the selection.
+fileprivate struct AiringTimelineRowButtonStyle: ButtonStyle {
+    let isSelected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                // Outset sideways, as far on both sides, so the time and the day count stay in
+                // line with the day headers.
+                if isSelected || configuration.isPressed {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color.accentColor.opacity(0.13))
+                        .padding(.horizontal, -10)
+                }
+            }
     }
 }
 
