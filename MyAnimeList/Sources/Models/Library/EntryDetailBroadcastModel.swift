@@ -33,11 +33,11 @@ enum BroadcastAvailability: Equatable, Sendable {
     /// that timestamp when both describe the same event. The outer menu may also fall back to
     /// TMDb when TVMaze has no concrete airing; confirmation surfaces disable that fallback.
     init(
-        resolvedShow show: TVMazeShow,
+        resolvedShow show: TVMazeShow?,
         tmdbEvidence: TMDbAiringEvidence?,
         allowsTMDbFallback: Bool = true
     ) {
-        guard let airing = show.nextEpisodeAiring else {
+        guard let show, let airing = show.nextEpisodeAiring else {
             guard
                 allowsTMDbFallback,
                 let tmdbEvidence,
@@ -53,14 +53,15 @@ enum BroadcastAvailability: Equatable, Sendable {
         let dateAssessment: BroadcastDateAssessment
         if tmdbEvidence?.basis != .nextEpisode {
             dateAssessment = .notComparable
-        } else if let tmdbDate = tmdbEvidence?.airDate,
-            let tvMazeDate = Self.providerLocalDate(
-                for: airing.airStamp,
-                timeZone: show.timeZone
-            )
-        {
+        } else if let tmdbDate = tmdbEvidence?.airDate, let timeZone = show.timeZone {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            let tvMazeDate = TMDbCalendarDate(airing.airStamp, in: calendar)
+            let previousDay = calendar.date(byAdding: .day, value: -1, to: airing.airStamp)
+            let matchesBroadcastDay = calendar.component(.hour, from: airing.airStamp) < 5
+                && previousDay.map { TMDbCalendarDate($0, in: calendar) } == tmdbDate
             dateAssessment =
-                tvMazeDate == tmdbDate
+                tvMazeDate == tmdbDate || matchesBroadcastDay
                 ? .agrees
                 : .disagrees(tvMazeDate: tvMazeDate, tmdbDate: tmdbDate)
         } else {
@@ -72,25 +73,6 @@ enum BroadcastAvailability: Equatable, Sendable {
             airing: airing,
             dateAssessment: dateAssessment
         )
-    }
-
-    private static func providerLocalDate(
-        for date: Date,
-        timeZone: TimeZone?
-    ) -> TMDbCalendarDate? {
-        guard let timeZone else { return nil }
-
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let components = calendar.dateComponents([.year, .month, .day], from: date)
-        guard
-            let year = components.year,
-            let month = components.month,
-            let day = components.day
-        else {
-            return nil
-        }
-        return TMDbCalendarDate(year: year, month: month, day: day)
     }
 }
 
@@ -122,7 +104,7 @@ final class EntryDetailBroadcastModel {
         case eligible
     }
 
-    private static let eligibleSeriesStatuses: Set<String> = [
+    nonisolated private static let eligibleSeriesStatuses: Set<String> = [
         "Returning Series",
         "Planned",
         "In Production"
@@ -162,7 +144,7 @@ final class EntryDetailBroadcastModel {
         resolutionTask?.cancel()
     }
 
-    static func passesPreliminaryGate(entryType: AnimeType, seriesStatus: String?) -> Bool {
+    nonisolated static func passesPreliminaryGate(entryType: AnimeType, seriesStatus: String?) -> Bool {
         guard entryType != .movie, let seriesStatus else { return false }
         return eligibleSeriesStatuses.contains(seriesStatus)
     }
@@ -268,6 +250,15 @@ final class EntryDetailBroadcastModel {
                 self.finishResolution(resolutionID)
             }
         }
+    }
+
+    /// The caller already resolved availability and the user requested title matching.
+    func prepareForTitleValidation(evidence: TMDbAiringEvidence) {
+        cancelResolution()
+        gate = .eligible
+        airingEvidence = evidence
+        resolvedShow = nil
+        phase = .requiresUserAssistance
     }
 
     func startTitleFallback(named title: String) {

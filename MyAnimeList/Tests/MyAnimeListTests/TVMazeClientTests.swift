@@ -143,6 +143,43 @@ struct TVMazeClientTests {
         #expect(show.nextEpisodeAiring == nil)
     }
 
+    @Test func showWithEpisodesKeepsOnlyTimedEpisodes() async throws {
+        let responseData = Data(
+            #"""
+            {
+              "id": 7,
+              "name": "Test",
+              "language": "Japanese",
+              "premiered": null,
+              "schedule": { "time": "01:28", "days": ["Saturday"] },
+              "network": { "country": { "timezone": "Asia/Tokyo" } },
+              "webChannel": null,
+              "image": null,
+              "_embedded": {
+                "nextepisode": { "season": 1, "number": 10, "airstamp": "2026-12-12T16:28:00+00:00" },
+                "episodes": [
+                  { "season": 1, "number": 9, "airtime": "01:28", "airstamp": "2026-12-05T16:28:00+00:00" },
+                  { "season": 1, "number": 10, "airtime": "01:28", "airstamp": "2026-12-12T16:28:00+00:00" },
+                  { "season": 1, "number": 11, "airtime": "", "airstamp": "2026-12-19T12:00:00+00:00" }
+                ]
+              }
+            }
+            """#.utf8
+        )
+        let transport = RecordingTVMazeTransport(
+            responses: [TVMazeHTTPResponse(statusCode: 200, data: responseData)]
+        )
+        let client = TVMazeClient(performRequest: { request in try await transport.perform(request) })
+
+        let (show, episodes) = try #require(await client.showWithEpisodes(id: 7))
+        let requestURL = try #require(await transport.requests.first?.url)
+
+        #expect(requestURL.path == "/shows/7")
+        #expect(requestURL.query?.contains("episodes") == true)
+        #expect(show.nextEpisodeAiring?.episodeNumber == 10)
+        #expect(episodes.map(\.episodeNumber) == [9, 10])
+    }
+
     @Test func titleSearchReturnsEveryCandidateInProviderRankOrder() async throws {
         let searchResponseData = Data(
             #"""

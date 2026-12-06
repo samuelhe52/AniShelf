@@ -105,6 +105,7 @@
 				Resources/Info.plist,
 				Tests/MyAnimeListTests/AIFoundationTests.swift,
 				Tests/MyAnimeListTests/AiringReminderManagerTests.swift,
+				Tests/MyAnimeListTests/AiringTimelineTests.swift,
 				Tests/MyAnimeListTests/AnimeSharingTests.swift,
 				Tests/MyAnimeListTests/AppLifecycleEventGateTests.swift,
 				Tests/MyAnimeListTests/AppReviewPromptControllerTests.swift,
@@ -182,6 +183,7 @@
 			membershipExceptions = (
 				Tests/MyAnimeListTests/AIFoundationTests.swift,
 				Tests/MyAnimeListTests/AiringReminderManagerTests.swift,
+				Tests/MyAnimeListTests/AiringTimelineTests.swift,
 				Tests/MyAnimeListTests/AnimeSharingTests.swift,
 				Tests/MyAnimeListTests/AppLifecycleEventGateTests.swift,
 				Tests/MyAnimeListTests/AppReviewPromptControllerTests.swift,

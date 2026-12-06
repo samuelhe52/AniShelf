@@ -232,7 +232,7 @@ struct EntryDetailView: View {
                     updatePresentation { $0.episodeProgressCompletionPrompt = nil }
                 }
             } message: { prompt in
-                Text(episodeProgressCompletionPromptMessage(for: prompt))
+                Text(prompt.localizedMessage)
             }
             .alert(
                 EntryDetailL10n.updateDatesPromptTitle,
@@ -377,7 +377,7 @@ struct EntryDetailView: View {
         case .broadcastValidation:
             EntryDetailBroadcastValidationSheet(
                 model: session.broadcast,
-                searchTitle: broadcastTitleFallbackName,
+                searchTitle: session.entry.broadcastTitleFallbackName,
                 displayTitle: session.model.displayTitle
             )
             .presentationBackground(Color.platformSystemGroupedBackground)
@@ -690,19 +690,7 @@ struct EntryDetailView: View {
 
     private func presentBroadcastValidation() {
         updatePresentation { $0.activeSheet = .broadcastValidation }
-        session.broadcast.startTitleFallback(named: broadcastTitleFallbackName)
-    }
-
-    private var broadcastTitleFallbackName: String {
-        let seriesEntry = session.entry.parentSeriesEntry ?? session.entry
-        let englishTitle = seriesEntry.nameTranslations
-            .sorted { $0.key < $1.key }
-            .first { key, value in
-                key.lowercased().hasPrefix("en-")
-                    && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }?
-            .value
-        return englishTitle ?? seriesEntry.name
+        session.broadcast.startTitleFallback(named: session.entry.broadcastTitleFallbackName)
     }
 
     private var dropActionTitle: LocalizedStringResource {
@@ -863,17 +851,6 @@ struct EntryDetailView: View {
         _ prompt: AnimeEntryEpisodeProgressCompletionPrompt
     ) {
         updatePresentation { $0.episodeProgressCompletionPrompt = prompt }
-    }
-
-    private func episodeProgressCompletionPromptMessage(
-        for prompt: AnimeEntryEpisodeProgressCompletionPrompt
-    ) -> LocalizedStringResource {
-        switch prompt {
-        case .seasonWatched:
-            EntryDetailL10n.seasonEpisodeProgressFinishedMessage
-        case .seriesWatched:
-            EntryDetailL10n.seriesEpisodeProgressFinishedMessage
-        }
     }
 
     private var convertMenuTitle: LocalizedStringResource {

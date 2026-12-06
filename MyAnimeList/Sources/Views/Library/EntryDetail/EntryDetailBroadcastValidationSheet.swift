@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/8/16.
 //
 
+import DataProvider
 import Foundation
 import Kingfisher
 import SwiftUI
@@ -21,6 +22,7 @@ struct EntryDetailBroadcastValidationSheet: View {
     let model: EntryDetailBroadcastModel
     let searchTitle: String
     let displayTitle: String
+    var onConfirmed: () -> Void = {}
 
     @State private var isConfirming = false
     @State private var isShowingSearch = false
@@ -54,6 +56,7 @@ struct EntryDetailBroadcastValidationSheet: View {
         }
         .onChange(of: model.phase) { _, phase in
             if isConfirming, case .resolved = phase {
+                onConfirmed()
                 dismiss()
             }
         }
@@ -371,5 +374,19 @@ extension View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .popupGlassPanel(cornerRadius: 24)
+    }
+}
+
+extension AnimeEntry {
+    var broadcastTitleFallbackName: String {
+        let seriesEntry = parentSeriesEntry ?? self
+        let englishTitle = seriesEntry.nameTranslations
+            .sorted { $0.key < $1.key }
+            .first { key, value in
+                key.lowercased().hasPrefix("en-")
+                    && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }?
+            .value
+        return englishTitle ?? seriesEntry.name
     }
 }

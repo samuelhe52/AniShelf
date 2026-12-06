@@ -245,14 +245,14 @@ struct EntryDetailBroadcastModelTests {
         )
     }
 
-    @Test func availabilityUsesTVMazeAirstampAndNormalizesAfterMidnightDate() {
+    @Test func availabilityAcceptsThePreviousBroadcastDayBeforeFive() {
         let airing = TVMazeNextEpisodeAiring(
             seasonNumber: 7,
             episodeNumber: 99,
             airStamp: providerDate(day: 17, hour: 0, minute: 30)
         )
         let show = makeBroadcastTestShow(id: 70, nextEpisodeAiring: airing)
-        let tmdbEvidence = airingEvidence(day: 17, basis: .nextEpisode)
+        let tmdbEvidence = airingEvidence(day: 16, basis: .nextEpisode)
 
         let availability = BroadcastAvailability(
             resolvedShow: show,
@@ -265,6 +265,24 @@ struct EntryDetailBroadcastModelTests {
                     show: show,
                     airing: airing,
                     dateAssessment: .agrees
+                )
+        )
+    }
+
+    @Test func availabilityFlagsThePreviousBroadcastDayAtFive() {
+        let airing = TVMazeNextEpisodeAiring(
+            seasonNumber: 1,
+            episodeNumber: 1,
+            airStamp: providerDate(day: 17, hour: 5, minute: 0)
+        )
+        let show = makeBroadcastTestShow(id: 70, nextEpisodeAiring: airing)
+
+        #expect(
+            BroadcastAvailability(resolvedShow: show, tmdbEvidence: airingEvidence(day: 16, basis: .nextEpisode))
+                == .tvMazeNextAiring(
+                    show: show,
+                    airing: airing,
+                    dateAssessment: .disagrees(tvMazeDate: calendarDate(day: 17), tmdbDate: calendarDate(day: 16))
                 )
         )
     }
@@ -870,7 +888,7 @@ fileprivate func makeBroadcastResolver(
     )
 }
 
-fileprivate func makeBroadcastTestShow(
+func makeBroadcastTestShow(
     id: Int,
     nextEpisodeAiring: TVMazeNextEpisodeAiring? = nil
 ) -> TVMazeShow {

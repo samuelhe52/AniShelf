@@ -414,6 +414,11 @@ import SwiftUI
                     )
                     .safeAreaPadding(.bottom, 20)
                 }
+            case .airing:
+                // Not a layout of the browsed entries: the timeline picks its own shows.
+                LibraryEntryPage(id: .airing, layoutIDs: []) {
+                    AiringTimelinePage(openEntry: openDetails)
+                }
             }
         }
 

@@ -89,8 +89,10 @@ import SwiftUI
                     }
                 }
                 .visibilityPriority(.low)
-                ToolbarItem(placement: .platformBottomBar) {
-                    LibraryBrowseSummaryMenu(scope: scope, scoringEnabled: scoringEnabled, usesSymbolLabel: true)
+                if showsBrowseSummary {
+                    ToolbarItem(placement: .platformBottomBar) {
+                        LibraryBrowseSummaryMenu(scope: scope, scoringEnabled: scoringEnabled, usesSymbolLabel: true)
+                    }
                 }
                 ToolbarItem(placement: .platformBottomBar) {
                     LibrarySearchButton(isSearching: $isSearching)
@@ -138,6 +140,8 @@ import SwiftUI
                 ToolbarItem(placement: .platformTrailing) {
                     if supportsMultiSelection {
                         LibrarySelectButton(action: enterMultiSelection)
+                    } else if libraryViewStyle == .airing {
+                        AiringTimelineRefreshButton()
                     }
                 }
                 ToolbarItem(placement: .platformTrailing) {
@@ -148,6 +152,11 @@ import SwiftUI
 
         private var selectedEntries: [AnimeEntry] {
             interaction.selectedEntryIDs.compactMap(scope.displayedEntry(for:))
+        }
+
+        /// The timeline ignores the browse filters and sort; its page puts Today in their place.
+        private var showsBrowseSummary: Bool {
+            libraryViewStyle != .airing
         }
 
         @ToolbarContentBuilder
@@ -189,8 +198,10 @@ import SwiftUI
                     }
                     .labelsHidden()
                 }
-                ToolbarItem(placement: .status) {
-                    LibraryBrowseSummaryMenu(scope: scope, scoringEnabled: scoringEnabled)
+                if showsBrowseSummary {
+                    ToolbarItem(placement: .status) {
+                        LibraryBrowseSummaryMenu(scope: scope, scoringEnabled: scoringEnabled)
+                    }
                 }
                 ToolbarItem(placement: .platformBottomBar) {
                     LibrarySearchButton(isSearching: $isSearching)
@@ -210,6 +221,15 @@ import SwiftUI
         private var store: LibraryStore { scope.store }
 
         var body: some View {
+            if scope.viewStyle == .airing {
+                AiringTimelineToolbarTitle()
+            } else {
+                libraryTitle
+            }
+        }
+
+        @ViewBuilder
+        private var libraryTitle: some View {
             if store.categoriesEnabled && !showsCategoryStrip {
                 // Gallery and strip-off keep the capsule category switcher.
                 Menu {
@@ -243,6 +263,25 @@ import SwiftUI
                 count: interaction.isMultiSelecting ? interaction.selectedEntryCount : scope.displayIDs.count,
                 categoryName: interaction.isMultiSelecting || showsCategoryStrip ? nil : scope.activeCategory?.name
             )
+        }
+    }
+
+    /// The timeline's title, with the coming week's summary that the Mac shows as its subtitle.
+    fileprivate struct AiringTimelineToolbarTitle: View {
+        var body: some View {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Timeline")
+                    .font(.headline.weight(.semibold))
+                AiringTimelineSummary.text
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 13)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
         }
     }
 

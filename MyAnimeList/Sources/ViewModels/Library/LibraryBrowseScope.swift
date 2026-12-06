@@ -29,6 +29,10 @@ final class LibraryBrowseScope {
 
     @ObservationIgnored let store: LibraryStore
 
+    #if os(macOS)
+        var showsAiringTimeline = false
+    #endif
+
     var filters: Set<LibraryStore.AnimeFilter>
     /// The category this window is narrowed to; `nil` means All.
     ///

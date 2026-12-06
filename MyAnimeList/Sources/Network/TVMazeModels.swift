@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum TVMazeWeekday: Equatable, Sendable {
+enum TVMazeWeekday: Equatable, Sendable, Codable {
     case monday
     case tuesday
     case wednesday
@@ -77,8 +77,8 @@ enum TVMazeWeekday: Equatable, Sendable {
     }
 }
 
-struct TVMazeTimeOfDay: Equatable, Sendable {
-    enum Context: Equatable, Sendable {
+struct TVMazeTimeOfDay: Equatable, Sendable, Codable {
+    enum Context: Equatable, Sendable, Codable {
         case provider
         case deviceLocal
     }
@@ -110,7 +110,7 @@ struct TVMazeTimeOfDay: Equatable, Sendable {
     }
 }
 
-struct TVMazeSchedule: Equatable, Sendable {
+struct TVMazeSchedule: Equatable, Sendable, Codable {
     let days: [TVMazeWeekday]
     let time: TVMazeTimeOfDay?
     let dayOffsetFromBroadcastDay: Int
@@ -160,13 +160,14 @@ struct TVMazeSchedule: Equatable, Sendable {
     }
 }
 
-struct TVMazeNextEpisodeAiring: Equatable, Sendable {
+/// One dated TVMaze episode. Also used for the full episode list of a show.
+struct TVMazeNextEpisodeAiring: Equatable, Sendable, Codable {
     let seasonNumber: Int?
     let episodeNumber: Int?
     let airStamp: Date
 }
 
-struct TVMazeShow: Equatable, Identifiable, Sendable {
+struct TVMazeShow: Equatable, Identifiable, Sendable, Codable {
     let id: Int
     let name: String
     let language: String?

@@ -15,6 +15,7 @@
     /// each window has its own sidebar selection.
     enum MacLibraryScope: Hashable {
         case all
+        case airingTimeline
         case filter(String)
         case category(LibraryCategory.ID)
     }
@@ -24,6 +25,7 @@
         /// sidebar cannot express, such as several filters picked from the toolbar menu.
         var macLibraryScope: MacLibraryScope? {
             get {
+                if showsAiringTimeline { return .airingTimeline }
                 switch (activeCategoryID, filters.count) {
                 case (nil, 0): return .all
                 case (let id?, 0): return .category(id)
@@ -33,7 +35,10 @@
             }
             set {
                 guard let newValue else { return }
+                showsAiringTimeline = newValue == .airingTimeline
                 switch newValue {
+                case .airingTimeline:
+                    break
                 case .all:
                     activeCategoryID = nil
                     filters = []
@@ -64,6 +69,8 @@
             List(selection: scopeBinding) {
                 Section {
                     row(.all, title: Text("All Anime"), systemImage: "books.vertical", count: counts.all)
+                    Label("Recently Airing", systemImage: "calendar.badge.clock")
+                        .tag(MacLibraryScope.airingTimeline)
                 }
 
                 Section("Status") {

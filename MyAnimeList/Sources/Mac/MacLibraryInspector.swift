@@ -108,7 +108,6 @@
                     posterFlight.cancel()
                 }
             }
-            .inspectorColumnWidth(min: 340, ideal: 400, max: 560)
         }
 
         @ViewBuilder

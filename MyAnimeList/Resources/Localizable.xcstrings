@@ -120,6 +120,54 @@
         }
       }
     },
+    "No Episodes in This Range" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この期間のエピソードはありません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此范围内没有单集"
+          }
+        }
+      }
+    },
+    "Next 7 Days" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後7日間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来7天"
+          }
+        }
+      }
+    },
+    "No Episode Selected" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エピソードが選択されていません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未选择单集"
+          }
+        }
+      }
+    },
     "No Limit" : {
       "localizations" : {
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "制限なし" } },
@@ -1131,6 +1179,22 @@
         }
       }
     },
+    "%@ · %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        }
+      }
+    },
     "%@, times rewatched: %lld" : {
       "comment" : "Accessibility label for a combined library status and completed rewatch count badge.",
       "localizations" : {
@@ -1348,6 +1412,24 @@
     },
     "%lld episodes" : {
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld episode"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld episodes"
+                }
+              }
+            }
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2328,6 +2410,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播出后"
+          }
+        }
+      }
+    },
+    "Aired %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に放送"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@播出"
+          }
+        }
+      }
+    },
+    "Aired" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已播出"
           }
         }
       }
@@ -4565,6 +4679,22 @@
         }
       }
     },
+    "Couldn’t Load Airing Schedule" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送予定を読み込めませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法加载播出日程"
+          }
+        }
+      }
+    },
     "Couldn’t Load Airtime" : {
       "localizations" : {
         "ja" : {
@@ -5774,6 +5904,22 @@
         }
       }
     },
+    "Episode Details" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エピソードの詳細"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单集详情"
+          }
+        }
+      }
+    },
     "Episode Not Listed" : {
       "localizations" : {
         "ja" : {
@@ -6396,6 +6542,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "筛选"
+          }
+        }
+      }
+    },
+    "Find Exact Time" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正確な放送時刻を探す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找准确播出时间"
           }
         }
       }
@@ -8198,6 +8360,22 @@
         }
       }
     },
+    "Loading airing schedule…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送予定を読み込み中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加载播出日程…"
+          }
+        }
+      }
+    },
     "Loading posters…" : {
       "localizations" : {
         "ja" : {
@@ -9449,6 +9627,38 @@
         }
       }
     },
+    "Not started" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ視聴していません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未开始"
+          }
+        }
+      }
+    },
+    "Not started · %lld behind" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ視聴していません · %lld話放送済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未开始 · 已播%lld集"
+          }
+        }
+      }
+    },
     "Nothing is uploaded automatically. An export is prepared only when you choose an action." : {
       "localizations" : {
         "ja" : {
@@ -9800,6 +10010,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从“设置”打开“更新内容”，即可浏览过往版本说明。"
+          }
+        }
+      }
+    },
+    "Opens library entry" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリの作品詳細を開きます"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开片库条目"
           }
         }
       }
@@ -10550,6 +10776,22 @@
         }
       }
     },
+    "Recently Airing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近の放送"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近播出"
+          }
+        }
+      }
+    },
     "Recommended" : {
       "localizations" : {
         "ja" : {
@@ -10642,6 +10884,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刷新"
+          }
+        }
+      }
+    },
+    "Refresh Airing Timeline" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送タイムラインを更新"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新播出时间线"
           }
         }
       }
@@ -12493,6 +12751,22 @@
         }
       }
     },
+    "Show Earlier Days" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前の日を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示更早的日期"
+          }
+        }
+      }
+    },
     "Show episode progress as a poster overlay in the library." : {
       "localizations" : {
         "ja" : {
@@ -12633,6 +12907,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "大小：%.2f MB"
+          }
+        }
+      }
+    },
+    "Some airings couldn’t be loaded." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の放送予定を読み込めませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分播出日程无法加载。"
           }
         }
       }
@@ -14249,6 +14539,54 @@
         }
       }
     },
+    "Tonight %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今夜%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今晚%@"
+          }
+        }
+      }
+    },
+    "Tomorrow %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明日%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天%@"
+          }
+        }
+      }
+    },
+    "Today %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天%@"
+          }
+        }
+      }
+    },
     "Track Dates" : {
       "localizations" : {
         "ja" : {
@@ -14582,6 +14920,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法修复资料库"
+          }
+        }
+      }
+    },
+    "Undo episode progress" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴進捗を取り消す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销单集观看进度"
           }
         }
       }
@@ -15213,6 +15567,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已看时长"
+          }
+        }
+      }
+    },
+    "Watched through %lld · %lld behind" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%lld話まで視聴済み · %lld話未視聴"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已看到第%lld集 · 落后%lld集"
+          }
+        }
+      }
+    },
+    "Watched through %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%lld話まで視聴済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已看到第%lld集"
           }
         }
       }
@@ -17267,6 +17653,38 @@
         }
       }
     },
+    "Time may be wrong · TMDb lists %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送時刻が異なる可能性があります · TMDbでは%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播出时间可能有误 · TMDb标注为%@"
+          }
+        }
+      }
+    },
+    "Time Unverified" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送時刻未確認"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间未核实"
+          }
+        }
+      }
+    },
     "Timeline" : {
       "localizations" : {
         "ja" : {
@@ -17343,6 +17761,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "智能分类已支持阿里云百炼和DeepSeek。"
+          }
+        }
+      }
+    },
+    "Show in Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリで表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在资料库中显示"
           }
         }
       }
