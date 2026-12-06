@@ -10,11 +10,102 @@ import WidgetKit
 
 struct UpNextWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
     @Environment(\.locale) private var locale
     let entry: UpNextEntry
 
     var body: some View {
         let rows = entry.rows
+        Group {
+            switch family {
+            case .accessoryInline:
+                inline(rows.first)
+            case .accessoryRectangular:
+                rectangular(rows.first)
+            case .accessoryCircular:
+                circular(rows)
+            default:
+                homeScreen(rows)
+            }
+        }
+        .widgetURL(route(to: rows.first).url)
+    }
+
+    private func route(to first: UpNextWidgetRow?) -> WidgetRoute {
+        switch family {
+        case .systemSmall, .accessoryInline, .accessoryRectangular:
+            return first.map { .episode($0.episode) } ?? .timeline
+        default:
+            return .timeline
+        }
+    }
+
+    @ViewBuilder
+    private func inline(_ row: UpNextWidgetRow?) -> some View {
+        if let row {
+            // The system truncates the inline slot. Keep the time visible even for long titles.
+            Text("\(accessoryTime(for: row)) · \(row.title)")
+                .privacySensitive()
+        } else {
+            Text(entry.emptyMessage(compact: true))
+        }
+    }
+
+    private func rectangular(_ row: UpNextWidgetRow?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let row {
+                Text(row.title)
+                    .font(.headline)
+                    .lineLimit(2)
+                let time = accessoryTime(for: row)
+                let detail = row.episode.episodeNumber.map { Text("Episode \($0) · \(time)") } ?? Text(time)
+                detail
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text(entry.emptyMessage(compact: true))
+                    .fontWeight(.medium)
+                    .accessibilityLabel(Text(entry.emptyMessage()))
+            }
+        }
+        .font(.caption)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .privacySensitive(row != nil)
+    }
+
+    private func circular(_ rows: [UpNextWidgetRow]) -> some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                if let snapshot = entry.snapshot, !rows.isEmpty || snapshot.rows.isEmpty {
+                    let today = entry.calendar.startOfDay(for: entry.date)
+                    let count = rows.prefix { $0.resolvedDay(in: entry.calendar) == today }.count
+                    Text(count, format: .number)
+                        .font(.title2.weight(.semibold).monospacedDigit())
+                        .accessibilityLabel("Episodes remaining today")
+                        .accessibilityValue(Text(count, format: .number))
+                } else {
+                    Text(verbatim: "—")
+                        .font(.title2.weight(.semibold))
+                        .accessibilityLabel(Text(entry.emptyMessage()))
+                }
+                Text("Today")
+                    .font(.caption2.weight(.medium))
+                    .accessibilityHidden(true)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+        }
+    }
+
+    private func accessoryTime(for row: UpNextWidgetRow) -> String {
+        row.formattedLockScreenTime(relativeTo: entry.date, calendar: entry.calendar, locale: locale)
+    }
+
+    private func homeScreen(_ rows: [UpNextWidgetRow]) -> some View {
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 5) {
                 Label("Up Next", systemImage: "calendar")
@@ -25,6 +116,7 @@ struct UpNextWidgetView: View {
                     switch family {
                     case .systemSmall:
                         small(first)
+                            .privacySensitive()
                     case .systemLarge:
                         ViewThatFits(in: .vertical) {
                             ForEach((1...min(rows.count, 6)).reversed(), id: \.self) { count in
@@ -43,7 +135,7 @@ struct UpNextWidgetView: View {
                         .frame(maxHeight: .infinity, alignment: .center)
                     }
                 } else {
-                    Text(entry.emptyMessage)
+                    Text(entry.emptyMessage())
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -51,23 +143,23 @@ struct UpNextWidgetView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .widgetURL(
-            family == .systemSmall
-                ? rows.first.map { WidgetRoute.episode($0.episode).url } ?? WidgetRoute.timeline.url
-                : WidgetRoute.timeline.url)
     }
 
     private func small(_ row: UpNextWidgetRow) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        // Give the text more room in places such as StandBy where the system removes the background.
+        let useLargerText = !showsContainerBackground && renderingMode != .accented
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 7) {
-                WidgetPoster(filename: row.poster, width: 44, height: 62)
+                if !useLargerText {
+                    WidgetPoster(filename: row.poster, width: 44, height: 62)
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(row.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font((useLargerText ? Font.title3 : .subheadline).weight(.semibold))
                         .lineLimit(3)
                     if let number = row.episode.episodeNumber {
                         Text("Episode \(number)")
-                            .font(.caption)
+                            .font(useLargerText ? .subheadline : .caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -98,7 +190,7 @@ struct UpNextWidgetView: View {
                 }
             }
             .lineLimit(1)
-            .font(.caption.weight(.medium))
+            .font((useLargerText ? Font.subheadline : .caption).weight(.medium))
         }
         .accessibilityElement(children: .combine)
     }
@@ -195,6 +287,7 @@ struct UpNextWidgetView: View {
             .contentShape(.rect)
         }
         .accessibilityElement(children: .combine)
+        .privacySensitive()
     }
 }
 

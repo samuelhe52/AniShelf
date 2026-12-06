@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+      "comment" : "Inline Lock Screen widget. The first placeholder is the airtime or date. The second is the series title.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@・%2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@·%2$@"
+          }
+        }
+      }
+    },
     "Episode %lld" : {
       "localizations" : {
         "ja" : {
@@ -33,6 +50,22 @@
         }
       }
     },
+    "Episodes remaining today" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の残りの放送話数"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日待播集数"
+          }
+        }
+      }
+    },
     "No tracked airing shows" : {
       "localizations" : {
         "ja" : {
@@ -49,6 +82,38 @@
         }
       }
     },
+    "No tracked shows" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追跡中の作品なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无追踪作品"
+          }
+        }
+      }
+    },
+    "No upcoming airings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送予定なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无播出安排"
+          }
+        }
+      }
+    },
     "Nothing scheduled in the known range" : {
       "localizations" : {
         "ja" : {
@@ -61,6 +126,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已知范围内暂无播出安排"
+          }
+        }
+      }
+    },
+    "Open AniShelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开AniShelf"
           }
         }
       }
@@ -189,6 +270,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "即将播出"
+          }
+        }
+      }
+    },
+    "Update in AniShelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfで更新"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在AniShelf中更新"
           }
         }
       }

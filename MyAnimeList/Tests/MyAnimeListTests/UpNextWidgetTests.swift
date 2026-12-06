@@ -49,6 +49,49 @@ struct UpNextWidgetTests {
         #expect(decoded.upcoming(at: nextDay, calendar: reader).isEmpty)
     }
 
+    @Test func relevanceStartsAnHourBeforeAnExactAiringAndEndsAtAirtime() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = calendar.startOfDay(for: .now)
+        let firstAirtime = now.addingTimeInterval(7_200)
+        let secondAirtime = firstAirtime.addingTimeInterval(1_800)
+        let snapshot = UpNextWidgetSnapshot(
+            hasTrackedShows: true,
+            rows: [
+                row(episode: 1, day: now, airtime: firstAirtime, calendar: calendar),
+                row(episode: 2, day: now, airtime: secondAirtime, calendar: calendar),
+                row(episode: 3, day: now, calendar: calendar)
+            ]
+        )
+
+        let dates = snapshot.entryDates(from: now, calendar: calendar)
+        let firstStart = firstAirtime.addingTimeInterval(-3_600)
+        let secondStart = secondAirtime.addingTimeInterval(-3_600)
+        #expect(dates.contains(firstStart))
+        #expect(dates.contains(secondStart))
+        #expect(snapshot.relevanceDuration(at: firstStart.addingTimeInterval(-1), calendar: calendar) == nil)
+        #expect(snapshot.relevanceDuration(at: firstStart, calendar: calendar) == 3_600)
+        #expect(snapshot.relevanceDuration(at: secondStart, calendar: calendar) == 1_800)
+        #expect(snapshot.relevanceDuration(at: firstAirtime, calendar: calendar) == 1_800)
+        #expect(snapshot.relevanceDuration(at: secondAirtime, calendar: calendar) == nil)
+    }
+
+    @Test func dateOnlyLeadRowSuppressesRelevanceUntilLocalMidnight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let midnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 8)))
+        let now = midnight.addingTimeInterval(-900)
+        let airing = midnight.addingTimeInterval(900)
+        let expected = row(episode: 1, day: now, calendar: calendar)
+        let timed = row(episode: 2, day: midnight, airtime: airing, calendar: calendar)
+        let snapshot = UpNextWidgetSnapshot(hasTrackedShows: true, rows: [timed, expected])
+
+        #expect(snapshot.entryDates(from: now, calendar: calendar).contains(midnight))
+        #expect(snapshot.upcoming(at: now, calendar: calendar).first == expected)
+        #expect(snapshot.relevanceDuration(at: now, calendar: calendar) == nil)
+        #expect(snapshot.upcoming(at: midnight, calendar: calendar).first == timed)
+        #expect(snapshot.relevanceDuration(at: midnight, calendar: calendar) == 900)
+    }
+
     @Test func scheduledDayBoundariesRecoverAfterSkippedMidnight() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "America/Sao_Paulo"))
@@ -65,6 +108,32 @@ struct UpNextWidgetTests {
         let snapshot = UpNextWidgetSnapshot(hasTrackedShows: true, rows: [expected])
 
         #expect(snapshot.entryDates(from: now, calendar: calendar) == [now, transition, nextMidnight, expiration])
+    }
+
+    @Test func lockScreenTimeUsesCalendarDaysAfterSkippedMidnight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        let locale = Locale(identifier: "en_GB")
+        func date(_ day: Int, hour: Int = 0) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2027, month: 9, day: day, hour: hour)))
+        }
+        let now = try date(5, hour: 12)
+        #expect(calendar.component(.hour, from: calendar.startOfDay(for: now)) == 1)
+
+        let clock = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
+        let expected: [(Date, Date.FormatStyle)] = [
+            (try date(5, hour: 20), clock),
+            (try date(6), clock.weekday(.abbreviated)),
+            (try date(11, hour: 23), clock.weekday(.abbreviated)),
+            (try date(12), clock.month(.abbreviated).day())
+        ]
+        for (airtime, format) in expected {
+            let airing = row(episode: 1, day: airtime, airtime: airtime, calendar: calendar)
+            #expect(
+                airing.formattedLockScreenTime(relativeTo: now, calendar: calendar, locale: locale)
+                    == airtime.formatted(format)
+            )
+        }
     }
 
     @Test func snapshotsAreVersionedDeduplicatedAndSweptWithinBudget() throws {
