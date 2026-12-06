@@ -150,7 +150,11 @@ struct AiringTimelinePage: View {
             await timeline.open(query: query, fetcher: library.infoFetcher)
         }
         .background {
-            AiringTimelineVisibleDaysLoader(focus: focus, today: today, calendar: query.calendar)
+            AiringTimelineVisibleDaysLoader(
+                focus: focus,
+                openingDays: (content ?? .empty(today: today)).openingDays(calendar: query.calendar),
+                calendar: query.calendar
+            )
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -282,21 +286,23 @@ final class AiringTimelineFocus {
     var day: Date?
 }
 
-/// Asks for TVMaze times around the focused day, once scrolling settles.
+/// Asks for TVMaze times around the focused day, once scrolling settles; before any scrolling,
+/// for the days the list opens on.
 fileprivate struct AiringTimelineVisibleDaysLoader: View {
     let focus: AiringTimelineFocus
-    let today: Date
+    let openingDays: ClosedRange<Date>
     let calendar: Calendar
 
     var body: some View {
-        let focusDay = focus.day ?? today
+        let days =
+            focus.day.map { day in
+                calendar.date(byAdding: .day, value: -1, to: day)!...calendar.date(byAdding: .day, value: 8, to: day)!
+            } ?? openingDays
         Color.clear
-            .task(id: focusDay) {
+            .task(id: days) {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                let first = calendar.date(byAdding: .day, value: -1, to: focusDay)!
-                let last = calendar.date(byAdding: .day, value: 8, to: focusDay)!
-                await AiringTimelineStore.shared.setVisibleDays(first...last)
+                await AiringTimelineStore.shared.setVisibleDays(days)
             }
     }
 }

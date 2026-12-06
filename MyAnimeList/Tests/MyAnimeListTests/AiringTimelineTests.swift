@@ -179,6 +179,34 @@ struct AiringTimelineTests {
         #expect(content.stripDays.last == calendar.date(byAdding: .day, value: 6, to: query.today))
     }
 
+    @Test func openingDaysReachTheRowsThatOpenTheList() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        let today = calendar.startOfDay(for: jst(5, 12))
+        let entry = LibraryEntryIdentity(entryType: .series, tmdbID: 40)
+        func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today)! }
+        /// Days by offset from today, with their row counts.
+        func content(_ rowsByDay: KeyValuePairs<Int, Int>) -> AiringTimelineContent {
+            let days = rowsByDay.map { offset, count in
+                AiringTimelineDay(
+                    date: day(offset),
+                    rows: (0..<count).map { number in
+                        AiringTimelineRow(
+                            seriesID: number, entryID: entry, day: day(offset), episode: nil, kind: .aired)
+                    })
+            }
+            return AiringTimelineContent(today: today, days: days, stripDays: [])
+        }
+
+        #expect(content([:]).openingDays(calendar: calendar) == day(-1)...day(8))
+        #expect(content([-3: 1, 2: 1]).openingDays(calendar: calendar) == day(-1)...day(8))
+        // Few airings: rows weeks ahead open the list, after this week's.
+        #expect(content([-3: 1, 2: 1, 12: 1]).openingDays(calendar: calendar) == day(-1)...day(12))
+        #expect(content([-1: 1, 20: 1]).openingDays(calendar: calendar) == day(-1)...day(20))
+        // A full screen of rows ends the range.
+        #expect(content([2: 5, 5: 5, 12: 1]).openingDays(calendar: calendar) == day(-1)...day(8))
+    }
+
     @Test func onlyRecordsWithUpcomingDatesGoStaleWithinAWeek() {
         let now = jst(5, 12)
         let today = TMDbCalendarDate(year: 2026, month: 12, day: 5)

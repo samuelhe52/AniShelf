@@ -354,11 +354,7 @@ final class AiringTimelineStore {
     // MARK: - Content
 
     private func rowsInView(_ content: AiringTimelineContent) -> [AiringTimelineRow] {
-        let calendar = query?.calendar ?? .current
-        let days =
-            visibleDays
-            ?? content.today...calendar.date(
-                byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: content.today)!
+        let days = visibleDays ?? content.openingDays(calendar: query?.calendar ?? .current)
         return content.days.filter { days.contains($0.date) }.flatMap(\.rows)
     }
 

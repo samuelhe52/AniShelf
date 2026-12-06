@@ -278,6 +278,20 @@ struct AiringTimelineContent: Equatable {
     static func empty(today: Date) -> Self {
         Self(today: today, days: [], stripDays: [])
     }
+
+    /// The days in view before the reader scrolls: yesterday through eight days ahead, and on
+    /// through the day that completes a screenful of rows from yesterday. The list leaves out days
+    /// without rows, so with few airings, rows weeks ahead open it.
+    func openingDays(calendar: Calendar, screenRows: Int = 10) -> ClosedRange<Date> {
+        let first = calendar.date(byAdding: .day, value: -1, to: today)!
+        var last = calendar.date(byAdding: .day, value: 8, to: today)!
+        var count = 0
+        for day in days where day.date >= first && count < screenRows {
+            count += day.rows.count
+            last = max(last, day.date)
+        }
+        return first...last
+    }
 }
 
 enum AiringTimelineBuilder {
