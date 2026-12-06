@@ -28,6 +28,8 @@ struct AiringTimelinePage: View {
     @State private var focus = AiringTimelineFocus()
     #if os(iOS)
         @State private var presentedEpisode: AiringTimelineRow?
+        /// The entry the episode card asked to open, opened once the card's sheet has gone.
+        @State private var entryToOpen: AnimeEntry?
     #endif
 
     private var selection: AiringTimelineRow.ID? {
@@ -110,14 +112,15 @@ struct AiringTimelinePage: View {
                 refresh: { await refresh() }
             )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(macOS)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Opaque over the library page the window keeps beneath it.
             .background(Color.platformSystemBackground)
         #else
-            // The Mac window titles the page, with the week's summary as its subtitle.
-            .navigationTitle("Recently Airing")
-            .inlineNavigationTitle()
+            // The rows keep their iPhone sizes, so a wide iPad window centers the column the
+            // sheet used to have.
+            .frame(maxWidth: 720, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
         #endif
         .toolbar {
             #if os(macOS)
@@ -132,16 +135,10 @@ struct AiringTimelinePage: View {
                 }
                 .hidden(!isActive)
             #else
-                ToolbarItem(placement: .cancellationAction) {
-                    AiringTimelineCloseButton()
-                }
-                ToolbarItem(placement: .sheetTrailing) {
-                    // Pull to refresh only works from the top of the range, 90 days back.
-                    AiringTimelineRefreshButton(isRefreshing: timeline.isRefreshing, action: requestRefresh)
-                }
-                // Today sits at the bottom trailing corner, always there, as in Calendar.
-                ToolbarSpacer(.flexible, placement: .bottomBar)
-                ToolbarItem(placement: .bottomBar) {
+                // In the browse menu's place, which the library toolbar drops on this style.
+                // Refresh is the library toolbar's, in Select's slot: items added here follow the
+                // library's, after the settings button.
+                ToolbarItem(placement: .status) {
                     Button("Today") { requestScroll(to: today) }
                 }
             #endif
@@ -177,7 +174,14 @@ struct AiringTimelinePage: View {
                 isPresented: Binding(
                     get: { presentedEpisode != nil },
                     set: { if !$0 { presentedEpisode = nil } }
-                )
+                ),
+                onDismiss: {
+                    // On iPhone the entry opens in a sheet of its own, which cannot present while
+                    // this one leaves.
+                    guard let entry = entryToOpen else { return }
+                    entryToOpen = nil
+                    openEntry(entry)
+                }
             ) {
                 AiringTimelineEpisodeSheet { wide in
                     if let presentedEpisode {
@@ -269,12 +273,34 @@ struct AiringTimelinePage: View {
                     row: row,
                     entry: entry,
                     wide: wide,
-                    openEntry: { openEntry(entry) },
+                    openEntry: {
+                        entryToOpen = entry
+                        presentedEpisode = nil
+                    },
                     refresh: { await timeline.refresh(seriesID: row.seriesID) }
                 )
             }
         }
     #endif
+}
+
+/// The coming week at a glance: the Mac window's subtitle and the iOS toolbar title's second line.
+enum AiringTimelineSummary {
+    /// Reads the timeline store, so call it from a view that may update with it.
+    @MainActor static var text: Text {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let end = calendar.date(byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: today)!
+        let week = (AiringTimelineStore.shared.content?.days ?? []).filter { $0.date >= today && $0.date <= end }
+        let shows = Set(week.flatMap(\.rows).map(\.seriesID)).count
+        // The range prints its ends as given: the last day's midnight, not the next one.
+        let range = Text(today..<end, format: .interval.month().day())
+        return joined(joined(Text("Next 7 Days"), range), Text("\(shows) anime"))
+    }
+
+    private static func joined(_ first: Text, _ second: Text) -> Text {
+        Text("\(first) · \(second)")
+    }
 }
 
 /// The day at the top of the list, which the strip highlights.
@@ -317,12 +343,15 @@ fileprivate struct AiringTimelineVisibleDaysLoader: View {
         }
     }
 
-    fileprivate struct AiringTimelineRefreshButton: View {
-        let isRefreshing: Bool
-        let action: () -> Void
+    /// Pull to refresh only works from the top of the range, 90 days back.
+    struct AiringTimelineRefreshButton: View {
+        private let timeline = AiringTimelineStore.shared
 
         var body: some View {
-            Button(action: action) {
+            let isRefreshing = timeline.isRefreshing
+            Button {
+                Task { await timeline.refresh() }
+            } label: {
                 // Both directions cross-fade; without the animation the spinner left in one frame.
                 ZStack {
                     if isRefreshing {

@@ -68,23 +68,4 @@
             .background(LibraryEntryDetailHost.inspector.pageBackground)
         }
     }
-
-    /// The window subtitle on the timeline: the coming week at a glance.
-    enum MacAiringTimelineSubtitle {
-        /// Reads the timeline store, so call it from a view that may update with it.
-        @MainActor static var summary: Text {
-            let calendar = Calendar.current
-            let today = calendar.startOfDay(for: .now)
-            let end = calendar.date(byAdding: .day, value: AiringTimelinePolicy.minimumForwardDays, to: today)!
-            let week = (AiringTimelineStore.shared.content?.days ?? []).filter { $0.date >= today && $0.date <= end }
-            let shows = Set(week.flatMap(\.rows).map(\.seriesID)).count
-            // The range prints its ends as given: the last day's midnight, not the next one.
-            let range = Text(today..<end, format: .interval.month().day())
-            return joined(joined(Text("Next 7 Days"), range), Text("\(shows) anime"))
-        }
-
-        private static func joined(_ first: Text, _ second: Text) -> Text {
-            Text("\(first) · \(second)")
-        }
-    }
 #endif

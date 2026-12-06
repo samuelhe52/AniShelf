@@ -325,7 +325,7 @@
             let selectedCount = selection.ids.count
             content.navigationSubtitle(
                 showsAiringTimeline
-                    ? MacAiringTimelineSubtitle.summary
+                    ? AiringTimelineSummary.text
                     : selectedCount > 1 ? Text("\(selectedCount) Selected") : Text("\(visibleCount) Anime")
             )
         }

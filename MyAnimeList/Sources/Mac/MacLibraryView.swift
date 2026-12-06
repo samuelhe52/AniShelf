@@ -67,9 +67,15 @@
 
         /// This window's view style.
         ///
-        /// A Gallery style, seeded from iOS, shows as Grid (see `macCases`).
+        /// iOS-only styles seeded from iOS show as their nearest Mac style (see `macCases`).
         var libraryViewStyle: LibraryViewStyle {
-            get { scope.viewStyle == .gallery ? .grid : scope.viewStyle }
+            get {
+                switch scope.viewStyle {
+                case .gallery: .grid
+                case .airing: .list
+                case .list, .grid: scope.viewStyle
+                }
+            }
             nonmutating set { scope.viewStyle = newValue }
         }
 
