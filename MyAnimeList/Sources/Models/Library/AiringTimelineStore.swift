@@ -91,12 +91,11 @@ final class AiringTimelineStore {
 
         await refreshTMDb(forcing: [], operation: operation)
         if holdsFirstContent {
-            let preview = AiringTimelineBuilder.content(records: records, query: query, now: .now, pendingTVMaze: [])
             let release = Task {
                 try? await Task.sleep(for: Self.firstContentTVMazeWait)
                 if !Task.isCancelled { releaseFirstContent() }
             }
-            await loadTVMazeInView(force: false, content: preview, operation: operation)
+            await loadTVMazeInView(force: false, operation: operation)
             release.cancel()
             releaseFirstContent()
         } else {
@@ -242,10 +241,11 @@ final class AiringTimelineStore {
 
     // MARK: - TVMaze
 
-    /// `content` is the held first content; otherwise the published one.
-    private func loadTVMazeInView(force: Bool, content: AiringTimelineContent? = nil, operation: UUID) async {
-        guard let query, let fetcher, let content = content ?? (holdsFirstContent ? nil : self.content) else { return }
-        let inView = rowsInView(content)
+    private func loadTVMazeInView(force: Bool, operation: UUID) async {
+        guard let query, let fetcher else { return }
+        // From the records, not the published content: the rebuild for the TMDb results that just
+        // came in can still be waiting, and the first content can be held.
+        let inView = rowsInView(AiringTimelineBuilder.content(records: records, query: query, now: .now))
         let mappingStore = TVMazeConfirmedMappingStore.shared
         var targets: [(seriesID: Int, entry: LibraryEntryIdentity, record: AiringTimelineShowRecord, savedID: Int?)] =
             []
