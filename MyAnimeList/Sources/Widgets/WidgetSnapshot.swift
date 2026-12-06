@@ -9,6 +9,8 @@ import Foundation
 
 enum WidgetSnapshotKind: String, CaseIterable {
     case upNext = "UpNext"
+    case continueWatching = "ContinueWatching"
+    case fromYourShelf = "FromYourShelf"
 }
 
 struct WidgetSnapshotFiles: Sendable {
@@ -31,12 +33,53 @@ struct WidgetSnapshotFiles: Sendable {
     }
 }
 
-struct UpNextWidgetSnapshot: Codable, Sendable, Equatable {
-    static let currentVersion = 1
+enum WidgetPosterSize: Int, CaseIterable, Sendable {
+    case thumbnail = 240
+    case poster = 540
+
+    var byteLimit: Int {
+        switch self {
+        case .thumbnail: 24_000
+        case .poster: 72_000
+        }
+    }
+}
+
+protocol WidgetSnapshot: Codable, Sendable, Equatable {
+    static var kind: WidgetSnapshotKind { get }
+    static var currentVersion: Int { get }
+    var version: Int { get }
+    mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows
+}
+
+extension WidgetSnapshot {
+    static var currentVersion: Int { 1 }
+
+    static func read(from files: WidgetSnapshotFiles) -> Self? {
+        guard let data = try? Data(contentsOf: files.snapshot(kind)),
+            let snapshot = try? JSONDecoder().decode(Self.self, from: data),
+            snapshot.version == currentVersion
+        else { return nil }
+        return snapshot
+    }
+
+    var imageFilenames: Set<String> {
+        var copy = self
+        var filenames = Set<String>()
+        copy.mapImages { filename, _ in
+            if let filename { filenames.insert(filename) }
+            return filename
+        }
+        return filenames
+    }
+}
+
+struct UpNextWidgetSnapshot: WidgetSnapshot {
+    static let kind = WidgetSnapshotKind.upNext
     private static let relevanceLeadTime: TimeInterval = 3_600
     let version: Int
     let hasTrackedShows: Bool
-    let rows: [UpNextWidgetRow]
+    private(set) var rows: [UpNextWidgetRow]
 
     init(hasTrackedShows: Bool, rows: [UpNextWidgetRow]) {
         version = Self.currentVersion
@@ -44,12 +87,11 @@ struct UpNextWidgetSnapshot: Codable, Sendable, Equatable {
         self.rows = rows
     }
 
-    static func read(from files: WidgetSnapshotFiles) -> Self? {
-        guard let data = try? Data(contentsOf: files.snapshot(.upNext)),
-            let snapshot = try? JSONDecoder().decode(Self.self, from: data),
-            snapshot.version == currentVersion
-        else { return nil }
-        return snapshot
+    mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {
+        for index in rows.indices {
+            rows[index].thumbnail = try transform(rows[index].thumbnail, .thumbnail)
+            rows[index].poster = try transform(rows[index].poster, .poster)
+        }
     }
 
     func upcoming(at date: Date, calendar: Calendar) -> [UpNextWidgetRow] {
@@ -145,13 +187,23 @@ enum WidgetRoute: Equatable {
     }
 
     case timeline
+    case library
+    case entry(String)
     case episode(Episode)
 
     var url: URL {
         var components = URLComponents()
         components.scheme = "anishelf"
-        components.host = "timeline"
-        if case .episode(let episode) = self {
+        switch self {
+        case .library:
+            components.host = "library"
+        case .entry(let id):
+            components.host = "library"
+            components.queryItems = [URLQueryItem(name: "entry", value: id)]
+        case .timeline:
+            components.host = "timeline"
+        case .episode(let episode):
+            components.host = "timeline"
             components.queryItems = [
                 URLQueryItem(name: "entry", value: episode.entryID),
                 URLQueryItem(name: "series", value: String(episode.seriesID))
@@ -168,15 +220,25 @@ enum WidgetRoute: Equatable {
 
     init?(url: URL) {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-            components.scheme == "anishelf", components.host == "timeline", components.path.isEmpty
+            components.scheme == "anishelf", components.path.isEmpty
         else { return nil }
 
         let items = components.queryItems ?? []
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        if components.host == "library" {
+            if items.isEmpty {
+                self = .library
+            } else {
+                guard let id = value("entry"), !id.isEmpty else { return nil }
+                self = .entry(id)
+            }
+            return
+        }
+        guard components.host == "timeline" else { return nil }
         guard !items.isEmpty else {
             self = .timeline
             return
         }
-        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard let entryID = value("entry"), !entryID.isEmpty,
             let seriesID = value("series").flatMap(Int.init), seriesID > 0
         else { return nil }

@@ -8,7 +8,6 @@
 import SwiftUI
 import WidgetKit
 
-@main
 struct UpNextWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetSnapshotKind.upNext.rawValue, provider: UpNextProvider()) { entry in

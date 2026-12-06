@@ -54,6 +54,10 @@ class LibraryStore {
     /// display caches read this to rebuild their row snapshots.
     private(set) var backgroundWriteRevision = 0
 
+    #if os(iOS)
+        @ObservationIgnored private(set) var librarySaveRevision = 0
+    #endif
+
     // MARK: - State
 
     private(set) var library: [AnimeEntry]
@@ -148,9 +152,15 @@ class LibraryStore {
             #if os(macOS)
                 // A screen saver showing a category must empty when that category is deleted.
                 screenSaverPublisher?.libraryDidChange()
+            #elseif os(iOS)
+                LibraryWidgetPublisher.shared.libraryDidChange(self)
             #endif
         }
     }
+
+    #if os(iOS)
+        private(set) var tracksEpisodeProgress = false
+    #endif
 
     /// Whether the library already holds an entry, regardless of the active category or filters.
     func containsEntry(_ identity: LibraryEntryIdentity) -> Bool {
@@ -281,6 +291,12 @@ class LibraryStore {
         if libraryCloudSyncStatus != snapshot.cloudSyncStatus {
             libraryCloudSyncStatus = snapshot.cloudSyncStatus
         }
+        #if os(iOS)
+            if tracksEpisodeProgress != snapshot.tracksEpisodeProgress {
+                tracksEpisodeProgress = snapshot.tracksEpisodeProgress
+                LibraryWidgetPublisher.shared.progressTrackingDidChange(self)
+            }
+        #endif
         // Open windows keep their browse state; each applies new default filters itself.
     }
 
@@ -330,6 +346,8 @@ class LibraryStore {
         pruneAiringReminderSubscriptions()
         #if os(macOS)
             screenSaverPublisher?.libraryDidChange()
+        #elseif os(iOS)
+            LibraryWidgetPublisher.shared.libraryDidChange(self)
         #endif
     }
 
@@ -354,6 +372,13 @@ class LibraryStore {
         {
             return
         }
+        #if os(iOS)
+            if changes.invalidatedAllIdentifiers || !changes.insertedIdentifiers.isEmpty
+                || !changes.updatedIdentifiers.isEmpty || !changes.deletedIdentifiers.isEmpty
+            {
+                librarySaveRevision &+= 1
+            }
+        #endif
         let isBackgroundWrite =
             changes.contextID.map {
                 $0 != ObjectIdentifier(dataProvider.sharedModelContainer.mainContext)
@@ -387,6 +412,8 @@ class LibraryStore {
             } else {
                 #if os(macOS)
                     screenSaverPublisher?.libraryDidChange()
+                #elseif os(iOS)
+                    LibraryWidgetPublisher.shared.libraryDidChange(self)
                 #endif
             }
         } catch {

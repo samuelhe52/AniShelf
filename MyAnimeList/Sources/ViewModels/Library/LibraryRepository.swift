@@ -26,8 +26,10 @@ final class LibraryRepository {
         self.transactionSaver = transactionSaver ?? { try $0.save() }
     }
 
-    func visibleLibraryEntries() throws -> [AnimeEntry] {
-        try dataProvider.getAllModels(ofType: AnimeEntry.self, predicate: #Predicate { $0.onDisplay })
+    func visibleLibraryEntries(in context: ModelContext? = nil) throws -> [AnimeEntry] {
+        let predicate = #Predicate<AnimeEntry> { $0.onDisplay }
+        if let context { return try context.fetch(FetchDescriptor(predicate: predicate)) }
+        return try dataProvider.getAllModels(ofType: AnimeEntry.self, predicate: predicate)
     }
 
     func newEntry(_ entry: AnimeEntry) throws {

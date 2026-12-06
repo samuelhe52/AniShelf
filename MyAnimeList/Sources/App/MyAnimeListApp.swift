@@ -115,7 +115,16 @@ struct MyAnimeListApp: App {
         LibrarySyncNotificationBridge.configureSyncHandler { [libraryStore, recoveryActivityGate] in
             guard recoveryActivityGate.allowsLibraryActivity else { return .noData }
             guard !libraryStore.requiresDuplicateRepair else { return .noData }
+            #if os(iOS)
+                let beforeSync = libraryStore.librarySaveRevision
+            #endif
             let result = await libraryStore.performLibrarySyncResult(trigger: .cloudNotification)
+            #if os(iOS)
+                // The bridge completes the silent push as soon as this handler returns.
+                if libraryStore.librarySaveRevision != beforeSync {
+                    await LibraryWidgetPublisher.shared.publishAfterBackgroundSyncSave(libraryStore)
+                }
+            #endif
             switch result {
             case .success:
                 return .newData
@@ -379,12 +388,22 @@ struct MyAnimeListApp: App {
                 _, active in
                 UpNextWidgetPublisher.shared.setForeground(active, library: libraryStore)
             }
+            .onChange(of: libraryWidgetActivity, initial: true) { _, activity in
+                LibraryWidgetPublisher.shared.setActivity(activity, library: libraryStore)
+            }
             .modifier(WidgetURLReceiver())
         #endif
         .modifier(AppReviewPromptPresenter(appReview: appReview))
         .globalToasts()
         .providesWindowSceneIdentifier(role: .library)
     }
+
+    #if os(iOS)
+        private var libraryWidgetActivity: LibraryWidgetPublisher.Activity {
+            guard !isLibraryBlocked, !isLibraryFixture else { return .unavailable }
+            return scenePhase == .active ? .active : .inactive
+        }
+    #endif
 
     private func updateWhatsNewPresentation() {
         guard !isLibraryBlocked, !isLibraryFixture else { return }
