@@ -109,15 +109,9 @@ fileprivate struct WatchingSpotlight: View {
             }
             .layoutPriority(1)
             .widgetRowLink(to: .entry(row.id), enabled: linksToEntry && presentation.isLive)
-            HStack(alignment: .center, spacing: 6) {
-                if let progress = row.progress {
-                    WatchingProgress(progress: progress, behind: behind, separatesSeason: separatesSeason)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
-                } else {
-                    Spacer(minLength: 0)
-                }
-                AddEpisodeButton(row: row, presentation: presentation, compact: accessory || accessible)
+            if let progress = row.progress {
+                WatchingProgress(progress: progress, behind: behind, separatesSeason: separatesSeason)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .accessibilityElement(children: .contain)
@@ -140,66 +134,24 @@ fileprivate struct WatchingList: View {
                         linksToEntry: true
                     )
                 } else {
-                    HStack(spacing: 8) {
-                        HStack(spacing: 9) {
-                            let height: CGFloat = large ? 42 : 32
-                            WidgetPoster(filename: row.thumbnail, width: height * 2 / 3, height: height)
-                            VStack(alignment: .leading, spacing: 2) {
-                                LibraryWidgetTitle(title: row.title, seasonNumber: row.seasonNumber)
-                                    .font(.subheadline.weight(.semibold))
-                                    .lineLimit(1)
-                                if let progress = row.progress {
-                                    WatchingProgress(progress: progress, behind: entry.behindCount(for: row))
-                                }
+                    HStack(spacing: 9) {
+                        let height: CGFloat = large ? 42 : 32
+                        WidgetPoster(filename: row.thumbnail, width: height * 2 / 3, height: height)
+                        VStack(alignment: .leading, spacing: 2) {
+                            LibraryWidgetTitle(title: row.title, seasonNumber: row.seasonNumber)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            if let progress = row.progress {
+                                WatchingProgress(progress: progress, behind: entry.behindCount(for: row))
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .accessibilityElement(children: .combine)
-                        .widgetRowLink(to: .entry(row.id), enabled: entry.presentation.isLive)
-                        AddEpisodeButton(row: row, presentation: entry.presentation, compact: false)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .accessibilityElement(children: .combine)
+                    .widgetRowLink(to: .entry(row.id), enabled: entry.presentation.isLive)
                 }
             }
         }
-    }
-}
-
-fileprivate struct AddEpisodeButton: View {
-    let row: ContinueWatchingSnapshot.Row
-    let presentation: WidgetEntryPresentation
-    let compact: Bool
-
-    var body: some View {
-        if #available(iOS 27.0, *),
-            let progress = row.progress, let episode = progress.nextEpisode,
-            let season = progress.seasonNumber ?? row.seasonNumber
-        {
-            if presentation.isLive {
-                Button(intent: AddWidgetEpisodeIntent(entryID: row.id, season: season, episode: episode)) {
-                    AddEpisodeLabel(compact: compact)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Add one episode to \(row.title), season \(season)")
-            } else {
-                AddEpisodeLabel(compact: compact)
-            }
-        }
-    }
-}
-
-fileprivate struct AddEpisodeLabel: View {
-    let compact: Bool
-    @Environment(\.widgetRenderingMode) private var renderingMode
-
-    var body: some View {
-        Text(verbatim: "+1")
-            .font(.caption2.weight(.semibold).monospacedDigit())
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .padding(.horizontal, compact ? 5 : 8)
-            .frame(minWidth: compact ? 30 : 34, minHeight: compact ? 23 : 26)
-            .background(.primary.opacity(renderingMode == .fullColor ? 0.09 : 0.16), in: .capsule)
-            .contentShape(.capsule)
     }
 }
 

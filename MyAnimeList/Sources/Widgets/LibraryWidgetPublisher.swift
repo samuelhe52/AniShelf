@@ -75,10 +75,6 @@
             await publish(library: library, preparesArtwork: false, onlyIfUnpublished: true)
         }
 
-        func publishAfterProgressIntent(_ library: LibraryStore) async {
-            await publish(library: library, preparesArtwork: false, progressOnly: true)
-        }
-
         private func schedulePublish(library: LibraryStore, debounce: Bool) {
             task?.cancel()
             task = Task(priority: .utility) { [weak library] in
@@ -89,7 +85,7 @@
         }
 
         private func publish(
-            library: LibraryStore, preparesArtwork: Bool, progressOnly: Bool = false, onlyIfUnpublished: Bool = false
+            library: LibraryStore, preparesArtwork: Bool, onlyIfUnpublished: Bool = false
         ) async {
             guard let installations = try? await currentInstallations(), !Task.isCancelled else {
                 return
@@ -122,16 +118,14 @@
                 // A queued foreground save can reach this point after the scene resigned.
                 let canPrepareArtwork = preparesArtwork && isForeground
                 if libraryKinds.contains(.continueWatching) {
-                    let previousRows = progressOnly ? ContinueWatchingSnapshot.read(from: files)?.rows ?? [] : []
                     let (snapshot, sources) = Self.continueWatching(
-                        from: visible, tracksProgress: library.tracksEpisodeProgress,
-                        preservingOrderOf: previousRows.map(\.id)
+                        from: visible, tracksProgress: library.tracksEpisodeProgress
                     )
                     snapshots.continueWatching = snapshot
                     if canPrepareArtwork { artwork.formUnion(sources) }
                 }
                 let shelf: ShelfWidgetProjection? =
-                    if !progressOnly, libraryKinds.contains(.fromYourShelf) {
+                    if libraryKinds.contains(.fromYourShelf) {
                         ShelfWidgetProjection(entries: visible, categories: library.categories)
                     } else {
                         nil
@@ -149,14 +143,9 @@
         }
 
         static func continueWatching(
-            from entries: [AnimeEntry], tracksProgress: Bool, preservingOrderOf previousIDs: [String] = []
+            from entries: [AnimeEntry], tracksProgress: Bool
         ) -> (ContinueWatchingSnapshot, Set<TMDbImage>) {
-            // A widget's increment keeps the visible rows in their seats, including the hero poster.
-            let positions = Dictionary(previousIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
             let watching = entries.filter { $0.watchStatus == .watching }.sorted {
-                let leftPosition = positions[$0.libraryIdentity.rawID] ?? Int.max
-                let rightPosition = positions[$1.libraryIdentity.rawID] ?? Int.max
-                if leftPosition != rightPosition { return leftPosition < rightPosition }
                 let left = $0.trackingUpdatedAt ?? .distantPast
                 let right = $1.trackingUpdatedAt ?? .distantPast
                 if left != right { return left > right }
@@ -179,7 +168,7 @@
             return (ContinueWatchingSnapshot(rows: rows), sources)
         }
 
-        static func currentProgress(for entry: AnimeEntry) -> AnimeEntryEpisodeProgressSummary? {
+        private static func currentProgress(for entry: AnimeEntry) -> AnimeEntryEpisodeProgressSummary? {
             entry.latestEpisodeProgressSummary
                 ?? entry.episodeProgressSeasonOptions.first.map { entry.episodeProgressSummary(forSeason: $0) }
         }

@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@" : {
+
+    },
     "%@ · %@" : {
       "comment" : "Inline Lock Screen widget. The first placeholder is the airtime or date. The second is the series title.",
       "localizations" : {
@@ -62,38 +65,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提灯森林"
-          }
-        }
-      }
-    },
-    "Add One Episode" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "視聴済みエピソードを1話追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标记又看了1集"
-          }
-        }
-      }
-    },
-    "Add one episode to %@, season %lld" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@、シーズン%2$lldの視聴済みエピソードを1話追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将%1$@第%2$lld季的观看进度增加1集"
           }
         }
       }
@@ -194,6 +165,22 @@
         }
       }
     },
+    "Edit Widget to change filters" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ウィジェットを編集」で条件を変更"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「编辑小组件」中更改筛选条件"
+          }
+        }
+      }
+    },
     "EP %lld" : {
       "localizations" : {
         "ja" : {
@@ -226,22 +213,6 @@
         }
       }
     },
-    "Edit Widget to change filters" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「ウィジェットを編集」で条件を変更"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在「编辑小组件」中更改筛选条件"
-          }
-        }
-      }
-    },
     "Episode %lld" : {
       "localizations" : {
         "ja" : {
@@ -270,22 +241,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第%lld集·%@"
-          }
-        }
-      }
-    },
-    "Episode Number" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エピソード番号"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "集数编号"
           }
         }
       }
@@ -338,22 +293,6 @@
         }
       }
     },
-    "Library Entry" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブラリ項目"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收藏条目"
-          }
-        }
-      }
-    },
     "Library unavailable" : {
       "localizations" : {
         "ja" : {
@@ -387,6 +326,7 @@
       }
     },
     "No shows in progress." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -419,6 +359,7 @@
       }
     },
     "No titles match your filters." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -435,6 +376,7 @@
       }
     },
     "No tracked airing shows" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -467,6 +409,7 @@
       }
     },
     "No upcoming airings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -499,6 +442,7 @@
       }
     },
     "Nothing scheduled in the known range" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -531,6 +475,7 @@
       }
     },
     "Open AniShelf to load your airing schedule." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -750,22 +695,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第%1$lld季·第%2$lld集／共%3$lld集"
-          }
-        }
-      }
-    },
-    "Season Number" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シーズン番号"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "季度编号"
           }
         }
       }
@@ -1011,6 +940,7 @@
       }
     },
     "Update in AniShelf" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

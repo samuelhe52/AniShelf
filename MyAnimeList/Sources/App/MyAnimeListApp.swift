@@ -87,11 +87,6 @@ struct MyAnimeListApp: App {
             allowsCloudSync: !startup.isLibraryFixture
         )
         #if os(iOS)
-            WidgetIntentActions.recordEpisode = { [libraryStore, recoveryActivityGate] entryID, season, episode in
-                guard recoveryActivityGate.allowsLibraryActivity, !isSimulatedStartup else { return }
-                try libraryStore.recordWidgetEpisode(entryID: entryID, season: season, episode: episode)
-                await LibraryWidgetPublisher.shared.publishAfterProgressIntent(libraryStore)
-            }
             if !startup.isLibraryFixture && !isSimulatedStartup {
                 AiringTimelineStore.shared.publishUpNext = { [weak libraryStore] content, query in
                     guard let libraryStore else { return }

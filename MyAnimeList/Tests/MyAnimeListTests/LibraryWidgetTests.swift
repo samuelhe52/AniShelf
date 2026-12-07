@@ -401,7 +401,7 @@ struct LibraryWidgetTests {
             #expect(snapshot.pool(for: .all)?.picks.first?.releaseYear == 2026)
         }
 
-        @MainActor @Test func progressOnlyRevisionRejectsOlderProgressAndLeavesShelfWritable() async throws {
+        @MainActor @Test func newerContinueWatchingRevisionWinsAndLeavesShelfWritable() async throws {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
             let files = WidgetSnapshotFiles(directory: directory)
@@ -423,7 +423,7 @@ struct LibraryWidgetTests {
                 ])
             }
 
-            // A +1 publication arrives before an older full projection waiting to publish.
+            // A newer Continue Watching publication arrives before an older full projection.
             await publisher.publish(
                 .init(continueWatching: progress(1)), sources: [], files: files,
                 library: .init(
@@ -451,46 +451,6 @@ struct LibraryWidgetTests {
             )
             #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.progress?.watched == 1)
             #expect(FromYourShelfSnapshot.read(from: files)?.pool(for: .all)?.picks.first?.title == "New title")
-        }
-
-        @MainActor @Test func widgetEpisodeSaveEnqueuesProgressAndRejectsDisabledStaleOrPastLimitActions() throws {
-            let name = UUID().uuidString
-            let defaults = try #require(UserDefaults(suiteName: name))
-            defer { defaults.removePersistentDomain(forName: name) }
-            let store = LibraryStore(
-                dataProvider: DataProvider(inMemory: true), preferences: LibraryPreferences(defaults: defaults)
-            )
-            let entry = AnimeEntry(
-                name: "Series", type: .series, tmdbID: 42,
-                detail: AnimeEntryDetail(
-                    language: "en", title: "Series",
-                    seasons: [.init(id: 1, seasonNumber: 1, title: "Season 1", episodeCount: 2)])
-            )
-            entry.watchStatus = .watching
-            store.repository.insert(entry)
-            try store.repository.save()
-            try store.refreshLibrary()
-            try store.syncChangeRecorder.dirtyQueueStore.replaceEntries([])
-            let id = entry.libraryIdentity.rawID
-
-            defaults.set(false, forKey: .episodeProgressTrackingEnabled)
-            try store.recordWidgetEpisode(entryID: id, season: 1, episode: 1)
-            #expect(entry.episodeProgressSummary(forSeason: 1).watchedThroughEpisode == 0)
-            #expect(store.syncChangeRecorder.dirtyQueueStore.load().entries.isEmpty)
-
-            defaults.set(true, forKey: .episodeProgressTrackingEnabled)
-            try store.recordWidgetEpisode(entryID: id, season: 1, episode: 1)
-            #expect(entry.episodeProgressSummary(forSeason: 1).watchedThroughEpisode == 1)
-            #expect(store.syncChangeRecorder.dirtyQueueStore.load().entries.map(\.identity) == [entry.libraryIdentity])
-
-            let clock = entry.trackingUpdatedAt
-            try store.recordWidgetEpisode(entryID: id, season: 1, episode: 1)
-            try store.recordWidgetEpisode(entryID: id, season: 1, episode: 3)
-            #expect(entry.trackingUpdatedAt == clock)
-            try store.recordWidgetEpisode(entryID: id, season: 1, episode: 2)
-            try store.recordWidgetEpisode(entryID: id, season: 1, episode: 3)
-            #expect(entry.episodeProgressSummary(forSeason: 1).watchedThroughEpisode == 2)
-            #expect(entry.watchStatus == .watching)
         }
 
         @MainActor @Test func trackingPreferenceOmitsProgressAndAirDaysWithoutDroppingTheTitle() throws {
@@ -546,36 +506,6 @@ struct LibraryWidgetTests {
             #expect(series.latestEpisodeProgressSummary?.watchedThroughEpisode == 4)
         }
 
-        @MainActor @Test func widgetIncrementPreservesVisibleRowsAndTheirPosterAssignments() throws {
-            let first = AnimeEntry(
-                name: "First", type: .season(seasonNumber: 1, parentSeriesID: 42), posterPath: "/first.jpg", tmdbID: 43
-            )
-            let second = AnimeEntry(
-                name: "Second", type: .season(seasonNumber: 1, parentSeriesID: 44), posterPath: "/second.jpg",
-                tmdbID: 45
-            )
-            first.watchStatus = .watching
-            second.watchStatus = .watching
-            let now = Date.now
-            first.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 2, at: now)
-            second.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 1, at: now.addingTimeInterval(-60))
-            let entries = [first, second]
-            let before = LibraryWidgetPublisher.continueWatching(from: entries, tracksProgress: true).0
-            #expect(before.rows.map(\.id) == [first.libraryIdentity.rawID, second.libraryIdentity.rawID])
-            #expect(before.rows.first?.poster != nil)
-
-            second.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 2, at: now.addingTimeInterval(60))
-            let after = LibraryWidgetPublisher.continueWatching(
-                from: entries, tracksProgress: true, preservingOrderOf: before.rows.map(\.id)
-            ).0
-            #expect(after.rows.map(\.id) == before.rows.map(\.id))
-            #expect(after.rows.map(\.poster) == before.rows.map(\.poster))
-            #expect(after.rows.last?.progress?.watched == 2)
-            #expect(
-                LibraryWidgetPublisher.continueWatching(from: entries, tracksProgress: true).0.rows.first?.id
-                    == second.libraryIdentity.rawID
-            )
-        }
     #endif
 
     @Test func behindChangesAtLocalDayBoundariesWithoutRepublishing() throws {

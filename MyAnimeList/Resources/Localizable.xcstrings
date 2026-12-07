@@ -17,6 +17,54 @@
         }
       }
     },
+    "…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…"
+          }
+        }
+      }
+    },
+    "“%@”" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”"
+          }
+        }
+      }
+    },
+    "* For security reasons, your TMDb API Key will not be exported." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "* セキュリティのため、TMDb APIキーはエクスポートされません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "* 出于安全考虑，你的TMDb API密钥不会被导出。"
+          }
+        }
+      }
+    },
     "#%lld" : {
       "localizations" : {
         "ja" : {
@@ -35,6 +83,22 @@
     },
     "%@" : {
       "shouldTranslate" : false
+    },
+    "%@ · %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        }
+      }
     },
     "%@ %@" : {
       "localizations" : {
@@ -175,22 +239,6 @@
         }
       }
     },
-    "%@ · %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %@"
-          }
-        }
-      }
-    },
     "%@, times rewatched: %lld" : {
       "comment" : "Accessibility label for a combined library status and completed rewatch count badge.",
       "localizations" : {
@@ -208,22 +256,6 @@
         }
       }
     },
-    "%@/5" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@/5"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@/5"
-          }
-        }
-      }
-    },
     "%@: " : {
       "comment" : "Label before the matched text in a library search result",
       "localizations" : {
@@ -237,6 +269,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@："
+          }
+        }
+      }
+    },
+    "%@/5" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/5"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/5"
           }
         }
       }
@@ -306,6 +354,22 @@
         }
       }
     },
+    "%lld anime" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld作品"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld部动画"
+          }
+        }
+      }
+    },
     "%lld Anime" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -335,54 +399,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld个分组"
-          }
-        }
-      }
-    },
-    "%lld Filters" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld条件"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld条件"
-          }
-        }
-      }
-    },
-    "%lld Selected" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld件選択中"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已选择%lld部"
-          }
-        }
-      }
-    },
-    "%lld anime" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld作品"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld部动画"
           }
         }
       }
@@ -549,6 +565,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld集"
+          }
+        }
+      }
+    },
+    "%lld Filters" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld条件"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld条件"
           }
         }
       }
@@ -749,6 +781,22 @@
         }
       }
     },
+    "%lld Selected" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件選択中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选择%lld部"
+          }
+        }
+      }
+    },
     "%lld selected anime will be added to it." : {
       "localizations" : {
         "ja" : {
@@ -855,18 +903,18 @@
         }
       }
     },
-    "* For security reasons, your TMDb API Key will not be exported." : {
+    "•" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "* セキュリティのため、TMDb APIキーはエクスポートされません。"
+            "value" : "•"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "* 出于安全考虑，你的TMDb API密钥不会被导出。"
+            "value" : "•"
           }
         }
       }
@@ -919,38 +967,6 @@
         }
       }
     },
-    "15 minutes after" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15分後"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "延后15分钟"
-          }
-        }
-      }
-    },
-    "15 minutes before" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15分前"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "提前15分钟"
-          }
-        }
-      }
-    },
     "2. Choose AniShelf" : {
       "localizations" : {
         "ja" : {
@@ -963,38 +979,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "2. 选择AniShelf"
-          }
-        }
-      }
-    },
-    "30 minutes after" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "30分後"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "延后30分钟"
-          }
-        }
-      }
-    },
-    "30 minutes before" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "30分前"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "提前30分钟"
           }
         }
       }
@@ -1027,6 +1011,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提前5分钟"
+          }
+        }
+      }
+    },
+    "15 minutes after" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15分後"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延后15分钟"
+          }
+        }
+      }
+    },
+    "15 minutes before" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15分前"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前15分钟"
+          }
+        }
+      }
+    },
+    "30 minutes after" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30分後"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延后30分钟"
+          }
+        }
+      }
+    },
+    "30 minutes before" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30分前"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前30分钟"
           }
         }
       }
@@ -1111,22 +1159,6 @@
         }
       }
     },
-    "API Key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "APIキー"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "API密钥"
-          }
-        }
-      }
-    },
     "About AniShelf" : {
       "localizations" : {
         "ja" : {
@@ -1187,86 +1219,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将%lld部动画加入"
-          }
-        }
-      }
-    },
-    "Add API Key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "APIキーを追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加API密钥"
-          }
-        }
-      }
-    },
-    "Add Anime…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アニメを追加…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加动画…"
-          }
-        }
-      }
-    },
-    "Add Key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーを追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加密钥"
-          }
-        }
-      }
-    },
-    "Add Note" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートを追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加笔记"
-          }
-        }
-      }
-    },
-    "Add One Episode" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "視聴済みエピソードを1話追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标记又看了1集"
           }
         }
       }
@@ -1335,6 +1287,70 @@
         }
       }
     },
+    "Add Anime…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アニメを追加…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加动画…"
+          }
+        }
+      }
+    },
+    "Add API Key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APIキーを追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加API密钥"
+          }
+        }
+      }
+    },
+    "Add Key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加密钥"
+          }
+        }
+      }
+    },
+    "Add Note" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノートを追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加笔记"
+          }
+        }
+      }
+    },
     "Add notes for individual episodes. Existing notes are kept under Overall." : {
       "localizations" : {
         "ja" : {
@@ -1399,18 +1415,18 @@
         }
       }
     },
-    "Added TV anime / movie filtering." : {
+    "Added a dark app icon on macOS and improved responsiveness when selecting library entries and viewing details." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新しいTVアニメと映画のフィルター機能を追加しました。"
+            "value" : "macOSにダークモード用のアプリアイコンを追加し、ライブラリでの選択と詳細画面の応答性を改善しました。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新增TV动画与电影筛选功能"
+            "value" : "macOS新增深色应用图标，同时优化资料库选择和详情页的响应速度。"
           }
         }
       }
@@ -1443,38 +1459,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增Mac屏幕保护程序，内置多种风格，支持自定义排版。"
-          }
-        }
-      }
-    },
-    "Added a Settings option to cache large Gallery posters (off by default)." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "大きなギャラリーポスターをキャッシュする設定を追加しました（デフォルトではオフ）。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增缓存大尺寸图库海报的设置选项（默认关闭）。"
-          }
-        }
-      }
-    },
-    "Added a dark app icon on macOS and improved responsiveness when selecting library entries and viewing details." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOSにダークモード用のアプリアイコンを追加し、ライブラリでの選択と詳細画面の応答性を改善しました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS新增深色应用图标，同时优化资料库选择和详情页的响应速度。"
           }
         }
       }
@@ -1523,6 +1507,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增了单击打开详情页的设置选项。"
+          }
+        }
+      }
+    },
+    "Added a Settings option to cache large Gallery posters (off by default)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きなギャラリーポスターをキャッシュする設定を追加しました（デフォルトではオフ）。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增缓存大尺寸图库海报的设置选项（默认关闭）。"
           }
         }
       }
@@ -1703,6 +1703,22 @@
         }
       }
     },
+    "Added TV anime / movie filtering." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいTVアニメと映画のフィルター機能を追加しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增TV动画与电影筛选功能"
+          }
+        }
+      }
+    },
     "Added website and privacy policy links to the About page in Settings." : {
       "localizations" : {
         "ja" : {
@@ -1863,22 +1879,6 @@
         }
       }
     },
-    "Airtime Unavailable" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "放送時刻を取得できません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无可用播出时间"
-          }
-        }
-      }
-    },
     "Airtime reminders are now more accurate overall." : {
       "localizations" : {
         "ja" : {
@@ -1891,6 +1891,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播出时间提醒现在整体更加准确。"
+          }
+        }
+      }
+    },
+    "Airtime Unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送時刻を取得できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无可用播出时间"
           }
         }
       }
@@ -2105,6 +2121,54 @@
         }
       }
     },
+    "Anime" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アニメ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动画"
+          }
+        }
+      }
+    },
+    "Anime Info Language" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アニメ情報の言語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动画信息语言"
+          }
+        }
+      }
+    },
+    "Anime Multi-selection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アニメ複数選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动画多选"
+          }
+        }
+      }
+    },
     "AniShelf" : {
       "localizations" : {
         "ja" : {
@@ -2117,70 +2181,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AniShelf"
-          }
-        }
-      }
-    },
-    "AniShelf Library" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AniShelfライブラリ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AniShelf资料库"
-          }
-        }
-      }
-    },
-    "AniShelf Screen" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AniShelfの画面"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AniShelf页面"
-          }
-        }
-      }
-    },
-    "AniShelf Title" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AniShelfのタイトル"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AniShelf标题"
-          }
-        }
-      }
-    },
-    "AniShelf Website" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AniShelf公式サイト"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AniShelf官方网站"
           }
         }
       }
@@ -2282,6 +2282,7 @@
       }
     },
     "AniShelf did not check this model. It must support structured output, or every request fails. Some models are slower, cost more, or answer less accurately. Use Test to check it." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -2357,6 +2358,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AniShelf会将你的%@密钥保存在此设备的钥匙串中，不会同步。"
+          }
+        }
+      }
+    },
+    "AniShelf Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfライブラリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelf资料库"
           }
         }
       }
@@ -2441,6 +2458,22 @@
         }
       }
     },
+    "AniShelf Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfの画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelf页面"
+          }
+        }
+      }
+    },
     "AniShelf stopped updating the screen saver and deleted its artwork. To finish, click Screen Saver… in Wallpaper settings, Control-click AniShelf, then choose Delete “AniShelf”." : {
       "localizations" : {
         "ja" : {
@@ -2457,6 +2490,22 @@
         }
       }
     },
+    "AniShelf Title" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfのタイトル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelf标题"
+          }
+        }
+      }
+    },
     "AniShelf was unable to open your database because it is corrupted or unreadable." : {
       "localizations" : {
         "ja" : {
@@ -2469,6 +2518,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "由于数据库已损坏或无法读取，AniShelf无法打开它。"
+          }
+        }
+      }
+    },
+    "AniShelf Website" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelf公式サイト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelf官方网站"
           }
         }
       }
@@ -2521,54 +2586,6 @@
         }
       }
     },
-    "Anime" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アニメ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "动画"
-          }
-        }
-      }
-    },
-    "Anime Info Language" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アニメ情報の言語"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "动画信息语言"
-          }
-        }
-      }
-    },
-    "Anime Multi-selection" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アニメ複数選択"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "动画多选"
-          }
-        }
-      }
-    },
     "Another duplicate repair is still in progress. Try again when it finishes." : {
       "localizations" : {
         "ja" : {
@@ -2601,6 +2618,38 @@
         }
       }
     },
+    "API Key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APIキー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API密钥"
+          }
+        }
+      }
+    },
+    "App backups keep AniShelf data and settings for restore. Library exports create user-facing files in standard formats." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリバックアップは復元用にAniShelfのデータと設定を保存します。ライブラリエクスポートは標準形式のファイルを作成します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用备份会保存AniShelf数据和设置，以便日后恢复。资料库导出会生成标准格式文件。"
+          }
+        }
+      }
+    },
     "App Info" : {
       "localizations" : {
         "ja" : {
@@ -2629,22 +2678,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App版本"
-          }
-        }
-      }
-    },
-    "App backups keep AniShelf data and settings for restore. Library exports create user-facing files in standard formats." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリバックアップは復元用にAniShelfのデータと設定を保存します。ライブラリエクスポートは標準形式のファイルを作成します。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "应用备份会保存AniShelf数据和设置，以便日后恢复。资料库导出会生成标准格式文件。"
           }
         }
       }
@@ -2953,22 +2986,6 @@
         }
       }
     },
-    "Batch Results" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一括検索結果"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "批量搜索结果"
-          }
-        }
-      }
-    },
     "Batch add replaces the current TMDb search view until you go back." : {
       "localizations" : {
         "ja" : {
@@ -2997,6 +3014,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "批量输入格式"
+          }
+        }
+      }
+    },
+    "Batch Results" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一括検索結果"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "批量搜索结果"
           }
         }
       }
@@ -3045,6 +3078,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播出前"
+          }
+        }
+      }
+    },
+    "bilibili" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビリビリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哔哩哔哩"
           }
         }
       }
@@ -3516,22 +3565,6 @@
         }
       }
     },
-    "Check Metadata Cache Size" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キャッシュサイズ確認"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看缓存大小"
-          }
-        }
-      }
-    },
     "Check if Use TMDb Proxy is turned off in Settings." : {
       "localizations" : {
         "ja" : {
@@ -3544,6 +3577,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "检查一下设置里的“使用TMDb代理”是不是已经关闭。"
+          }
+        }
+      }
+    },
+    "Check Metadata Cache Size" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッシュサイズ確認"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看缓存大小"
           }
         }
       }
@@ -3612,22 +3661,6 @@
         }
       }
     },
-    "Checking TMDb API key…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb APIキーを確認中…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在验证TMDb API密钥…"
-          }
-        }
-      }
-    },
     "Checking key…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3641,6 +3674,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在验证密钥…"
+          }
+        }
+      }
+    },
+    "Checking TMDb API key…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb APIキーを確認中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在验证TMDb API密钥…"
           }
         }
       }
@@ -3694,54 +3743,6 @@
         }
       }
     },
-    "Choose Another Name" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "別の名前を入力してください"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请换一个名称"
-          }
-        }
-      }
-    },
-    "Choose Episode" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エピソードを選択"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择分集"
-          }
-        }
-      }
-    },
-    "Choose Languages" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "言語を選択"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择语言"
-          }
-        }
-      }
-    },
     "Choose a category when adding anime, and set a default category." : {
       "localizations" : {
         "ja" : {
@@ -3786,6 +3787,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择要保留的动画"
+          }
+        }
+      }
+    },
+    "Choose Another Name" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の名前を入力してください"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请换一个名称"
+          }
+        }
+      }
+    },
+    "Choose Episode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エピソードを選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择分集"
+          }
+        }
+      }
+    },
+    "Choose Languages" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語を選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择语言"
           }
         }
       }
@@ -4420,6 +4469,22 @@
         }
       }
     },
+    "Could not be checked" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能检查"
+          }
+        }
+      }
+    },
     "Could Not Create the Category" : {
       "localizations" : {
         "ja" : {
@@ -4452,54 +4517,6 @@
         }
       }
     },
-    "Could Not Remove the Key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーを削除できませんでした"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法移除密钥"
-          }
-        }
-      }
-    },
-    "Could Not Save the Key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーを保存できませんでした"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法保存密钥"
-          }
-        }
-      }
-    },
-    "Could not be checked" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認できませんでした"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未能检查"
-          }
-        }
-      }
-    },
     "Could not reach the provider. Check your connection." : {
       "localizations" : {
         "ja" : {
@@ -4512,6 +4529,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法连接到服务商。请检查网络连接。"
+          }
+        }
+      }
+    },
+    "Could Not Remove the Key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを削除できませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移除密钥"
           }
         }
       }
@@ -4532,34 +4565,18 @@
         }
       }
     },
-    "Couldn't load details" : {
+    "Could Not Save the Key" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "詳細を読み込めませんでした"
+            "value" : "キーを保存できませんでした"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法加载详情"
-          }
-        }
-      }
-    },
-    "Couldn't save the API key. Try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "APIキーを保存できませんでした。もう一度お試しください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法保存API密钥，请重试。"
+            "value" : "无法保存密钥"
           }
         }
       }
@@ -4612,6 +4629,22 @@
         }
       }
     },
+    "Couldn't load details" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細を読み込めませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法加载详情"
+          }
+        }
+      }
+    },
     "Couldn’t Open Screen Saver" : {
       "localizations" : {
         "ja" : {
@@ -4660,6 +4693,22 @@
         }
       }
     },
+    "Couldn't save the API key. Try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APIキーを保存できませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存API密钥，请重试。"
+          }
+        }
+      }
+    },
     "Couldn’t update screen saver artwork." : {
       "localizations" : {
         "ja" : {
@@ -4693,6 +4742,7 @@
       }
     },
     "Cover Fusion" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4709,6 +4759,7 @@
       }
     },
     "Cover Wall" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4740,22 +4791,6 @@
         }
       }
     },
-    "Create Category" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カテゴリを作成"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建分类"
-          }
-        }
-      }
-    },
     "Create an account or log in first." : {
       "localizations" : {
         "ja" : {
@@ -4768,6 +4803,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先创建账号或登录。"
+          }
+        }
+      }
+    },
+    "Create Category" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カテゴリを作成"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建分类"
           }
         }
       }
@@ -4852,22 +4903,6 @@
         }
       }
     },
-    "Customize" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カスタマイズ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自定义"
-          }
-        }
-      }
-    },
     "Custom…" : {
       "localizations" : {
         "ja" : {
@@ -4880,6 +4915,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自定义…"
+          }
+        }
+      }
+    },
+    "Customize" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタマイズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义"
           }
         }
       }
@@ -5162,6 +5213,22 @@
         }
       }
     },
+    "Delete “%@”?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を削除しますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除“%@”？"
+          }
+        }
+      }
+    },
     "Delete All Animes" : {
       "localizations" : {
         "ja" : {
@@ -5174,6 +5241,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除所有动画"
+          }
+        }
+      }
+    },
+    "Delete all animes?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのアニメを削除しますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除所有动画？"
           }
         }
       }
@@ -5258,34 +5341,18 @@
         }
       }
     },
-    "Delete all animes?" : {
+    "Delete…" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべてのアニメを削除しますか？"
+            "value" : "削除…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除所有动画？"
-          }
-        }
-      }
-    },
-    "Delete “%@”?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」を削除しますか？"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除“%@”？"
+            "value" : "删除…"
           }
         }
       }
@@ -5305,22 +5372,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已删除的分类"
-          }
-        }
-      }
-    },
-    "Delete…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除…"
           }
         }
       }
@@ -5485,6 +5536,23 @@
         }
       }
     },
+    "Discard all changes?" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更を取り消す？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放弃所有修改？"
+          }
+        }
+      }
+    },
     "Discard Changes" : {
       "localizations" : {
         "ja" : {
@@ -5513,23 +5581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从iCloud删除此条目？"
-          }
-        }
-      }
-    },
-    "Discard all changes?" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変更を取り消す？"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "放弃所有修改？"
           }
         }
       }
@@ -5637,22 +5688,6 @@
         }
       }
     },
-    "Duplicate Anime Found" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブラリに重複したアニメがあります"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "资料库中发现重复动画"
-          }
-        }
-      }
-    },
     "Duplicate anime %lld of %lld" : {
       "localizations" : {
         "ja" : {
@@ -5665,6 +5700,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重复动画组%1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "Duplicate Anime Found" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリに重複したアニメがあります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资料库中发现重复动画"
           }
         }
       }
@@ -5765,22 +5816,6 @@
         }
       }
     },
-    "Editorial Cover" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "雑誌の表紙"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "杂志封面"
-          }
-        }
-      }
-    },
     "Edit…" : {
       "localizations" : {
         "ja" : {
@@ -5793,6 +5828,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑…"
+          }
+        }
+      }
+    },
+    "Editorial Cover" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雑誌の表紙"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "杂志封面"
           }
         }
       }
@@ -5879,22 +5930,6 @@
         }
       }
     },
-    "Enter Batch Add?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一括追加に切り替えますか？"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要进入批量添加吗？"
-          }
-        }
-      }
-    },
     "Enter a title to search TVMaze." : {
       "localizations" : {
         "ja" : {
@@ -5907,6 +5942,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入标题以搜索TVMaze。"
+          }
+        }
+      }
+    },
+    "Enter Batch Add?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一括追加に切り替えますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要进入批量添加吗？"
           }
         }
       }
@@ -5927,22 +5978,6 @@
         }
       }
     },
-    "Entries TMDb no longer lists can be discarded from iCloud. Others retry automatically." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbに掲載されなくなった項目はiCloudから削除できます。その他の項目は自動的に再試行されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb上已不存在的条目可以从iCloud删除。其他条目会自动重试。"
-          }
-        }
-      }
-    },
     "Entries needing retry" : {
       "localizations" : {
         "ja" : {
@@ -5959,7 +5994,24 @@
         }
       }
     },
+    "Entries TMDb no longer lists can be discarded from iCloud. Others retry automatically." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbに掲載されなくなった項目はiCloudから削除できます。その他の項目は自動的に再試行されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb上已不存在的条目可以从iCloud删除。其他条目会自动重试。"
+          }
+        }
+      }
+    },
     "Entries with Dates" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6126,22 +6178,6 @@
         }
       }
     },
-    "Episode Number" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エピソード番号"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "集数编号"
-          }
-        }
-      }
-    },
     "Episode Progress" : {
       "localizations" : {
         "ja" : {
@@ -6190,22 +6226,6 @@
         }
       }
     },
-    "Error Loading Posters" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ポスターの読み込み中にエラーが発生しました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加载海报出错"
-          }
-        }
-      }
-    },
     "Error exporting library" : {
       "localizations" : {
         "ja" : {
@@ -6218,6 +6238,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导出资料库时出错"
+          }
+        }
+      }
+    },
+    "Error Loading Posters" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポスターの読み込み中にエラーが発生しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加载海报出错"
           }
         }
       }
@@ -6383,6 +6419,22 @@
         }
       }
     },
+    "Export as" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "形式を選んで書き出し"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出为"
+          }
+        }
+      }
+    },
     "Export Diagnostic" : {
       "localizations" : {
         "ja" : {
@@ -6427,22 +6479,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导出尺寸"
-          }
-        }
-      }
-    },
-    "Export as" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "形式を選んで書き出し"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出为"
           }
         }
       }
@@ -7201,6 +7237,7 @@
       }
     },
     "Flip Wall" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7411,22 +7448,6 @@
         }
       }
     },
-    "GPT‑6 Luna is recommended. Always review results before creating a category." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GPT‑6 Lunaをおすすめします。カテゴリを作成する前に、必ず結果を確認してください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推荐使用GPT‑6 Luna。创建分类前请务必检查结果。"
-          }
-        }
-      }
-    },
     "Gallery" : {
       "localizations" : {
         "ja" : {
@@ -7557,6 +7578,22 @@
         }
       }
     },
+    "GPT‑6 Luna is recommended. Always review results before creating a category." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPT‑6 Lunaをおすすめします。カテゴリを作成する前に、必ず結果を確認してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推荐使用GPT‑6 Luna。创建分类前请务必检查结果。"
+          }
+        }
+      }
+    },
     "Grid" : {
       "localizations" : {
         "ja" : {
@@ -7569,22 +7606,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网格"
-          }
-        }
-      }
-    },
-    "Group By" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "グループ化"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分组方式"
           }
         }
       }
@@ -7605,18 +7626,18 @@
         }
       }
     },
-    "HEIC" : {
+    "Group By" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "HEIC"
+            "value" : "グループ化"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "HEIC"
+            "value" : "分组方式"
           }
         }
       }
@@ -7633,6 +7654,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有笔记"
+          }
+        }
+      }
+    },
+    "HEIC" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEIC"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEIC"
           }
         }
       }
@@ -7717,22 +7754,6 @@
         }
       }
     },
-    "Hold Duration" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止時間"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停留时长"
-          }
-        }
-      }
-    },
     "Hold and drag to reorder." : {
       "localizations" : {
         "ja" : {
@@ -7751,6 +7772,22 @@
     },
     "Hold deletions until Retry" : {
       "shouldTranslate" : false
+    },
+    "Hold Duration" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止時間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停留时长"
+          }
+        }
+      }
     },
     "Homepage" : {
       "localizations" : {
@@ -7783,6 +7820,157 @@
           }
         }
       }
+    },
+    "iCloud Data Deleted" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudデータ削除済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud数据已删除"
+          }
+        }
+      }
+    },
+    "iCloud data was deleted in iCloud settings. Upload stays blocked while failures are injected." : {
+      "shouldTranslate" : false
+    },
+    "iCloud didn't accept these changes. They stay saved on this device, and AniShelf tries uploading them again on later syncs." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudがこれらの変更を受け付けませんでした。変更はこのデバイスに保存されたままで、AniShelfは以降の同期で再度アップロードを試みます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud未接受这些更改。它们仍保存在此设备上，AniShelf会在之后的同步中再次尝试上传。"
+          }
+        }
+      }
+    },
+    "iCloud has not confirmed the deletion. Retry to finish discarding this entry." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudで削除が確認されていません。再試行して、この項目の削除を完了してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud尚未确认删除。请重试以完成此条目的删除。"
+          }
+        }
+      }
+    },
+    "iCloud is restricted for this account." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアカウントではiCloudが制限されています。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此账户的iCloud受到限制。"
+          }
+        }
+      }
+    },
+    "iCloud Library Sync" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudライブラリ同期"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud资料库同步"
+          }
+        }
+      }
+    },
+    "iCloud Off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudがオフ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud已关闭"
+          }
+        }
+      }
+    },
+    "iCloud storage is full. Free up space or upgrade your iCloud storage, then retry sync." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudのストレージがいっぱいです。空き容量を増やすかストレージプランをアップグレードしてから、同期を再試行してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud储存空间已满。请释放空间或升级储存空间方案，然后重试同步。"
+          }
+        }
+      }
+    },
+    "iCloud Sync" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud同期"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud同步"
+          }
+        }
+      }
+    },
+    "iCloud Sync isn't available in this build." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビルドではiCloud同期を利用できません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本无法使用iCloud同步。"
+          }
+        }
+      }
+    },
+    "iCloud Sync Preview" : {
+      "shouldTranslate" : false
     },
     "If you use a VPN or another network proxy, turning off Use TMDb Proxy in Settings may help." : {
       "localizations" : {
@@ -7844,38 +8032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新App后，现在可以显示一次重要版本说明。"
-          }
-        }
-      }
-    },
-    "Improved List view performance for large libraries, category switching, poster loading, and Batch Add." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "大規模なライブラリでのリスト表示のパフォーマンスを改善し、カテゴリの切り替え、ポスターの読み込み、一括追加を最適化しました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改善大型资料库下列表视图的性能；优化分类切换、海报加载及批量添加体验。"
-          }
-        }
-      }
-    },
-    "Improved TMDb API key handling at launch to avoid unnecessary setup prompts." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "起動時のTMDb APIキーの処理を改善し、不必要な設定画面が表示されないようにしました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改进了启动时的TMDb API密钥处理，避免出现不必要的设置提示。"
           }
         }
       }
@@ -7976,6 +8132,22 @@
         }
       }
     },
+    "Improved List view performance for large libraries, category switching, poster loading, and Batch Add." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大規模なライブラリでのリスト表示のパフォーマンスを改善し、カテゴリの切り替え、ポスターの読み込み、一括追加を最適化しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改善大型资料库下列表视图的性能；优化分类切换、海报加载及批量添加体验。"
+          }
+        }
+      }
+    },
     "Improved the rating UI." : {
       "localizations" : {
         "ja" : {
@@ -7988,6 +8160,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改善了评分UI。"
+          }
+        }
+      }
+    },
+    "Improved TMDb API key handling at launch to avoid unnecessary setup prompts." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起動時のTMDb APIキーの処理を改善し、不必要な設定画面が表示されないようにしました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改进了启动时的TMDb API密钥处理，避免出现不必要的设置提示。"
           }
         }
       }
@@ -8136,6 +8324,38 @@
         }
       }
     },
+    "iOS could not schedule every reminder. AniShelf kept the reminders for the nearest airtimes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOSですべてのリマインダーを設定できなかったため、AniShelfは放送時刻が近いリマインダーを保持しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS无法安排所有提醒。AniShelf已保留播出时间最近的提醒。"
+          }
+        }
+      }
+    },
+    "iOS rejected one or more reminders. Existing reminders were restored when possible." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOSが一部のリマインダーを拒否しました。可能な場合は既存のリマインダーを復元しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS拒绝了一个或多个提醒。AniShelf已尽可能恢复原有提醒。"
+          }
+        }
+      }
+    },
     "Is this the same anime? AniShelf uses TVMaze to retrieve broadcast times." : {
       "localizations" : {
         "ja" : {
@@ -8148,38 +8368,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这是同一部动画吗？AniShelf会通过TVMaze获取播出时间。"
-          }
-        }
-      }
-    },
-    "JPEG" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JPEG"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JPEG"
-          }
-        }
-      }
-    },
-    "JSON (.json)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JSON (.json)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JSON (.json)"
           }
         }
       }
@@ -8217,6 +8405,38 @@
         }
       }
     },
+    "JPEG" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEG"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEG"
+          }
+        }
+      }
+    },
+    "JSON (.json)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON (.json)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON (.json)"
+          }
+        }
+      }
+    },
     "Jumps to the episodes section." : {
       "localizations" : {
         "ja" : {
@@ -8248,6 +8468,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保留 #%lld"
+          }
+        }
+      }
+    },
+    "Keep category tabs below the navigation bar in List and Grid views." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスト表示とグリッド表示で、ナビゲーションバーの下にカテゴリタブを固定表示します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在列表和网格视图中，将分类标签固定在导航栏下方。"
           }
         }
       }
@@ -8296,22 +8532,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保留提醒"
-          }
-        }
-      }
-    },
-    "Keep category tabs below the navigation bar in List and Grid views." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リスト表示とグリッド表示で、ナビゲーションバーの下にカテゴリタブを固定表示します。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在列表和网格视图中，将分类标签固定在导航栏下方。"
           }
         }
       }
@@ -8592,18 +8812,18 @@
         }
       }
     },
-    "Library Entry" : {
+    "Library overview now supports tap-to-toggle watched time, planned time, and total time." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ライブラリ項目"
+            "value" : "ライブラリ概要画面で、視聴済み時間・視聴予定時間・合計時間をタップで切り替えられるようになりました。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收藏条目"
+            "value" : "资料库总览界面现在支持点击切换已看时长、想看时长与总时长。"
           }
         }
       }
@@ -8620,22 +8840,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要恢复资料库"
-          }
-        }
-      }
-    },
-    "Library overview now supports tap-to-toggle watched time, planned time, and total time." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブラリ概要画面で、視聴済み時間・視聴予定時間・合計時間をタップで切り替えられるようになりました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "资料库总览界面现在支持点击切换已看时长、想看时长与总时长。"
           }
         }
       }
@@ -8832,38 +9036,6 @@
         }
       }
     },
-    "Mark Season Watched" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シーズンを視聴済みにする"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将本季标为已看完"
-          }
-        }
-      }
-    },
-    "Mark Status" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ステータスを変更"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改状态"
-          }
-        }
-      }
-    },
     "Mark as Dropped" : {
       "localizations" : {
         "en" : {
@@ -8914,6 +9086,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标为已看？"
+          }
+        }
+      }
+    },
+    "Mark Season Watched" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーズンを視聴済みにする"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将本季标为已看完"
+          }
+        }
+      }
+    },
+    "Mark Status" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステータスを変更"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改状态"
           }
         }
       }
@@ -9459,6 +9663,7 @@
       }
     },
     "Never" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -9522,6 +9727,22 @@
         }
       }
     },
+    "New episode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいエピソード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新剧集"
+          }
+        }
+      }
+    },
     "New Note for %@" : {
       "localizations" : {
         "ja" : {
@@ -9550,22 +9771,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建窗口"
-          }
-        }
-      }
-    },
-    "New episode" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいエピソード"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新剧集"
           }
         }
       }
@@ -9602,6 +9807,22 @@
         }
       }
     },
+    "Next airtime unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次回の放送時刻は利用できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无下次播出时间"
+          }
+        }
+      }
+    },
     "Next Episode" : {
       "localizations" : {
         "ja" : {
@@ -9634,18 +9855,18 @@
         }
       }
     },
-    "Next airtime unavailable" : {
+    "No artwork to preview." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次回の放送時刻は利用できません"
+            "value" : "プレビューできる画像がありません。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂无下次播出时间"
+            "value" : "没有可预览的图片。"
           }
         }
       }
@@ -9704,6 +9925,22 @@
         }
       }
     },
+    "No episodes available for this season." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このシーズンのエピソードはありません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本季暂无剧集。"
+          }
+        }
+      }
+    },
     "No Episodes in This Range" : {
       "localizations" : {
         "ja" : {
@@ -9720,7 +9957,24 @@
         }
       }
     },
+    "No info found on pasteboard." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリップボードに情報が見つかりませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪贴板中没有信息。"
+          }
+        }
+      }
+    },
     "No Limit" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -9732,6 +9986,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无限制"
+          }
+        }
+      }
+    },
+    "No matches. Pick from Not included below, or edit the description." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致するアニメはありません。下の「対象外」から選ぶか、説明を編集してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有匹配的动画。可从下方“未包含”中选择，或编辑描述。"
           }
         }
       }
@@ -9752,6 +10022,39 @@
         }
       }
     },
+    "No overview available." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概要はありません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无简介。"
+          }
+        }
+      }
+    },
+    "No playable entries with the selected date. Older snapshots need to be republished in AniShelf." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した日付を持つ表示可能な作品がありません。古いスナップショットはAniShelfで再公開してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有包含所选日期且可播放的条目。请在AniShelf中重新发布旧版快照。"
+          }
+        }
+      }
+    },
     "No Posters Available" : {
       "localizations" : {
         "ja" : {
@@ -9764,6 +10067,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无海报可用"
+          }
+        }
+      }
+    },
+    "No posters available right now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポスターはありません "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无可用海报。"
           }
         }
       }
@@ -9816,150 +10135,6 @@
         }
       }
     },
-    "No Selection" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選択なし"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未选择"
-          }
-        }
-      }
-    },
-    "No TMDb result found for this prompt." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この入力に一致するTMDb結果はありません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个输入没有找到对应的TMDb结果。"
-          }
-        }
-      }
-    },
-    "No artwork to preview." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プレビューできる画像がありません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有可预览的图片。"
-          }
-        }
-      }
-    },
-    "No episodes available for this season." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このシーズンのエピソードはありません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本季暂无剧集。"
-          }
-        }
-      }
-    },
-    "No info found on pasteboard." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリップボードに情報が見つかりませんでした。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剪贴板中没有信息。"
-          }
-        }
-      }
-    },
-    "No matches. Pick from Not included below, or edit the description." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一致するアニメはありません。下の「対象外」から選ぶか、説明を編集してください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有匹配的动画。可从下方“未包含”中选择，或编辑描述。"
-          }
-        }
-      }
-    },
-    "No overview available." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "概要はありません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂无简介。"
-          }
-        }
-      }
-    },
-    "No playable entries with the selected date. Older snapshots need to be republished in AniShelf." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選択した日付を持つ表示可能な作品がありません。古いスナップショットはAniShelfで再公開してください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有包含所选日期且可播放的条目。请在AniShelf中重新发布旧版快照。"
-          }
-        }
-      }
-    },
-    "No posters available right now." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ポスターはありません "
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂无可用海报。"
-          }
-        }
-      }
-    },
     "No score" : {
       "localizations" : {
         "ja" : {
@@ -9992,6 +10167,22 @@
         }
       }
     },
+    "No Selection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択なし"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未选择"
+          }
+        }
+      }
+    },
     "No sync yet." : {
       "localizations" : {
         "ja" : {
@@ -10008,6 +10199,22 @@
         }
       }
     },
+    "No TMDb result found for this prompt." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この入力に一致するTMDb結果はありません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个输入没有找到对应的TMDb结果。"
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "ja" : {
@@ -10020,87 +10227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无"
-          }
-        }
-      }
-    },
-    "Not Installed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未インストール"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未安装"
-          }
-        }
-      }
-    },
-    "Not Now" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "後で"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂不"
-          }
-        }
-      }
-    },
-    "Not Selected" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未選択"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未选择"
-          }
-        }
-      }
-    },
-    "Not Set" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未設定"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未设置"
-          }
-        }
-      }
-    },
-    "Not This Anime" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアニメではありません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不是这部动画"
           }
         }
       }
@@ -10217,6 +10343,38 @@
         }
       }
     },
+    "Not Installed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未インストール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未安装"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "後で"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂不"
+          }
+        }
+      }
+    },
     "Not selected" : {
       "localizations" : {
         "ja" : {
@@ -10229,6 +10387,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未选择"
+          }
+        }
+      }
+    },
+    "Not Selected" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未选择"
+          }
+        }
+      }
+    },
+    "Not Set" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未设置"
           }
         }
       }
@@ -10261,6 +10452,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未开始 · 已播%lld集"
+          }
+        }
+      }
+    },
+    "Not This Anime" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアニメではありません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是这部动画"
           }
         }
       }
@@ -10345,22 +10552,6 @@
         }
       }
     },
-    "OK" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "好"
-          }
-        }
-      }
-    },
     "Off" : {
       "localizations" : {
         "ja" : {
@@ -10373,6 +10564,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
           }
         }
       }
@@ -10441,6 +10648,9 @@
         }
       }
     },
+    "Open airtime menu" : {
+      "shouldTranslate" : false
+    },
     "Open API Page" : {
       "localizations" : {
         "ja" : {
@@ -10505,6 +10715,22 @@
         }
       }
     },
+    "Open entries in Infuse, Kazumi, or bilibili from the detail page, and set up quick access with a swipe in List view." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細ページからInfuse、Kazumi、bilibiliで作品を開けるようになりました。リスト表示でスワイプしてすばやく開く設定もできます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持在详情页中跳转至Infuse、Kazumi和哔哩哔哩，并可设置在列表页面下通过侧滑快速跳转"
+          }
+        }
+      }
+    },
     "Open In" : {
       "localizations" : {
         "ja" : {
@@ -10537,6 +10763,22 @@
         }
       }
     },
+    "Open multiple AniShelf windows on iPad and Mac, and search and browse your library independently in each window." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPadとMacで複数のAniShelfウインドウを開き、各ウインドウで個別に検索したりライブラリを閲覧したりできます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持在iPad和Mac上打开多个AniShelf窗口，在各窗口中分别搜索和浏览资料库。"
+          }
+        }
+      }
+    },
     "Open Notification Settings" : {
       "localizations" : {
         "ja" : {
@@ -10549,6 +10791,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开通知设置"
+          }
+        }
+      }
+    },
+    "Open the Characters section automatically in entry detail view." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細画面でキャラクター欄を自動的に開きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在详情页中自动展开角色部分。"
+          }
+        }
+      }
+    },
+    "Open the Staff section automatically in entry detail view." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細画面でスタッフ欄を自動的に開きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在详情页中自动展开制作人员部分。"
           }
         }
       }
@@ -10597,73 +10871,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从“设置”打开“更新内容”，即可浏览过往版本说明。"
-          }
-        }
-      }
-    },
-    "Open airtime menu" : {
-      "shouldTranslate" : false
-    },
-    "Open entries in Infuse, Kazumi, or bilibili from the detail page, and set up quick access with a swipe in List view." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "詳細ページからInfuse、Kazumi、bilibiliで作品を開けるようになりました。リスト表示でスワイプしてすばやく開く設定もできます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "支持在详情页中跳转至Infuse、Kazumi和哔哩哔哩，并可设置在列表页面下通过侧滑快速跳转"
-          }
-        }
-      }
-    },
-    "Open multiple AniShelf windows on iPad and Mac, and search and browse your library independently in each window." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPadとMacで複数のAniShelfウインドウを開き、各ウインドウで個別に検索したりライブラリを閲覧したりできます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "支持在iPad和Mac上打开多个AniShelf窗口，在各窗口中分别搜索和浏览资料库。"
-          }
-        }
-      }
-    },
-    "Open the Characters section automatically in entry detail view." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "詳細画面でキャラクター欄を自動的に開きます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在详情页中自动展开角色部分。"
-          }
-        }
-      }
-    },
-    "Open the Staff section automatically in entry detail view." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "詳細画面でスタッフ欄を自動的に開きます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在详情页中自动展开制作人员部分。"
           }
         }
       }
@@ -10847,6 +11054,7 @@
       }
     },
     "Overview Lines" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -10878,22 +11086,6 @@
         }
       }
     },
-    "PNG" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PNG"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PNG"
-          }
-        }
-      }
-    },
     "Paste" : {
       "localizations" : {
         "ja" : {
@@ -10906,6 +11098,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "粘贴"
+          }
+        }
+      }
+    },
+    "Paste a list of titles, then search TMDb." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトル一覧を貼り付けて、TMDbを検索してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴标题列表，然后搜索TMDb。"
           }
         }
       }
@@ -10938,22 +11146,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "粘贴信息？"
-          }
-        }
-      }
-    },
-    "Paste a list of titles, then search TMDb." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タイトル一覧を貼り付けて、TMDbを検索してください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "粘贴标题列表，然后搜索TMDb。"
           }
         }
       }
@@ -11119,6 +11311,22 @@
         }
       }
     },
+    "PNG" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG"
+          }
+        }
+      }
+    },
     "Poster" : {
       "localizations" : {
         "ja" : {
@@ -11136,6 +11344,7 @@
       }
     },
     "Poster Focus" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11703,6 +11912,22 @@
         }
       }
     },
+    "Refresh all anime infos?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのアニメ情報を更新しますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新所有动画信息？"
+          }
+        }
+      }
+    },
     "Refresh All Metadata…" : {
       "localizations" : {
         "ja" : {
@@ -11784,6 +12009,7 @@
       }
     },
     "Refresh Now" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11795,22 +12021,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即刷新"
-          }
-        }
-      }
-    },
-    "Refresh all anime infos?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのアニメ情報を更新しますか？"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刷新所有动画信息？"
           }
         }
       }
@@ -11941,22 +12151,6 @@
         }
       }
     },
-    "Refreshing Metadata…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メタデータを更新中…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在刷新元数据…"
-          }
-        }
-      }
-    },
     "Refreshing infos…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11974,6 +12168,22 @@
         }
       }
     },
+    "Refreshing Metadata…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メタデータを更新中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在刷新元数据…"
+          }
+        }
+      }
+    },
     "Reload" : {
       "localizations" : {
         "ja" : {
@@ -11986,6 +12196,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新加载"
+          }
+        }
+      }
+    },
+    "Remember language, corner style, image format, and export size preferences in the share sheet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有シートで選んだ言語、角のスタイル、画像形式、書き出しサイズを記憶します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记住共享表单中的语言、圆角样式、图像格式和导出尺寸偏好。"
           }
         }
       }
@@ -12018,22 +12244,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "记住共享设置"
-          }
-        }
-      }
-    },
-    "Remember language, corner style, image format, and export size preferences in the share sheet." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有シートで選んだ言語、角のスタイル、画像形式、書き出しサイズを記憶します。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记住共享表单中的语言、圆角样式、图像格式和导出尺寸偏好。"
           }
         }
       }
@@ -12232,38 +12442,6 @@
         }
       }
     },
-    "Remove Key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーを削除"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除密钥"
-          }
-        }
-      }
-    },
-    "Remove Key…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーを削除…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除密钥…"
-          }
-        }
-      }
-    },
     "Remove every saved library entry." : {
       "localizations" : {
         "ja" : {
@@ -12292,6 +12470,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消收藏"
+          }
+        }
+      }
+    },
+    "Remove Key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを削除"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除密钥"
+          }
+        }
+      }
+    },
+    "Remove Key…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを削除…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除密钥…"
           }
         }
       }
@@ -12392,22 +12602,6 @@
         }
       }
     },
-    "Renames the category" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カテゴリ名を変更します"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重命名此分类"
-          }
-        }
-      }
-    },
     "Rename…" : {
       "localizations" : {
         "ja" : {
@@ -12420,6 +12614,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名…"
+          }
+        }
+      }
+    },
+    "Renames the category" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カテゴリ名を変更します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名此分类"
           }
         }
       }
@@ -12569,22 +12779,6 @@
         }
       }
     },
-    "Resolved" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解決済み"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已匹配"
-          }
-        }
-      }
-    },
     "Resolve…" : {
       "localizations" : {
         "ja" : {
@@ -12597,6 +12791,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "处理…"
+          }
+        }
+      }
+    },
+    "Resolved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解決済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已匹配"
           }
         }
       }
@@ -12616,22 +12826,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢复"
-          }
-        }
-      }
-    },
-    "Restore Unavailable" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復元できません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法恢复"
           }
         }
       }
@@ -12664,6 +12858,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢复完成！"
+          }
+        }
+      }
+    },
+    "Restore Unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法恢复"
           }
         }
       }
@@ -12748,22 +12958,6 @@
         }
       }
     },
-    "Review Match" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一致を確認"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看匹配"
-          }
-        }
-      }
-    },
     "Review entries" : {
       "localizations" : {
         "ja" : {
@@ -12792,6 +12986,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看缓存使用情况。"
+          }
+        }
+      }
+    },
+    "Review Match" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致を確認"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看匹配"
           }
         }
       }
@@ -12872,23 +13082,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "S%lldE%lld"
-          }
-        }
-      }
-    },
-    "SP %lld" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SP %lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SP %lld"
           }
         }
       }
@@ -13120,22 +13313,6 @@
         }
       }
     },
-    "Screen Saver Unavailable" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スクリーンセーバを利用できません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "屏幕保护程序不可用"
-          }
-        }
-      }
-    },
     "Screen saver options are available when your library is ready." : {
       "localizations" : {
         "ja" : {
@@ -13168,6 +13345,22 @@
         }
       }
     },
+    "Screen Saver Unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリーンセーバを利用できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕保护程序不可用"
+          }
+        }
+      }
+    },
     "Search" : {
       "localizations" : {
         "ja" : {
@@ -13180,54 +13373,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索"
-          }
-        }
-      }
-    },
-    "Search TV animation or movies" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVアニメと映画を検索"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索TV动画或电影"
-          }
-        }
-      }
-    },
-    "Search TVMaze" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVMazeを検索"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索TVMaze"
-          }
-        }
-      }
-    },
-    "Search Titles" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タイトルを検索"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索标题"
           }
         }
       }
@@ -13264,6 +13409,70 @@
         }
       }
     },
+    "Search Titles" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルを検索"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索标题"
+          }
+        }
+      }
+    },
+    "Search TV animation or movies" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TVアニメと映画を検索"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索TV动画或电影"
+          }
+        }
+      }
+    },
+    "Search TVMaze" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TVMazeを検索"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索TVMaze"
+          }
+        }
+      }
+    },
+    "Search…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索…"
+          }
+        }
+      }
+    },
     "Searching TMDb…" : {
       "localizations" : {
         "ja" : {
@@ -13292,22 +13501,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在搜索TVMaze…"
-          }
-        }
-      }
-    },
-    "Search…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検索…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索…"
           }
         }
       }
@@ -13393,22 +13586,6 @@
         }
       }
     },
-    "Season Number" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シーズン番号"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "季度编号"
-          }
-        }
-      }
-    },
     "Seasons" : {
       "localizations" : {
         "ja" : {
@@ -13441,22 +13618,6 @@
         }
       }
     },
-    "Select All Anime" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのアニメを選択"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择全部动画"
-          }
-        }
-      }
-    },
     "Select a note to edit" : {
       "localizations" : {
         "ja" : {
@@ -13469,6 +13630,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择笔记以编辑"
+          }
+        }
+      }
+    },
+    "Select All Anime" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのアニメを選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择全部动画"
           }
         }
       }
@@ -13777,6 +13954,55 @@
         }
       }
     },
+    "Show episode progress as a poster overlay in the library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリで、ポスター上にエピソード進捗をオーバーレイ表示します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在资料库中以海报覆盖层显示分集进度。"
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finderに表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在访达中显示"
+          }
+        }
+      }
+    },
+    "Show in Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリで表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在资料库中显示"
+          }
+        }
+      }
+    },
     "Show Inspector" : {
       "localizations" : {
         "ja" : {
@@ -13805,71 +14031,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示海报进度条"
-          }
-        }
-      }
-    },
-    "Show Watch Dates" : {
-      "comment" : "Settings toggle for the start and finish dates above the Gallery poster.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "視聴日を表示"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示观看日期"
-          }
-        }
-      }
-    },
-    "Show episode progress as a poster overlay in the library." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブラリで、ポスター上にエピソード進捗をオーバーレイ表示します。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在资料库中以海报覆盖层显示分集进度。"
-          }
-        }
-      }
-    },
-    "Show in Finder" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Finderに表示"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在访达中显示"
-          }
-        }
-      }
-    },
-    "Show in Library" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブラリで表示"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在资料库中显示"
           }
         }
       }
@@ -13903,6 +14064,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "空间足够时，在图库海报上方显示开始和完成日期。"
+          }
+        }
+      }
+    },
+    "Show Watch Dates" : {
+      "comment" : "Settings toggle for the start and finish dates above the Gallery poster.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴日を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示观看日期"
           }
         }
       }
@@ -13987,6 +14165,22 @@
         }
       }
     },
+    "Smart categories now support Alibaba Cloud Bailian and DeepSeek." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートカテゴリがAlibaba Cloud BailianとDeepSeekに対応しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "智能分类已支持阿里云百炼和DeepSeek。"
+          }
+        }
+      }
+    },
     "Smart Features" : {
       "localizations" : {
         "ja" : {
@@ -14015,22 +14209,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "智能文字布局"
-          }
-        }
-      }
-    },
-    "Smart categories now support Alibaba Cloud Bailian and DeepSeek." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スマートカテゴリがAlibaba Cloud BailianとDeepSeekに対応しました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "智能分类已支持阿里云百炼和DeepSeek。"
           }
         }
       }
@@ -14143,6 +14321,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "源图分辨率"
+          }
+        }
+      }
+    },
+    "SP %lld" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SP %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SP %lld"
           }
         }
       }
@@ -14582,6 +14777,23 @@
         }
       }
     },
+    "Sync is enabled for this library." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このライブラリでは同期が有効です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此资料库已启用同步。"
+          }
+        }
+      }
+    },
     "Sync Issues" : {
       "localizations" : {
         "ja" : {
@@ -14626,23 +14838,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已跳过同步"
-          }
-        }
-      }
-    },
-    "Sync is enabled for this library." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このライブラリでは同期が有効です。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此资料库已启用同步。"
           }
         }
       }
@@ -14714,262 +14909,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "系统（%@）"
-          }
-        }
-      }
-    },
-    "TMDB gives each account a personal API key. It's completely free for personal use." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbは各アカウントに個人用APIキーを提供します。個人利用なら完全無料です。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb会为每个账号提供专属API密钥。个人使用完全免费。"
-          }
-        }
-      }
-    },
-    "TMDB powers AniShelf." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbがAniShelfを支えています。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb为AniShelf提供支持。"
-          }
-        }
-      }
-    },
-    "TMDb" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb"
-          }
-        }
-      }
-    },
-    "TMDb API Key" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb APIキー"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb API密钥"
-          }
-        }
-      }
-    },
-    "TMDb Connection" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb接続"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb连接"
-          }
-        }
-      }
-    },
-    "TMDb Proxy Updated" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbプロキシを更新しました"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb代理已更新"
-          }
-        }
-      }
-    },
-    "TMDb Proxy is now disabled by default, with improved search error UX." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb Proxyはデフォルトで無効になり、検索エラー時のUXも改善されました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb Proxy现在默认关闭，并优化了搜索页面的出错体验。"
-          }
-        }
-      }
-    },
-    "TMDb Proxy troubleshooting" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbプロキシのトラブルシューティング"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb代理排查"
-          }
-        }
-      }
-    },
-    "TMDb Score" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbスコア"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb评分"
-          }
-        }
-      }
-    },
-    "TMDb did not return posters for this selection yet." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbはこの選択のポスターをまだ返していません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb暂未返回该选择的海报。"
-          }
-        }
-      }
-    },
-    "TMDb logos now support SVG artwork for sharper images." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbのロゴでSVGアートワークをサポートし、より鮮明な画像を表示できるようになりました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb标志现已支持SVG图像，可显示更清晰的图片。"
-          }
-        }
-      }
-    },
-    "TMDb status labels now follow your selected metadata language." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbのステータス表示が、選択したメタデータ言語に対応しました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb状态标签现会跟随你选择的元数据语言显示。"
-          }
-        }
-      }
-    },
-    "TMDb, cache, refresh" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb、キャッシュ、更新"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb、缓存、刷新"
-          }
-        }
-      }
-    },
-    "TV Series" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVシリーズ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TV动画"
-          }
-        }
-      }
-    },
-    "TV Series Candidates" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVシリーズ候補"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TV动画候选"
-          }
-        }
-      }
-    },
-    "TVMaze’s network-local next-airing date is %@, while TMDb expects %@." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVMazeの放送地域では次回放送日が%1$@ですが、TMDbでは%2$@の予定です。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按TVMaze播出地区的当地日期，下次播出为%1$@，而TMDb预计为%2$@。"
           }
         }
       }
@@ -15118,6 +15057,22 @@
         }
       }
     },
+    "The anime in this category stay in your library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このカテゴリのアニメはライブラリに残ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此分类中的动画仍会保留在资料库中。"
+          }
+        }
+      }
+    },
     "The App Store could not verify the purchase." : {
       "localizations" : {
         "ja" : {
@@ -15150,38 +15105,6 @@
         }
       }
     },
-    "The Keychain refused the change. The key stays. Try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーチェーンが変更を拒否しました。キーはそのまま残ります。もう一度お試しください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "钥匙串拒绝了更改，密钥仍会保留。请重试。"
-          }
-        }
-      }
-    },
-    "The anime in this category stay in your library." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このカテゴリのアニメはライブラリに残ります。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此分类中的动画仍会保留在资料库中。"
-          }
-        }
-      }
-    },
     "The current release note stays available from Settings whenever this version includes one." : {
       "localizations" : {
         "ja" : {
@@ -15210,6 +15133,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "密钥为空，或钥匙串拒绝保存。原有密钥（如有）会保留。"
+          }
+        }
+      }
+    },
+    "The Keychain refused the change. The key stays. Try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンが変更を拒否しました。キーはそのまま残ります。もう一度お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串拒绝了更改，密钥仍会保留。请重试。"
           }
         }
       }
@@ -15518,22 +15457,6 @@
         }
       }
     },
-    "This Is the Anime" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアニメです"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "就是这部动画"
-          }
-        }
-      }
-    },
     "This anime already has edits. Pasting will overwrite current info." : {
       "localizations" : {
         "ja" : {
@@ -15578,6 +15501,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这会从iCloud片库中删除%@及其保存的观看记录。删除操作将同步到你的其他设备。"
+          }
+        }
+      }
+    },
+    "This Is the Anime" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアニメです"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就是这部动画"
           }
         }
       }
@@ -15886,6 +15825,38 @@
         }
       }
     },
+    "This version includes multiple bug fixes and improvements." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンには複数のバグ修正と改善が含まれています。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本包含多项问题修复和改进。"
+          }
+        }
+      }
+    },
+    "This version includes multiple bug fixes and improvements. It is recommended that existing users perform a metadata refresh by tapping the action button below, as this version includes important optimizations for metadata retrieval." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンには複数のバグ修正と改善が含まれています。メタデータ取得に重要な最適化が含まれるため、既存ユーザーは下のアクションボタンからメタデータを更新することをおすすめします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本包含多项问题修复和改进。由于本版本对元数据获取做了重要优化，建议现有用户点击下方操作按钮执行一次元数据刷新。"
+          }
+        }
+      }
+    },
     "This version includes multiple UX optimizations and feature improvements." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -15915,38 +15886,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此版本包含多项UX优化和功能改进。建议现有用户点击下方操作按钮执行一次信息刷新，让已有条目获得最新的元数据改进。"
-          }
-        }
-      }
-    },
-    "This version includes multiple bug fixes and improvements." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このバージョンには複数のバグ修正と改善が含まれています。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此版本包含多项问题修复和改进。"
-          }
-        }
-      }
-    },
-    "This version includes multiple bug fixes and improvements. It is recommended that existing users perform a metadata refresh by tapping the action button below, as this version includes important optimizations for metadata retrieval." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このバージョンには複数のバグ修正と改善が含まれています。メタデータ取得に重要な最適化が含まれるため、既存ユーザーは下のアクションボタンからメタデータを更新することをおすすめします。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此版本包含多项问题修复和改进。由于本版本对元数据获取做了重要优化，建议现有用户点击下方操作按钮执行一次元数据刷新。"
           }
         }
       }
@@ -15983,22 +15922,6 @@
         }
       }
     },
-    "Time Unverified" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "放送時刻未確認"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "时间未核实"
-          }
-        }
-      }
-    },
     "Time may be wrong · TMDb lists %@" : {
       "localizations" : {
         "ja" : {
@@ -16011,6 +15934,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播出时间可能有误 · TMDb标注为%@"
+          }
+        }
+      }
+    },
+    "Time Unverified" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送時刻未確認"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间未核实"
           }
         }
       }
@@ -16043,6 +15982,214 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重看次数"
+          }
+        }
+      }
+    },
+    "TMDb" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb"
+          }
+        }
+      }
+    },
+    "TMDb API Key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb APIキー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb API密钥"
+          }
+        }
+      }
+    },
+    "TMDb Connection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb接続"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb连接"
+          }
+        }
+      }
+    },
+    "TMDb did not return posters for this selection yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbはこの選択のポスターをまだ返していません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb暂未返回该选择的海报。"
+          }
+        }
+      }
+    },
+    "TMDB gives each account a personal API key. It's completely free for personal use." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbは各アカウントに個人用APIキーを提供します。個人利用なら完全無料です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb会为每个账号提供专属API密钥。个人使用完全免费。"
+          }
+        }
+      }
+    },
+    "TMDb logos now support SVG artwork for sharper images." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbのロゴでSVGアートワークをサポートし、より鮮明な画像を表示できるようになりました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb标志现已支持SVG图像，可显示更清晰的图片。"
+          }
+        }
+      }
+    },
+    "TMDB powers AniShelf." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbがAniShelfを支えています。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb为AniShelf提供支持。"
+          }
+        }
+      }
+    },
+    "TMDb Proxy is now disabled by default, with improved search error UX." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb Proxyはデフォルトで無効になり、検索エラー時のUXも改善されました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb Proxy现在默认关闭，并优化了搜索页面的出错体验。"
+          }
+        }
+      }
+    },
+    "TMDb Proxy troubleshooting" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbプロキシのトラブルシューティング"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb代理排查"
+          }
+        }
+      }
+    },
+    "TMDb Proxy Updated" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbプロキシを更新しました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb代理已更新"
+          }
+        }
+      }
+    },
+    "TMDb Score" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbスコア"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb评分"
+          }
+        }
+      }
+    },
+    "TMDb status labels now follow your selected metadata language." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbのステータス表示が、選択したメタデータ言語に対応しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb状态标签现会跟随你选择的元数据语言显示。"
+          }
+        }
+      }
+    },
+    "TMDb, cache, refresh" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb、キャッシュ、更新"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDb、缓存、刷新"
           }
         }
       }
@@ -16127,22 +16274,6 @@
         }
       }
     },
-    "Track Episode Progress" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エピソード進捗を記録"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记录分集进度"
-          }
-        }
-      }
-    },
     "Track each anime's rewatch status and completed rewatch count." : {
       "localizations" : {
         "ja" : {
@@ -16159,6 +16290,22 @@
         }
       }
     },
+    "Track Episode Progress" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エピソード進捗を記録"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录分集进度"
+          }
+        }
+      }
+    },
     "Tracking" : {
       "localizations" : {
         "ja" : {
@@ -16171,22 +16318,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "追踪"
-          }
-        }
-      }
-    },
-    "Try Again" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再試行"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重试"
           }
         }
       }
@@ -16219,6 +16350,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尝试另外的搜索词"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試行"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
           }
         }
       }
@@ -16352,6 +16499,54 @@
         }
       }
     },
+    "TV Series" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TVシリーズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV动画"
+          }
+        }
+      }
+    },
+    "TV Series Candidates" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TVシリーズ候補"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV动画候选"
+          }
+        }
+      }
+    },
+    "TVMaze’s network-local next-airing date is %@, while TMDb expects %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TVMazeの放送地域では次回放送日が%1$@ですが、TMDbでは%2$@の予定です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按TVMaze播出地区的当地日期，下次播出为%1$@，而TMDb预计为%2$@。"
+          }
+        }
+      }
+    },
     "Type a value, or use the Up and Down arrow keys." : {
       "localizations" : {
         "ja" : {
@@ -16364,38 +16559,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入数值，或使用上下方向键调整。"
-          }
-        }
-      }
-    },
-    "Unable to Prepare Export" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エクスポートを準備できません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法准备导出"
-          }
-        }
-      }
-    },
-    "Unable to Repair Library" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブラリを修復できません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法修复资料库"
           }
         }
       }
@@ -16428,6 +16591,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前找不到此支持选项。"
+          }
+        }
+      }
+    },
+    "Unable to Prepare Export" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エクスポートを準備できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法准备导出"
+          }
+        }
+      }
+    },
+    "Unable to Repair Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリを修復できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法修复资料库"
           }
         }
       }
@@ -16614,22 +16809,6 @@
         }
       }
     },
-    "Update AniShelf to Open Your Library" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリをアップデートしてライブラリを開く"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新AniShelf以打开资料库"
-          }
-        }
-      }
-    },
     "Update AniShelf to keep syncing with iCloud." : {
       "localizations" : {
         "ja" : {
@@ -16642,6 +16821,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请更新AniShelf以继续与iCloud同步。"
+          }
+        }
+      }
+    },
+    "Update AniShelf to Open Your Library" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリをアップデートしてライブラリを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新AniShelf以打开资料库"
           }
         }
       }
@@ -16758,6 +16953,22 @@
         }
       }
     },
+    "Use an API key from the China (Beijing) region. AniShelf keeps your Bailian key in the Keychain on this device. It does not sync." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国（北京）リージョンのAPIキーを使用してください。AniShelfはBailianのキーをこのデバイスのキーチェーンに保存します。同期はされません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用华北2（北京）地域的API密钥。AniShelf会将你的Bailian密钥保存在此设备的钥匙串中，不会同步。"
+          }
+        }
+      }
+    },
     "Use API Key, not API Read Access Token." : {
       "localizations" : {
         "ja" : {
@@ -16786,6 +16997,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用默认设置"
+          }
+        }
+      }
+    },
+    "Use iCloud" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudを使用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用iCloud"
           }
         }
       }
@@ -16822,86 +17049,6 @@
         }
       }
     },
-    "Use Soft Navigation Bar Edges" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ナビゲーションバーの境界をソフトにする"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用柔和的导航栏边缘"
-          }
-        }
-      }
-    },
-    "Use TMDb Proxy" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDbプロキシを使用"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用TMDb代理"
-          }
-        }
-      }
-    },
-    "Use This Device" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスを使用"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用这台设备"
-          }
-        }
-      }
-    },
-    "Use an API key from the China (Beijing) region. AniShelf keeps your Bailian key in the Keychain on this device. It does not sync." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中国（北京）リージョンのAPIキーを使用してください。AniShelfはBailianのキーをこのデバイスのキーチェーンに保存します。同期はされません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请使用华北2（北京）地域的API密钥。AniShelf会将你的Bailian密钥保存在此设备的钥匙串中，不会同步。"
-          }
-        }
-      }
-    },
-    "Use iCloud" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloudを使用"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用iCloud"
-          }
-        }
-      }
-    },
     "Use posters that match the anime info language by default." : {
       "localizations" : {
         "ja" : {
@@ -16918,6 +17065,22 @@
         }
       }
     },
+    "Use Soft Navigation Bar Edges" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ナビゲーションバーの境界をソフトにする"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用柔和的导航栏边缘"
+          }
+        }
+      }
+    },
     "Use the last app opened for each entry when swiping. Otherwise, use the swipe default." : {
       "localizations" : {
         "ja" : {
@@ -16930,6 +17093,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "滑动时使用该条目上次打开的应用；没有上次选择时使用滑动默认设置。"
+          }
+        }
+      }
+    },
+    "Use This Device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスを使用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用这台设备"
           }
         }
       }
@@ -16962,6 +17141,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用这张海报？"
+          }
+        }
+      }
+    },
+    "Use TMDb Proxy" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbプロキシを使用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用TMDb代理"
           }
         }
       }
@@ -17063,22 +17258,6 @@
         }
       }
     },
-    "View Style" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "表示スタイル"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示形式"
-          }
-        }
-      }
-    },
     "View broadcast airtimes for eligible anime." : {
       "localizations" : {
         "ja" : {
@@ -17091,6 +17270,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "支持查看符合条件动画的播出时间"
+          }
+        }
+      }
+    },
+    "View Style" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示スタイル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示形式"
           }
         }
       }
@@ -17539,38 +17734,6 @@
         }
       }
     },
-    "Your Score" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あなたのスコア"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我的评分"
-          }
-        }
-      }
-    },
-    "Your TMDb API key is never included in backups or exports." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TMDb APIキーはバックアップや書き出しに含まれません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "备份和导出永远不会包含你的TMDb API密钥。"
-          }
-        }
-      }
-    },
     "Your changes to this entry haven’t been saved." : {
       "localizations" : {
         "ja" : {
@@ -17683,249 +17846,34 @@
         }
       }
     },
-    "bilibili" : {
+    "Your Score" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ビリビリ"
+            "value" : "あなたのスコア"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "哔哩哔哩"
+            "value" : "我的评分"
           }
         }
       }
     },
-    "iCloud Data Deleted" : {
+    "Your TMDb API key is never included in backups or exports." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloudデータ削除済み"
+            "value" : "TMDb APIキーはバックアップや書き出しに含まれません。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud数据已删除"
-          }
-        }
-      }
-    },
-    "iCloud Library Sync" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloudライブラリ同期"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud资料库同步"
-          }
-        }
-      }
-    },
-    "iCloud Off" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloudがオフ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud已关闭"
-          }
-        }
-      }
-    },
-    "iCloud Sync" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud同期"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud同步"
-          }
-        }
-      }
-    },
-    "iCloud Sync Preview" : {
-      "shouldTranslate" : false
-    },
-    "iCloud Sync isn't available in this build." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このビルドではiCloud同期を利用できません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此版本无法使用iCloud同步。"
-          }
-        }
-      }
-    },
-    "iCloud data was deleted in iCloud settings. Upload stays blocked while failures are injected." : {
-      "shouldTranslate" : false
-    },
-    "iCloud didn't accept these changes. They stay saved on this device, and AniShelf tries uploading them again on later syncs." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloudがこれらの変更を受け付けませんでした。変更はこのデバイスに保存されたままで、AniShelfは以降の同期で再度アップロードを試みます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud未接受这些更改。它们仍保存在此设备上，AniShelf会在之后的同步中再次尝试上传。"
-          }
-        }
-      }
-    },
-    "iCloud has not confirmed the deletion. Retry to finish discarding this entry." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloudで削除が確認されていません。再試行して、この項目の削除を完了してください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud尚未确认删除。请重试以完成此条目的删除。"
-          }
-        }
-      }
-    },
-    "iCloud is restricted for this account." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このアカウントではiCloudが制限されています。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此账户的iCloud受到限制。"
-          }
-        }
-      }
-    },
-    "iCloud storage is full. Free up space or upgrade your iCloud storage, then retry sync." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloudのストレージがいっぱいです。空き容量を増やすかストレージプランをアップグレードしてから、同期を再試行してください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud储存空间已满。请释放空间或升级储存空间方案，然后重试同步。"
-          }
-        }
-      }
-    },
-    "iOS could not schedule every reminder. AniShelf kept the reminders for the nearest airtimes." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOSですべてのリマインダーを設定できなかったため、AniShelfは放送時刻が近いリマインダーを保持しました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS无法安排所有提醒。AniShelf已保留播出时间最近的提醒。"
-          }
-        }
-      }
-    },
-    "iOS rejected one or more reminders. Existing reminders were restored when possible." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOSが一部のリマインダーを拒否しました。可能な場合は既存のリマインダーを復元しました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS拒绝了一个或多个提醒。AniShelf已尽可能恢复原有提醒。"
-          }
-        }
-      }
-    },
-    "“%@”" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”"
-          }
-        }
-      }
-    },
-    "•" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "•"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "•"
-          }
-        }
-      }
-    },
-    "…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…"
+            "value" : "备份和导出永远不会包含你的TMDb API密钥。"
           }
         }
       }

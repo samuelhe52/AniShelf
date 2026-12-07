@@ -162,28 +162,6 @@ class LibraryStore {
     #if os(iOS)
         private(set) var tracksEpisodeProgress = false
 
-        func recordWidgetEpisode(entryID: String, season: Int, episode: Int) throws {
-            // Match the episode shown by the widget so replaying a stale action cannot
-            // overwrite newer progress or apply to a different season.
-            guard preferences.load().tracksEpisodeProgress, !requiresDuplicateRepair,
-                let entry = library.first(where: { $0.libraryIdentity.rawID == entryID }),
-                entry.watchStatus == .watching,
-                let progress = LibraryWidgetPublisher.currentProgress(for: entry),
-                progress.seasonNumber == season,
-                episode > 0, progress.watchedThroughEpisode == episode - 1,
-                progress.episodeCount.map({ episode <= $0 }) ?? true
-            else { return }
-
-            let context = dataProvider.dataHandler.modelContext
-            if context.hasChanges { try repository.save() }
-            guard entry.updateEpisodeProgress(seasonNumber: season, watchedThroughEpisode: episode) else { return }
-            do {
-                try repository.save()
-            } catch {
-                context.rollback()
-                throw error
-            }
-        }
     #endif
 
     /// Whether the library already holds an entry, regardless of the active category or filters.

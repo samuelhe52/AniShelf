@@ -41,11 +41,6 @@ struct ContinueWatchingSnapshot: WidgetSnapshot {
         /// One calendar day per unwatched episode, when all remaining episodes are dated.
         let unwatchedAirDays: [DateComponents]?
 
-        var nextEpisode: Int? {
-            guard watched < Int.max, total.map({ watched < $0 }) ?? true else { return nil }
-            return watched + 1
-        }
-
         func behindCount(at date: Date, calendar: Calendar) -> Int? {
             guard let days = airDates(in: calendar) else { return nil }
             let today = calendar.startOfDay(for: date)
