@@ -17,7 +17,7 @@ struct TMDbBatchAddView: View {
     @Environment(TMDbSearchService.self) private var tmdbSearchService: TMDbSearchService
 
     let language: Language
-    @Binding var categoryID: LibraryCategory.ID?
+    @Binding var categoryIDs: Set<LibraryCategory.ID>
     let checkDuplicate: (LibraryEntryIdentity) -> Bool
     let onDuplicateTapped: (LibraryEntryIdentity) -> Void
     let onExit: () -> Void
@@ -105,7 +105,7 @@ struct TMDbBatchAddView: View {
                 }
                 if case .loaded = tmdbSearchService.batchStatus, tmdbSearchService.batchRegisteredCount > 0 {
                     ToolbarItem(placement: .sheetLeading) {
-                        SearchAddCategoryPicker(categoryID: $categoryID)
+                        SearchAddCategoryPicker(categoryIDs: $categoryIDs)
                     }
                 }
                 switch tmdbSearchService.batchStatus {
@@ -241,7 +241,7 @@ struct TMDbBatchAddView: View {
             case .loaded:
                 if tmdbSearchService.batchRegisteredCount != 0 {
                     HStack(spacing: 12) {
-                        SearchAddCategoryPicker(categoryID: $categoryID)
+                        SearchAddCategoryPicker(categoryIDs: $categoryIDs)
                         Button {
                             tmdbSearchService.submitBatch()
                             exitBatchAdd()

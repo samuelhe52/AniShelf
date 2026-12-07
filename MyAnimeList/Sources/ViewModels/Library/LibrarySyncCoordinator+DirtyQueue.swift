@@ -26,7 +26,7 @@ extension LibrarySyncCoordinator {
         for snapshot in snapshotsByIdentity.values {
             let existing = entriesByID[snapshot.identity.rawID]
             if case .delete = existing { continue }
-            var dirtyAt = bootstrapDirtyClock(for: snapshot) ?? date
+            var dirtyAt = snapshot.latestSyncClock ?? date
             if case .upsert(let pending) = existing { dirtyAt = max(dirtyAt, pending.dirtyAt) }
             let pendingUpsert = LibraryEntrySyncPendingUpsert(
                 identity: snapshot.identity,
@@ -364,18 +364,6 @@ extension LibrarySyncCoordinator {
 
         return changesByIdentity
     }
-}
-
-fileprivate func bootstrapDirtyClock(for snapshot: LibraryEntrySyncSnapshot) -> Date? {
-    [
-        snapshot.libraryUpdatedAt,
-        snapshot.trackingUpdatedAt,
-        snapshot.categoriesUpdatedAt,
-        snapshot.episodeProgresses.map(\.updatedAt).max(),
-        snapshot.episodeNotes.map(\.updatedAt).max()
-    ]
-    .compactMap(\.self)
-    .max()
 }
 
 fileprivate func isNewer(_ candidate: Date?, than existing: Date?) -> Bool {

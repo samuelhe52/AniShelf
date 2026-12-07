@@ -149,6 +149,7 @@ struct AiringReminderRequest: Equatable, Sendable {
     let episodeNumber: Int?
     let airStamp: Date
     let fireDate: Date
+    var card: AiringReminderCardSnapshot? = nil
 
     var reminder: ScheduledAiringReminder {
         ScheduledAiringReminder(
@@ -205,22 +206,25 @@ struct SystemAiringReminderCenter: AiringReminderCenter {
     func add(_ request: AiringReminderRequest) async throws {
         let trigger = Self.calendarTrigger(for: request.fireDate)
         let content = Self.notificationContent(for: request)
-        var payload: [AnyHashable: Any] = [
-            AiringReminderPayloadKey.subscriptionID: request.subscriptionID,
-            AiringReminderPayloadKey.tvMazeShowID: request.tvMazeShowID,
-            AiringReminderPayloadKey.airStamp: request.airStamp.timeIntervalSince1970
-        ]
-        payload[AiringReminderPayloadKey.seasonNumber] = request.seasonNumber
-        payload[AiringReminderPayloadKey.episodeNumber] = request.episodeNumber
-        content.userInfo = payload
+        let poster = request.card?.posterPath.flatMap(AiringReminderPosterAttachment.make(posterPath:))
+        if let poster {
+            content.attachments = [poster.attachment]
+        }
+        defer {
+            if let poster {
+                try? FileManager.default.removeItem(at: poster.temporaryURL)
+            }
+        }
 
-        try await center.add(
-            UNNotificationRequest(
-                identifier: request.identifier,
-                content: content,
-                trigger: trigger
-            )
-        )
+        do {
+            try await center.add(
+                UNNotificationRequest(identifier: request.identifier, content: content, trigger: trigger))
+        } catch  where poster != nil {
+            // The system validates attachments at scheduling time. Preserve delivery if it rejects the JPEG.
+            content.attachments = []
+            try await center.add(
+                UNNotificationRequest(identifier: request.identifier, content: content, trigger: trigger))
+        }
     }
 
     static func notificationContent(for request: AiringReminderRequest) -> UNMutableNotificationContent {
@@ -228,6 +232,17 @@ struct SystemAiringReminderCenter: AiringReminderCenter {
         content.title = request.title
         content.body = request.body
         content.sound = .default
+        content.categoryIdentifier = AiringReminderCardSnapshot.categoryIdentifier
+
+        var payload: [AnyHashable: Any] = [
+            AiringReminderPayloadKey.subscriptionID: request.subscriptionID,
+            AiringReminderPayloadKey.tvMazeShowID: request.tvMazeShowID,
+            AiringReminderPayloadKey.airStamp: request.airStamp.timeIntervalSince1970
+        ]
+        payload[AiringReminderPayloadKey.seasonNumber] = request.seasonNumber
+        payload[AiringReminderPayloadKey.episodeNumber] = request.episodeNumber
+        request.card?.write(to: &payload)
+        content.userInfo = payload
         return content
     }
 
@@ -251,7 +266,7 @@ struct SystemAiringReminderCenter: AiringReminderCenter {
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 
-    private static func request(from request: UNNotificationRequest) -> AiringReminderRequest? {
+    static func request(from request: UNNotificationRequest) -> AiringReminderRequest? {
         guard request.identifier.hasPrefix(AiringReminderManager.requestIdentifierPrefix) else {
             return nil
         }
@@ -259,7 +274,7 @@ struct SystemAiringReminderCenter: AiringReminderCenter {
         guard
             let subscriptionID = payload[AiringReminderPayloadKey.subscriptionID] as? String,
             let tvMazeShowID = payload[AiringReminderPayloadKey.tvMazeShowID] as? Int,
-            let airStampInterval = payload[AiringReminderPayloadKey.airStamp] as? Double,
+            let airStamp = AiringReminderPayloadKey.airtime(in: payload),
             let calendarTrigger = request.trigger as? UNCalendarNotificationTrigger,
             let fireDate = calendarTrigger.nextTriggerDate()
         else {
@@ -274,34 +289,24 @@ struct SystemAiringReminderCenter: AiringReminderCenter {
             tvMazeShowID: tvMazeShowID,
             seasonNumber: payload[AiringReminderPayloadKey.seasonNumber] as? Int,
             episodeNumber: payload[AiringReminderPayloadKey.episodeNumber] as? Int,
-            airStamp: Date(timeIntervalSince1970: airStampInterval),
-            fireDate: fireDate
+            airStamp: airStamp,
+            fireDate: fireDate,
+            card: AiringReminderCardSnapshot(payload: payload).map { card in
+                // The poster attachment can fail after the cache check. Read it as posterless
+                // so a later pass, with the poster attachable, sees a change and replaces it.
+                guard request.content.attachments.isEmpty else { return card }
+                return card.withoutPoster
+            }
         )
     }
 }
 
-enum AiringReminderPayloadKey {
-    static let subscriptionID = "entryIdentityRawID"
-    static let tvMazeShowID = "tvMazeShowID"
-    static let seasonNumber = "seasonNumber"
-    static let episodeNumber = "episodeNumber"
-    static let airStamp = "airStamp"
-}
-
 actor AiringReminderManager {
+    typealias CardProvider = @MainActor @Sendable (AiringReminderSubscription) -> AiringReminderCardSnapshot?
+
     static let requestIdentifierPrefix = "AniShelf.AiringReminder."
     static let maximumPendingRequestCount = 64
     static let maximumConcurrentProviderRequestCount = 6
-
-    private struct Candidate: Equatable, Sendable {
-        let subscription: AiringReminderSubscription
-        let episode: TVMazeNextEpisodeAiring
-        let fireDate: Date
-
-        var identifier: String {
-            AiringReminderManager.requestIdentifier(subscriptionID: subscription.id)
-        }
-    }
 
     private struct ProviderRefreshResult: Sendable {
         let showID: Int
@@ -312,6 +317,7 @@ actor AiringReminderManager {
     private let defaults: UserDefaults
     private let notificationCenter: any AiringReminderCenter
     private let fetchNextEpisode: @Sendable (Int) async throws -> TVMazeNextEpisodeAiring?
+    private let cardProvider: CardProvider
     private let now: @Sendable () -> Date
     private var subscriptions: [String: AiringReminderSubscription]
 
@@ -319,7 +325,8 @@ actor AiringReminderManager {
         defaults: UserDefaults = .standard,
         notificationCenter: any AiringReminderCenter = SystemAiringReminderCenter(),
         tvMazeClient: TVMazeClient = TVMazeClient(),
-        now: @escaping @Sendable () -> Date = Date.init
+        now: @escaping @Sendable () -> Date = Date.init,
+        cardProvider: @escaping CardProvider = { _ in nil }
     ) {
         Self.migrateLegacyDefaultTiming(in: defaults)
         self.defaults = defaults
@@ -328,6 +335,7 @@ actor AiringReminderManager {
             try await tvMazeClient.show(id: showID)?.nextEpisodeAiring
         }
         self.now = now
+        self.cardProvider = cardProvider
         self.subscriptions = Self.loadSubscriptions(from: defaults)
     }
 
@@ -335,6 +343,7 @@ actor AiringReminderManager {
         defaults: UserDefaults,
         notificationCenter: any AiringReminderCenter,
         now: @escaping @Sendable () -> Date = Date.init,
+        cardProvider: @escaping CardProvider = { _ in nil },
         fetchNextEpisode: @escaping @Sendable (Int) async throws -> TVMazeNextEpisodeAiring?
     ) {
         Self.migrateLegacyDefaultTiming(in: defaults)
@@ -342,6 +351,7 @@ actor AiringReminderManager {
         self.notificationCenter = notificationCenter
         self.fetchNextEpisode = fetchNextEpisode
         self.now = now
+        self.cardProvider = cardProvider
         self.subscriptions = Self.loadSubscriptions(from: defaults)
     }
 
@@ -514,7 +524,7 @@ actor AiringReminderManager {
         let fetchNextEpisode = fetchNextEpisode
         var refreshedSubscriptions: [String: AiringReminderSubscription] = [:]
         var failedSubscriptions: [String: AiringReminderSubscription] = [:]
-        var refreshedCandidates: [String: Candidate] = [:]
+        var refreshedRequests: [String: AiringReminderRequest] = [:]
         var refreshedEpisodes: [String: TVMazeNextEpisodeAiring] = [:]
         var overflowed = false
 
@@ -546,15 +556,13 @@ actor AiringReminderManager {
                         for subscription in matchingSubscriptions {
                             refreshedSubscriptions[subscription.id] = subscription
                             refreshedEpisodes[subscription.id] = result.episode
-                            if let candidate = candidate(for: subscription, episode: result.episode) {
-                                refreshedCandidates[subscription.id] = candidate
-                            } else {
-                                refreshedCandidates.removeValue(forKey: subscription.id)
-                            }
+                            refreshedRequests[subscription.id] = await makeRequest(
+                                for: subscription, episode: result.episode
+                            )
                         }
                         overflowed = try await reconcileRequests(
                             refreshedSubscriptions: refreshedSubscriptions,
-                            candidates: refreshedCandidates,
+                            requests: refreshedRequests,
                             episodes: refreshedEpisodes
                         )
                         storedWarning = overflowed ? .queueLimit : nil
@@ -647,29 +655,17 @@ actor AiringReminderManager {
         }
     }
 
-    private func candidate(
-        for subscription: AiringReminderSubscription,
-        episode: TVMazeNextEpisodeAiring?
-    ) -> Candidate? {
-        guard let episode else { return nil }
-        // Keep TVMaze's season and episode numbers in the reminder. TMDb and TVMaze can use
-        // different season numbering for the same show, while the provider supplies the airing.
-        let fireDate = episode.airStamp.addingTimeInterval(TimeInterval(timingOffset(for: subscription) * 60))
-        guard fireDate > now() else { return nil }
-        return Candidate(subscription: subscription, episode: episode, fireDate: fireDate)
-    }
-
     private func reconcileRequests(
         refreshedSubscriptions: [String: AiringReminderSubscription],
-        candidates: [String: Candidate],
+        requests: [String: AiringReminderRequest],
         episodes: [String: TVMazeNextEpisodeAiring]
     ) async throws -> Bool {
+        let existingRequests = await notificationCenter.pendingRequests()
         let activeRefreshedSubscriptionIDs = Set(
             refreshedSubscriptions.values
                 .filter { subscriptions[$0.id] == $0 }
                 .map(\.id)
         )
-        let existingRequests = await notificationCenter.pendingRequests()
         // Once broadcast has started, TVMaze may advance to the following episode or return nil.
         // Keep an already queued delayed reminder until it fires, even across those refreshes.
         let delayedRequests = existingRequests.filter { request in
@@ -696,12 +692,17 @@ actor AiringReminderManager {
                 && $0.fireDate > now()
                 && currentSubscription(for: $0) != nil
         }
-        let replacementRequests = candidates.values
+        let pendingByID = Dictionary(uniqueKeysWithValues: existingRequests.map { ($0.identifier, $0) })
+        let replacementRequests = requests.values
             .filter {
-                subscriptions[$0.subscription.id] == $0.subscription
-                    && !delayedSubscriptionIDs.contains($0.subscription.id)
+                activeRefreshedSubscriptionIDs.contains($0.subscriptionID)
+                    && !delayedSubscriptionIDs.contains($0.subscriptionID)
             }
-            .map(makeRequest)
+            .map { request in
+                var request = request
+                request.card = request.card ?? pendingByID[request.identifier]?.card
+                return request
+            }
         let requestedQueue = (retainedRequests + replacementRequests)
             .sorted(by: Self.requestOrdering)
         let selectedRequests = Array(requestedQueue.prefix(Self.maximumPendingRequestCount))
@@ -758,46 +759,48 @@ actor AiringReminderManager {
         for defaultTiming: AiringReminderTimingPreset,
         subscriptionID: String? = nil
     ) async throws {
+        let originalSubscriptions = subscriptions
         let pendingRequests = await notificationCenter.pendingRequests().filter {
             subscriptionID == nil || $0.subscriptionID == subscriptionID
         }
-        let rebuilt = pendingRequests.compactMap { request -> AiringReminderRequest? in
-            guard let subscription = currentSubscription(for: request) else { return nil }
+        var rebuilt: [AiringReminderRequest] = []
+        for request in pendingRequests {
+            guard let subscription = currentSubscription(for: request),
+                subscription == originalSubscriptions[request.subscriptionID]
+            else { continue }
             let offset = subscription.effectiveTimingOffsetMinutes(defaultTiming: defaultTiming)
             let fireDate = request.airStamp.addingTimeInterval(TimeInterval(offset * 60))
-            guard fireDate > now() else { return nil }
-            return AiringReminderRequest(
-                identifier: request.identifier,
-                title: request.title,
-                body: Self.notificationBody(
+            guard fireDate > now() else { continue }
+            let card = await cardProvider(subscription) ?? request.card
+            rebuilt.append(
+                AiringReminderRequest(
+                    identifier: request.identifier,
+                    title: request.title,
+                    body: Self.notificationBody(
+                        seasonNumber: request.seasonNumber,
+                        episodeNumber: request.episodeNumber,
+                        timingOffsetMinutes: offset
+                    ),
+                    subscriptionID: request.subscriptionID,
+                    tvMazeShowID: request.tvMazeShowID,
                     seasonNumber: request.seasonNumber,
                     episodeNumber: request.episodeNumber,
-                    timingOffsetMinutes: offset
-                ),
-                subscriptionID: request.subscriptionID,
-                tvMazeShowID: request.tvMazeShowID,
-                seasonNumber: request.seasonNumber,
-                episodeNumber: request.episodeNumber,
-                airStamp: request.airStamp,
-                fireDate: fireDate
-            )
+                    airStamp: request.airStamp,
+                    fireDate: fireDate,
+                    card: card
+                ))
         }
-        await notificationCenter.removePendingRequests(
-            withIdentifiers: pendingRequests.map(\.identifier)
-        )
+        // A timing change may have superseded this rebuild while the card provider ran.
+        let replaceable = pendingRequests.filter {
+            subscriptions[$0.subscriptionID] == originalSubscriptions[$0.subscriptionID]
+        }
+        let replaceableIDs = Set(replaceable.map(\.identifier))
         do {
-            for request in rebuilt {
-                guard let subscription = currentSubscription(for: request) else { continue }
-                _ = try await schedule(request, whileSubscriptionRemains: subscription)
-            }
-        } catch {
-            await notificationCenter.removePendingRequests(
-                withIdentifiers: rebuilt.map(\.identifier)
+            try await replaceRequests(
+                with: rebuilt.filter { replaceableIDs.contains($0.identifier) },
+                preserving: replaceable
             )
-            for request in pendingRequests where request.fireDate > now() {
-                guard let subscription = currentSubscription(for: request) else { continue }
-                _ = try? await schedule(request, whileSubscriptionRemains: subscription)
-            }
+        } catch {
             storedWarning = .schedulingFailure
             throw AiringReminderManagerError.schedulingFailed
         }
@@ -825,21 +828,31 @@ actor AiringReminderManager {
         return subscription
     }
 
-    private func makeRequest(_ candidate: Candidate) -> AiringReminderRequest {
-        AiringReminderRequest(
-            identifier: candidate.identifier,
-            title: candidate.subscription.displayTitle,
+    private func makeRequest(
+        for subscription: AiringReminderSubscription,
+        episode: TVMazeNextEpisodeAiring?
+    ) async -> AiringReminderRequest? {
+        guard let episode else { return nil }
+        let offset = timingOffset(for: subscription)
+        let fireDate = episode.airStamp.addingTimeInterval(TimeInterval(offset * 60))
+        guard fireDate > now() else { return nil }
+        // TVMaze supplies the airing numbers. The card provider uses the library's own season identity.
+        let card = await cardProvider(subscription)
+        return AiringReminderRequest(
+            identifier: Self.requestIdentifier(subscriptionID: subscription.id),
+            title: subscription.displayTitle,
             body: Self.notificationBody(
-                seasonNumber: candidate.episode.seasonNumber,
-                episodeNumber: candidate.episode.episodeNumber,
-                timingOffsetMinutes: timingOffset(for: candidate.subscription)
+                seasonNumber: episode.seasonNumber,
+                episodeNumber: episode.episodeNumber,
+                timingOffsetMinutes: offset
             ),
-            subscriptionID: candidate.subscription.id,
-            tvMazeShowID: candidate.subscription.tvMazeShowID,
-            seasonNumber: candidate.episode.seasonNumber,
-            episodeNumber: candidate.episode.episodeNumber,
-            airStamp: candidate.episode.airStamp,
-            fireDate: candidate.fireDate
+            subscriptionID: subscription.id,
+            tvMazeShowID: subscription.tvMazeShowID,
+            seasonNumber: episode.seasonNumber,
+            episodeNumber: episode.episodeNumber,
+            airStamp: episode.airStamp,
+            fireDate: fireDate,
+            card: card
         )
     }
 
@@ -929,10 +942,13 @@ final class AiringReminderCoordinator {
                 return fixture.makeAiringReminderManager()
             }
         #endif
-        return AiringReminderManager()
+        return AiringReminderManager(cardProvider: { subscription in
+            shared.cardProvider?(subscription)
+        })
     }
 
     private let manager: AiringReminderManager
+    @ObservationIgnored var cardProvider: AiringReminderManager.CardProvider?
     private(set) var snapshot = AiringReminderSnapshot()
     private(set) var isRefreshing = false
     private(set) var lastRefreshFailed = false

@@ -15,7 +15,7 @@ For a readiness check or workflow explanation, inspect and report only. For a re
 
 1. Inspect the working tree, branch state, and existing release tags. Start release work from an up-to-date `main` and review all changes since the latest applicable release tag. Confirm the intended version and tag before changing version metadata.
 2. Prepare the release metadata together:
-   - Update the app version in `MyAnimeList.xcodeproj/project.pbxproj`; check both `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` for the app's build configurations. Do not assume the build number should carry forward or change unrelated test-target versions.
+   - Update the app version in `MyAnimeList.xcodeproj/project.pbxproj`; check both `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, which live in the project-level build configurations so the app and its notification content extension share one version. Do not assume the build number should carry forward or change unrelated test-target versions.
    - Confirm an appropriate entry for the target version in `MyAnimeList/Sources/Models/WhatsNewModels.swift`.
    - Update affected translations in `MyAnimeList/Resources/Localizable.xcstrings` and check the localization catalogs for missing translations. String catalogs are JSON; `jq empty` checks syntax, not translation completeness.
 3. Check whether `README.md`, `README.zh-CN.md`, `docs/anishelf_overview.md`, and `docs/anishelf_overview.en.md` need release-related changes. Update these documents only with explicit user permission.

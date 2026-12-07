@@ -24,6 +24,7 @@
 
         let detailActions: LibraryEntryDetailActions
         let displayItems: [LibraryEntryDisplayItem]
+        let searchMatches: [LibraryEntryIdentity: LibrarySearchMatch]
         let bookmark: LibraryScrollBookmark
         let scrollInputs: LibraryScrollInputs
         let highlightRequest: LibraryHighlightRequest?
@@ -36,6 +37,7 @@
                 ) { item in
                     MacLibraryListRow(
                         item: item,
+                        searchMatch: searchMatches[item.id],
                         detailActions: detailActions,
                         highlightTrigger: highlightRequest?.trigger(for: item.id)
                     )
@@ -112,6 +114,7 @@
         @State private var openInRequest: EntryOpenInRequest?
 
         let item: LibraryEntryDisplayItem
+        let searchMatch: LibrarySearchMatch?
         let detailActions: LibraryEntryDetailActions
         let highlightTrigger: UUID?
 
@@ -120,6 +123,7 @@
             AnimeEntryListRow(
                 entry: item.entry,
                 snapshot: item.snapshot,
+                searchMatch: searchMatch,
                 tapGesturesEnabled: false,
                 onToggleFavorite: toggleFavorite
             )

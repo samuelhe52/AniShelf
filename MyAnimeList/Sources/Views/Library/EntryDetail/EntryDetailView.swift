@@ -37,9 +37,13 @@ struct EntryDetailView: View {
     private let onEditingRequestHandled: ((UUID) -> Void)?
     private let hostPresentationID: UUID?
     private let isCurrentHostPresentation: ((UUID) -> Bool)?
+    /// Pushed onto another page, such as a timeline episode card: the system Back button leaves,
+    /// and `onClose` goes back.
+    private let isPushed: Bool
 
     @State private var conversionTask: Task<Void, Never>?
     @State private var conversionTaskID: UUID?
+    @State private var isConfirmingDiscard = false
 
     private var currentLanguage: Language { followsSystemLanguage ? .current : preferredLanguage }
     /// The hero shows the title logo and centers the quick actions below it.
@@ -72,7 +76,8 @@ struct EntryDetailView: View {
         editingRequestID: UUID? = nil,
         onEditingRequestHandled: ((UUID) -> Void)? = nil,
         hostPresentationID: UUID? = nil,
-        isCurrentHostPresentation: ((UUID) -> Bool)? = nil
+        isCurrentHostPresentation: ((UUID) -> Bool)? = nil,
+        isPushed: Bool = false
     ) {
         self.session = session
         self.detailHost = detailHost
@@ -81,6 +86,7 @@ struct EntryDetailView: View {
         self.onEditingRequestHandled = onEditingRequestHandled
         self.hostPresentationID = hostPresentationID
         self.isCurrentHostPresentation = isCurrentHostPresentation
+        self.isPushed = isPushed
     }
 
     var body: some View {
@@ -96,10 +102,10 @@ struct EntryDetailView: View {
                     }
                 }
                 .onChange(of: session.entry.supportsEpisodeNotes) { hadOwner, hasOwner in
-                    // Without an owner the snapshot read no episode notes, and note editing was
-                    // unavailable. Adopt the restored parent's notes so Discard keeps them.
+                    // Adopt the restored parent's episode state as the Discard baseline.
                     guard !hadOwner, hasOwner else { return }
                     session.originalUserInfo.episodeNotes = session.entry.episodeNotes
+                    session.originalUserInfo.episodeBookmarks = session.entry.episodeBookmarks
                 }
                 .task(id: broadcastActivationTaskID) {
                     session.broadcast.update(broadcastActivationTaskID.activation)
@@ -125,6 +131,7 @@ struct EntryDetailView: View {
                             macInspectorContent(proxy)
                         #else
                             iOSPageContent(proxy)
+                                .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
                         #endif
                     }
                 }
@@ -154,17 +161,25 @@ struct EntryDetailView: View {
             #endif
             .transition(.opacity)
         }
-        .animation(entryReplacementAnimation, value: session.instanceID)
+        .animation(Self.entryReplacementAnimation, value: session.instanceID)
         .heroIgnoresTopSafeArea(showsHero)
         .hiddenNavigationBarBackground()
         #if !os(macOS)
             // On the Mac the inspector's root view owns Hide Inspector.
-            .toolbar { toolbarContent }
+            .animation(.default) { page in
+                page.toolbar { toolbarContent }
+            }
+            // Leaving with unsaved changes asks, through the X; Back would keep them silently.
+            .navigationBarBackButtonHidden(isPushed && hasUnsavedUserInfoChanges)
         #endif
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(
-            session.entry.userInfoHasChanges(comparedTo: session.originalUserInfo)
-        )
+        .interactiveDismissDisabled(hasUnsavedUserInfoChanges)
+        #if os(iOS)
+            // A blocked swipe asks the same question as the X button.
+            .onSheetDismissAttempt {
+                if hasUnsavedUserInfoChanges { isConfirmingDiscard = true }
+            }
+        #endif
     }
 
     /// The page with its sheets and the season conversion dialogs.
@@ -224,7 +239,7 @@ struct EntryDetailView: View {
                     updatePresentation { $0.episodeProgressCompletionPrompt = nil }
                 }
             } message: { prompt in
-                Text(episodeProgressCompletionPromptMessage(for: prompt))
+                Text(prompt.localizedMessage)
             }
             .alert(
                 EntryDetailL10n.updateDatesPromptTitle,
@@ -282,11 +297,12 @@ struct EntryDetailView: View {
 
     // MARK: - Hero
 
-    /// The iPad inspector cross-fades to another entry.
+    /// The iPad inspector cross-fades to another entry, and the timeline's episode card to another
+    /// episode.
     ///
     /// The Mac inspector swaps instantly, as Mail and Finder do; a fade there also draws its
     /// material cards flat dark.
-    private var entryReplacementAnimation: Animation? {
+    static var entryReplacementAnimation: Animation? {
         #if os(macOS)
             nil
         #else
@@ -369,7 +385,7 @@ struct EntryDetailView: View {
         case .broadcastValidation:
             EntryDetailBroadcastValidationSheet(
                 model: session.broadcast,
-                searchTitle: broadcastTitleFallbackName,
+                searchTitle: session.entry.broadcastTitleFallbackName,
                 displayTitle: session.model.displayTitle
             )
             .presentationBackground(Color.platformSystemGroupedBackground)
@@ -656,8 +672,20 @@ struct EntryDetailView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .platformTrailing) {
-            doneToolbarControl
+        // There is nothing to cancel until something changes.
+        if hasUnsavedUserInfoChanges {
+            ToolbarItem(placement: .cancellationAction) {
+                EntryDetailCancelButton(isConfirmingDiscard: $isConfirmingDiscard) {
+                    discardUserEdits()
+                    closePresentation()
+                }
+            }
+        }
+        // Pushed, Back stands in for the checkmark until there is something to save.
+        if !isPushed || hasUnsavedUserInfoChanges {
+            ToolbarItem(placement: .sheetTrailing) {
+                EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+            }
         }
     }
 
@@ -673,19 +701,7 @@ struct EntryDetailView: View {
 
     private func presentBroadcastValidation() {
         updatePresentation { $0.activeSheet = .broadcastValidation }
-        session.broadcast.startTitleFallback(named: broadcastTitleFallbackName)
-    }
-
-    private var broadcastTitleFallbackName: String {
-        let seriesEntry = session.entry.parentSeriesEntry ?? session.entry
-        let englishTitle = seriesEntry.nameTranslations
-            .sorted { $0.key < $1.key }
-            .first { key, value in
-                key.lowercased().hasPrefix("en-")
-                    && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }?
-            .value
-        return englishTitle ?? seriesEntry.name
+        session.broadcast.startTitleFallback(named: session.entry.broadcastTitleFallbackName)
     }
 
     private var dropActionTitle: LocalizedStringResource {
@@ -695,31 +711,6 @@ struct EntryDetailView: View {
 
     private var dropActionSystemImage: String {
         session.entry.watchStatus == .dropped ? "arrow.uturn.backward.circle" : "xmark.circle"
-    }
-
-    @ViewBuilder
-    private var doneToolbarControl: some View {
-        if !shouldConfirmBeforeSaving {
-            Button(String(localized: EntryDetailL10n.done)) {
-                closePresentation()
-            }
-            .font(.headline.weight(.semibold))
-            .foregroundStyle(.primary)
-        } else {
-            Menu {
-                Button(EntryDetailL10n.save) {
-                    saveAndDismissIfNeeded()
-                }
-                Button(EntryDetailL10n.discardChanges, role: .destructive) {
-                    discardUserEdits()
-                    closePresentation()
-                }
-            } label: {
-                Text(String(localized: EntryDetailL10n.done))
-                    .font(.headline.weight(.semibold))
-                    .foregroundStyle(.primary)
-            }
-        }
     }
 
     private var hasUnsavedUserInfoChanges: Bool {
@@ -808,14 +799,6 @@ struct EntryDetailView: View {
         )
     }
 
-    private var shouldConfirmBeforeSaving: Bool {
-        // Only non-incremental note changes require confirmation.
-        !session.entry.notes.hasPrefix(session.originalUserInfo.notes)
-            || session.originalUserInfo.episodeNotes.contains { note in
-                !note.isEmpty && !(session.entry.episodeNote(at: note.anchor)?.text ?? "").hasPrefix(note.text)
-            }
-    }
-
     private func saveAndDismissIfNeeded() {
         if hasUnsavedUserInfoChanges {
             saveUserEdits()
@@ -879,17 +862,6 @@ struct EntryDetailView: View {
         _ prompt: AnimeEntryEpisodeProgressCompletionPrompt
     ) {
         updatePresentation { $0.episodeProgressCompletionPrompt = prompt }
-    }
-
-    private func episodeProgressCompletionPromptMessage(
-        for prompt: AnimeEntryEpisodeProgressCompletionPrompt
-    ) -> LocalizedStringResource {
-        switch prompt {
-        case .seasonWatched:
-            EntryDetailL10n.seasonEpisodeProgressFinishedMessage
-        case .seriesWatched:
-            EntryDetailL10n.seriesEpisodeProgressFinishedMessage
-        }
     }
 
     private var convertMenuTitle: LocalizedStringResource {
@@ -1034,5 +1006,43 @@ struct EntryDetailView: View {
 
     private static func isCancellation(_ error: Error) -> Bool {
         error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+}
+
+/// The sheet's X, shown only with unsaved edits. It asks before discarding them; a blocked
+/// swipe presents the same dialog.
+fileprivate struct EntryDetailCancelButton: View {
+    @Binding var isConfirmingDiscard: Bool
+    let discard: () -> Void
+
+    var body: some View {
+        Button {
+            isConfirmingDiscard = true
+        } label: {
+            SheetCloseLabel(title: EntryDetailL10n.cancel)
+        }
+        .accessibilityLabel(Text(EntryDetailL10n.cancel))
+        .confirmationDialog(
+            EntryDetailL10n.discardChanges,
+            isPresented: $isConfirmingDiscard,
+            titleVisibility: .hidden
+        ) {
+            Button(EntryDetailL10n.discardChanges, role: .destructive, action: discard)
+            Button(EntryDetailL10n.keepEditing, role: .cancel) {}
+        } message: {
+            Text(EntryDetailL10n.discardChangesMessage)
+        }
+    }
+}
+
+/// The sheet's checkmark: saves and closes.
+fileprivate struct EntryDetailDoneButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        // A plain glass button; the system confirm role draws a tinted, prominent one.
+        Button(action: action) {
+            SheetConfirmLabel(title: EntryDetailL10n.done)
+        }
     }
 }

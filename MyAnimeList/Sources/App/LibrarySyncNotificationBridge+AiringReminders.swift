@@ -36,16 +36,20 @@ extension LibrarySyncNotificationBridge: UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        guard
-            let entryIdentityRawID = Self.airingReminderRoute(
-                requestIdentifier: response.notification.request.identifier,
-                userInfo: response.notification.request.content.userInfo
-            )
-        else {
-            return
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        // UIKit finishes the notification response by updating its scene snapshot on the main thread.
+        nonisolated(unsafe) let response = response
+        Task { @MainActor in
+            defer { completionHandler() }
+            guard
+                let entryIdentityRawID = Self.airingReminderRoute(
+                    requestIdentifier: response.notification.request.identifier,
+                    userInfo: response.notification.request.content.userInfo
+                )
+            else { return }
+            await openAiringReminder(entryIdentityRawID: entryIdentityRawID, response: response)
         }
-        await openAiringReminder(entryIdentityRawID: entryIdentityRawID, response: response)
     }
 }

@@ -207,3 +207,4 @@ The release version is set when the entry is written, at release time.
 - Updated 2026-10-30: removal is keyed by `CachedImageKey` rather than `TMDbImage`, and
   `TMDbImage` gained `init(fallbackURL:variant:)` for legacy DTO URLs; tests run on
   macOS instead of the simulator. Corrected in place — see [001-action.md](001-action.md)
+- Updated 2026-12-06: search results and the poster picker no longer load originals into the display cache, and the long-term gallery setting is gone — see [053-image-cache](../053-image-cache/000-plan.md)

@@ -1,0 +1,22 @@
+#!/bin/sh
+# AniShelf pre-commit checks. Enable once per clone with `make hooks`.
+# Checks only what the commit stages: string catalog changes and newly added Swift files.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+status=0
+
+python3 "$root/scripts/check_xcstrings.py" || status=1
+
+missing=$(git diff --cached --name-only --diff-filter=A -z -- '*.swift' |
+    xargs -0 -I{} sh -c '
+        case "$1" in Package.swift|*/Package.swift|*/Vendor/*) exit 0 ;; esac
+        git show ":$1" | head -n 10 |
+            grep -Eq "^//  Created by .+ on [0-9]{4}/[0-9]{1,2}/[0-9]{1,2}\.$" || printf "  %s\n" "$1"
+    ' _ {})
+if [ -n "$missing" ]; then
+    echo "New Swift files without the standard header (see AGENTS.md, Code Style):" >&2
+    echo "$missing" >&2
+    status=1
+fi
+
+exit $status

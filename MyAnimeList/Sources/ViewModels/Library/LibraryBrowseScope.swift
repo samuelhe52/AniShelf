@@ -29,6 +29,10 @@ final class LibraryBrowseScope {
 
     @ObservationIgnored let store: LibraryStore
 
+    #if os(macOS)
+        var showsAiringTimeline = false
+    #endif
+
     var filters: Set<LibraryStore.AnimeFilter>
     /// The category this window is narrowed to; `nil` means All.
     ///
@@ -160,6 +164,12 @@ final class LibraryBrowseScope {
     // MARK: - Display list
 
     var displayItems: [LibraryEntryDisplayItem] { display.items }
+
+    /// Changes whenever the display list is rebuilt; caches derived from `displayItems` key on it.
+    var displayRevision: Int {
+        _ = display
+        return displayGeneration
+    }
 
     var displayIDs: [LibraryEntryIdentity] { display.ids }
 

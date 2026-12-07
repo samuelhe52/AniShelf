@@ -12,6 +12,8 @@
   </p>
 
   <p><a href="README.zh-CN.md">中文</a> · <a href="https://anishelf.konakona.dev">Website</a> · <a href="docs/anishelf_overview.en.md">User Guide</a> · <a href="docs/screenshots.md">Screenshots</a> · <a href="https://testflight.apple.com/join/ns3sR38X">TestFlight Beta</a></p>
+
+  <p>QQ group: 1091018757 (discussion is mainly in Chinese)</p>
 </div>
 
 ---
@@ -71,6 +73,7 @@ Requires Xcode 27 and Swift 6.
 ```bash
 git clone https://github.com/samuelhe52/AniShelf.git
 cd AniShelf
+make hooks                   # enables the pre-commit checks
 open MyAnimeList.xcodeproj   # then ⌘R; the app asks for your TMDb API key on first launch
 ```
 

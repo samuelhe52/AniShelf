@@ -167,7 +167,7 @@ struct SharingCardExportPipeline {
     /// consistent downstream rendering.
     func loadImage(from url: URL, exportSize: SharingCardExportSize) async throws -> PlatformImage {
         let result = try await KingfisherManager.shared.retrieveImage(
-            with: url,
+            with: SourceImageCache.resource(for: url),
             options: imageLoadingOptions(for: exportSize)
         )
         try Task.checkCancellation()
@@ -266,13 +266,10 @@ struct SharingCardExportPipeline {
     private func imageLoadingOptions(
         for exportSize: SharingCardExportSize
     ) -> KingfisherOptionsInfo {
-        guard let maximumPixelWidth = exportSize.maximumPixelWidth else { return [] }
-        return [
-            .processor(
-                SharingCardWidthDownsamplingProcessor(maximumPixelWidth: maximumPixelWidth)
-            ),
-            .scaleFactor(1)
-        ]
+        guard let maximumPixelWidth = exportSize.maximumPixelWidth else { return SourceImageCache.options() }
+        return SourceImageCache.options(
+            processor: SharingCardWidthDownsamplingProcessor(maximumPixelWidth: maximumPixelWidth)
+        ) + [.scaleFactor(1)]
     }
 
     /// Persists the rendered image to a temporary file on a background queue.

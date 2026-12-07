@@ -12,11 +12,13 @@ enum EntryDetailL10n {
     static let loading: LocalizedStringResource = "Loading…"
     static let done: LocalizedStringResource = "Done"
     static let showDetail: LocalizedStringResource = "Show Detail"
-    static let save: LocalizedStringResource = "Save"
     static let cancel: LocalizedStringResource = "Cancel"
     static let notNow: LocalizedStringResource = "Not Now"
     static let discard: LocalizedStringResource = "Discard"
     static let discardChanges: LocalizedStringResource = "Discard Changes"
+    static let keepEditing: LocalizedStringResource = "Keep Editing"
+    static let discardChangesMessage: LocalizedStringResource =
+        "Your changes to this entry haven’t been saved."
     static let changePoster: LocalizedStringResource = "Change Poster"
     static let overview: LocalizedStringResource = "Overview"
     static let tracking: LocalizedStringResource = "Tracking"
@@ -165,6 +167,27 @@ enum EntryDetailL10n {
 enum EntryDetailScrollTarget: Hashable {
     case editingSection
     case episodesSection
+    /// The insertion point of the inline notes editor.
+    case notesCaret
+}
+
+/// Scrolls the entry detail page the least amount that reveals a target.
+struct EntryDetailRevealAction {
+    fileprivate let reveal: (EntryDetailScrollTarget) -> Void
+
+    init(_ proxy: ScrollViewProxy) {
+        reveal = { target in
+            withAnimation(.snappy) { proxy.scrollTo(target) }
+        }
+    }
+
+    func callAsFunction(_ target: EntryDetailScrollTarget) {
+        reveal(target)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var entryDetailReveal: EntryDetailRevealAction?
 }
 
 extension EntryDetailL10n {

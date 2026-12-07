@@ -15,7 +15,7 @@ extension SchemaV2_8_5 {
         public var name: String
         public var logoPath: String?
         public var displayOrder: Int
-        public var detail: AnimeEntryDetail? = nil
+        public var detail: SchemaV2_8_5.AnimeEntryDetail? = nil
 
         public init(
             id: Int,
@@ -49,7 +49,7 @@ extension SchemaV2_8_5 {
         public var actorName: String
         public var profilePath: String?
         public var displayOrder: Int
-        public var detail: AnimeEntryDetail? = nil
+        public var detail: SchemaV2_8_5.AnimeEntryDetail? = nil
 
         public init(
             id: Int,
@@ -99,10 +99,10 @@ extension SchemaV2_8_5 {
         public var role: String
         public var department: String?
         public var profilePath: String?
-        @Relationship(deleteRule: .cascade, inverse: \AnimeEntryStaffJob.staff)
-        public var jobs: [AnimeEntryStaffJob] = []
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV2_8_5.AnimeEntryStaffJob.staff)
+        public var jobs: [SchemaV2_8_5.AnimeEntryStaffJob] = []
         public var displayOrder: Int
-        public var detail: AnimeEntryDetail? = nil
+        public var detail: SchemaV2_8_5.AnimeEntryDetail? = nil
 
         public init(
             id: Int,
@@ -111,7 +111,7 @@ extension SchemaV2_8_5 {
             department: String? = nil,
             profilePath: String? = nil,
             profileURL: URL? = nil,
-            jobs: [AnimeEntryStaffJob] = [],
+            jobs: [SchemaV2_8_5.AnimeEntryStaffJob] = [],
             displayOrder: Int = 0
         ) {
             self.id = id
@@ -133,7 +133,7 @@ extension SchemaV2_8_5 {
                 profilePath: dto.profilePath,
                 profileURL: dto.profileURL,
                 jobs: dto.jobs.enumerated().map {
-                    AnimeEntryStaffJob(from: $0.element, displayOrder: $0.offset)
+                    SchemaV2_8_5.AnimeEntryStaffJob(from: $0.element, displayOrder: $0.offset)
                 },
                 displayOrder: displayOrder
             )
@@ -146,7 +146,7 @@ extension SchemaV2_8_5 {
         public var job: String
         public var episodeCount: Int
         public var displayOrder: Int
-        public var staff: AnimeEntryStaff? = nil
+        public var staff: SchemaV2_8_5.AnimeEntryStaff? = nil
 
         public init(
             creditID: String,
@@ -177,7 +177,7 @@ extension SchemaV2_8_5 {
         public var title: String
         public var posterPath: String?
         public var episodeCount: Int?
-        public var detail: AnimeEntryDetail? = nil
+        public var detail: SchemaV2_8_5.AnimeEntryDetail? = nil
 
         public init(
             id: Int,
@@ -225,7 +225,7 @@ extension SchemaV2_8_5 {
         public var airDate: Date?
         public var imagePath: String?
         public var displayOrder: Int
-        public var detail: AnimeEntryDetail? = nil
+        public var detail: SchemaV2_8_5.AnimeEntryDetail? = nil
 
         public init(
             id: Int,
@@ -277,7 +277,7 @@ extension SchemaV2_8_5 {
         public var seasonNumber: Int
         public var watchedThroughEpisode: Int
         public var updatedAt: Date
-        public var entry: AnimeEntry? = nil
+        public var entry: SchemaV2_8_5.AnimeEntry? = nil
 
         public init(
             seasonNumber: Int,

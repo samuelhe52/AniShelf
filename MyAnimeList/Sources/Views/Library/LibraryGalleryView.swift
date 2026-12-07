@@ -16,23 +16,34 @@ import SwiftUI
         @Environment(LibraryBrowseScope.self) private var scope
         @Environment(LibraryEntryInteractionState.self) var interaction
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @AppStorage(.libraryGalleryWatchDatesEnabled) private var watchDatesEnabled = false
+        /// Room for the `AnimeEntryDates` pill and its gap to the poster.
+        @ScaledMetric(relativeTo: .caption2) private var watchDatesHeight: CGFloat = 84
         let bookmark: LibraryScrollBookmark
         let scrollInputs: LibraryScrollInputs
         let detailActions: LibraryEntryDetailActions
+        let windowWidth: CGFloat
+        let limitsPosterBias: Bool
         /// The aligned card; the gallery's own position, which the bookmark follows.
         @State private var currentEntryID: LibraryEntryIdentity?
+        /// Holds the content where it was when the inspector resizes the Gallery, then eases to 0.
+        @State private var inspectorShift: CGFloat = 0
 
         init(
             bookmark: LibraryScrollBookmark,
             scrollInputs: LibraryScrollInputs,
             displayIDs: [LibraryEntryIdentity],
-            detailActions: LibraryEntryDetailActions
+            detailActions: LibraryEntryDetailActions,
+            windowWidth: CGFloat,
+            limitsPosterBias: Bool
         ) {
             self.bookmark = bookmark
             self.scrollInputs = scrollInputs
             self.detailActions = detailActions
+            self.windowWidth = windowWidth
+            self.limitsPosterBias = limitsPosterBias
             // Start on the bookmarked card, so the first frame does not show the first one.
-            self._currentEntryID = State(initialValue: bookmark.target(in: displayIDs))
+            self._currentEntryID = State(initialValue: bookmark.target(in: displayIDs) ?? displayIDs.first)
         }
 
         var body: some View {
@@ -49,91 +60,158 @@ import SwiftUI
         }
 
         private var libraryContent: some View {
-            GeometryReader { geometry in
-                let arrangement = LibraryGalleryLayoutPolicy().arrangement(
-                    for:
-                        .init(
-                            availableSize: geometry.size,
-                            dynamicTypeSize: dynamicTypeSize
+            VStack(spacing: 8) {
+                GeometryReader { geometry in
+                    let layout = LibraryGalleryLayoutPolicy().layout(
+                        for: .init(
+                            availableSize: CGSize(width: windowWidth, height: geometry.size.height),
+                            dynamicTypeSize: dynamicTypeSize,
+                            headerHeight: watchDatesEnabled ? watchDatesHeight : 0,
+                            limitsPosterBias: limitsPosterBias
                         )
-                )
-
-                switch arrangement {
-                case .singlePage:
-                    galleryScroll(
-                        itemWidth: geometry.size.width,
-                        itemSpacing: 0,
-                        horizontalContentMargin: 0,
-                        height: geometry.size.height
                     )
-                case .shelf(let cardWidth):
-                    let itemWidth = min(cardWidth + 52, geometry.size.width)
-                    galleryScroll(
-                        itemWidth: itemWidth,
-                        itemSpacing: 12,
-                        horizontalContentMargin: max((geometry.size.width - itemWidth) / 2, 20),
-                        height: geometry.size.height
-                    )
+                    galleryViewport(layout: layout, size: geometry.size)
+                        .overlay(alignment: .top) {
+                            if layout.showsHeader, let entry = currentEntry {
+                                AnimeEntryDates(entry: entry, maximumWidth: layout.cardSize.width)
+                                    .frame(height: layout.headerHeight, alignment: .top)
+                                    .offset(y: layout.headerTop(in: geometry.size.height))
+                                    // Swipes that start on the dates still scroll the posters.
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                }
+                GalleryCaption(entry: currentEntry)
+                    .padding(.horizontal, 16)
+            }
+            .offset(x: inspectorShift)
+            // The inspector column sets the Gallery's final width in one step, then slides in
+            // over it. Without this the carousel would jump to the new center at once.
+            .onGeometryChange(for: ViewportWidths.self) { proxy in
+                ViewportWidths(gallery: proxy.size.width, window: windowWidth)
+            } action: { old, new in
+                // Window resizes reflow the layout; only follow the inspector opening or closing.
+                // That changes the width by the whole column (at least 400 pt), while dragging
+                // the column's edge moves it a few points per frame within 400–520 pt; sliding
+                // after every step of a drag makes the carousel flicker.
+                guard
+                    old.window == new.window,
+                    abs(old.gallery - new.gallery) >= Self.inspectorToggleMinimumWidthChange
+                else { return }
+                inspectorShift += (old.gallery - new.gallery) / 2
+                Task { @MainActor in
+                    withAnimation(.smooth(duration: 0.4)) { inspectorShift = 0 }
                 }
             }
         }
 
-        private func galleryScroll(
-            itemWidth: CGFloat,
-            itemSpacing: CGFloat,
-            horizontalContentMargin: CGFloat,
-            height: CGFloat
-        ) -> some View {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: itemSpacing) {
-                    ForEach(scope.displayItems) { item in
-                        AnimeEntryCardWrapper(
-                            entry: item.entry,
-                            snapshot: item.snapshot,
-                            detailActions: detailActions,
-                            onToggleFavorite: toggleFavorite
+        /// Below the inspector's 400 pt minimum column width, above its 120 pt resize range.
+        private static let inspectorToggleMinimumWidthChange: CGFloat = 200
+
+        private struct ViewportWidths: Equatable {
+            var gallery: CGFloat
+            var window: CGFloat
+        }
+
+        /// The view's bounds widened on both sides.
+        ///
+        /// A clip shape, not a mask, keeps the carousel out of offscreen rendering.
+        /// At an overhang of 0 it matches `.clipped()`.
+        private struct HorizontallyExtendedRect: Shape {
+            var overhang: CGFloat
+
+            var animatableData: CGFloat {
+                get { overhang }
+                set { overhang = newValue }
+            }
+
+            func path(in rect: CGRect) -> Path {
+                Path(rect.insetBy(dx: -overhang, dy: 0))
+            }
+        }
+
+        private var currentEntry: AnimeEntry? {
+            currentEntryID.flatMap { scope.displayedEntry(for: $0) }
+        }
+
+        private func galleryViewport(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
+            galleryScroll(layout: layout, slotHeight: size.height)
+                // A reflow changes the slot stride. Restore the selected ID in the new layout.
+                .id(layout.slotWidth)
+                // Keep the scroll geometry fixed as the inspector changes the visible pane.
+                // Otherwise the scroll view can adjust its offset as the margins change,
+                // moving the posters separately from the caption and inspector animation.
+                .frame(width: windowWidth)
+                .frame(width: size.width)
+                // Keep painting under the inspector while it slides in.
+                .clipShape(HorizontallyExtendedRect(overhang: abs(inspectorShift)))
+                .contentShape(.interaction, Rectangle())
+                .overlay(alignment: .trailing) {
+                    if interaction.inspectorPresentation != nil {
+                        LinearGradient(
+                            colors: [.clear, Color.platformSystemBackground],
+                            startPoint: .leading,
+                            endPoint: .trailing
                         )
-                        .frame(width: itemWidth, height: height)
+                        .frame(width: 36)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
+        }
+
+        private func galleryScroll(layout: LibraryGalleryLayoutPolicy.Layout, slotHeight: CGFloat) -> some View {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(scope.displayItems) { item in
+                        AnimeEntryCard(
+                            item: item,
+                            isCentered: currentEntryID == item.id,
+                            layout: layout,
+                            viewportWidth: windowWidth,
+                            slotHeight: slotHeight,
+                            detailActions: detailActions,
+                            onToggleFavorite: toggleFavorite,
+                            onCenter: { center(item.id) }
+                        )
                     }
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, horizontalContentMargin, for: .scrollContent)
+            .contentMargins(.horizontal, max(0, (windowWidth - layout.slotWidth) / 2), for: .scrollContent)
+            .scrollIndicators(.hidden)
             .accessibilityIdentifier("library-gallery")
             .animation(.default, value: scope.groupStrategy)
             .animation(.default, value: scope.sortReversed)
             .animation(.default, value: scope.sortStrategy)
             .animation(.default, value: scope.filters)
             .scrollClipDisabled()
-            .overlay(alignment: .trailing) {
-                if interaction.inspectorPresentation != nil {
-                    LinearGradient(
-                        colors: [.clear, Color.platformSystemBackground],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 36)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                }
-            }
+            .coordinateSpace(name: LibraryGalleryLayoutPolicy.viewportSpace)
             .scrollPosition(id: $currentEntryID)
-            .scrollTargetBehavior(.viewAligned)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             // Hold the restored card until the user swipes.
-            .onAppear { bookmark.settle(on: currentEntryID, order: scope.displayIDs) }
+            .onAppear {
+                if currentEntryID == nil { currentEntryID = scope.displayIDs.first }
+                bookmark.settle(on: currentEntryID, order: scope.displayIDs)
+            }
             .onChange(of: currentEntryID, initial: true) { _, entryID in
                 guard let entryID,
-                    let entry = scope.displayItems.first(where: { $0.id == entryID })?.entry
+                    let entry = scope.displayedEntry(for: entryID)
                 else { return }
                 bookmark.record(entryID, order: scope.displayIDs)
                 interaction.focus(entry)
             }
             // One handler for both, so a jump that also leaves a category goes to its entry.
             .onChange(of: scrollInputs) { old, new in
-                let target = new.request != old.request ? new.request?.entryID : scope.displayIDs.first
-                guard let target, target != currentEntryID else { return }
-                bookmark.settle(on: target, order: scope.displayIDs)
-                currentEntryID = target
+                if new.request != old.request {
+                    guard let target = new.request?.entryID, target != currentEntryID else { return }
+                    // A search jump (including after an add) changes the scroll binding in
+                    // this callback, separately from the animation of the inserted cards.
+                    center(target)
+                } else if let first = scope.displayIDs.first, first != currentEntryID {
+                    bookmark.settle(on: first, order: scope.displayIDs)
+                    currentEntryID = first
+                }
             }
             // When the aligned card is deleted or leaves the list, align its nearest neighbor.
             // Settle rather than record: a restore may still hold the bookmark, and a held
@@ -149,6 +227,11 @@ import SwiftUI
             }
         }
 
+        private func center(_ id: LibraryEntryIdentity) {
+            bookmark.settle(on: id, order: scope.displayIDs)
+            withAnimation(.smooth) { currentEntryID = id }
+        }
+
         private var emptyLibraryResource: LocalizedStringResource {
             "The library is empty."
         }
@@ -159,57 +242,43 @@ import SwiftUI
 
     }
 
-    fileprivate struct AnimeEntryCardWrapper: View {
-        var entry: AnimeEntry
-        var snapshot: LibraryEntrySnapshot
-        let detailActions: LibraryEntryDetailActions
-        let onToggleFavorite: (AnimeEntry) -> Void
+    fileprivate struct GalleryCaption: View {
+        @AppStorage(.episodeProgressTrackingEnabled) private var tracksEpisodes = false
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-        @Environment(LibraryEntryInteractionState.self) private var interaction
-        @State private var imageLoaded: Bool = false
+        let entry: AnimeEntry?
 
         var body: some View {
-            VStack(spacing: 14) {
-                if imageLoaded {
-                    AnimeEntryDates(snapshot: snapshot)
-                }
-                AnimeEntryCard(
-                    entry: entry,
-                    snapshot: snapshot,
-                    onOpenDetails: openDetails,
-                    onToggleFavorite: onToggleFavorite,
-                    imageLoaded: $imageLoaded
-                )
-                .contextMenu {
-                    contextMenu(for: entry)
-                } preview: {
-                    EntryContextMenuPreview(snapshot: snapshot)
-                }
+            VStack(spacing: 3) {
+                Text(entry?.displayName ?? "")
+                    .font(.headline)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1, reservesSpace: true)
+                Text(metadata)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1, reservesSpace: true)
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 4)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .multilineTextAlignment(.center)
+            .accessibilityElement(children: .combine)
         }
 
-        @ViewBuilder
-        func contextMenu(for entry: AnimeEntry) -> some View {
-            ControlGroup {
-                interaction.actions.editButton(for: entry, editEntry: editEntry)
-                interaction.actions.shareButton(for: entry)
+        private var metadata: String {
+            guard let entry else { return "" }
+            let year = entry.onAirDate?.formatted(.dateTime.year())
+            return [year, episodeText(for: entry)].compactMap { $0 }.joined(separator: " · ")
+        }
+
+        private func episodeText(for entry: AnimeEntry) -> String? {
+            switch EpisodeProgressDisplay(entry: entry, tracksEpisodes: tracksEpisodes) {
+            case .progress(let watched, let count?):
+                String(localized: "\(watched) / \(count) episodes")
+            case .progress(let watched, nil):
+                String(localized: "Watched through episode \(watched)")
+            case .total(let count):
+                String(localized: "\(count) episodes")
+            case nil:
+                nil
             }
-            interaction.actions.categoriesMenu(for: entry)
-            interaction.actions.switchPosterButton(for: entry)
-            interaction.actions.savePosterButton(for: entry)
-            interaction.actions.deleteButton(for: entry)
-        }
-
-        private func openDetails() {
-            detailActions.open(entry)
-        }
-
-        private func editEntry(_ entry: AnimeEntry) {
-            detailActions.edit(entry)
         }
     }
 #endif

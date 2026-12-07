@@ -249,6 +249,110 @@ struct LibraryEntryInteractionStateTests {
             #expect(state.detailEditRequest == nil)
             #expect(state.presentedDetailEntryID == entry.libraryIdentity)
         }
+
+        // Timeline episode cards share the detail host (docs-ai 052/006).
+        private static let firstRow = AiringTimelineRow.ID(seriesID: 7, seasonNumber: 1, episodeNumber: 3)
+        private static let secondRow = AiringTimelineRow.ID(seriesID: 7, seasonNumber: 1, episodeNumber: 4)
+
+        @Test(arguments: [LibraryEntryDetailHost.inspector, .sheet])
+        @MainActor func timelineEpisodeMigratesWithItsPushedEntry(initialHost: LibraryEntryDetailHost) throws {
+            let state = LibraryEntryInteractionState(initialDetailHost: initialHost)
+            let entry = AnimeEntry.template(id: 42)
+            state.presentTimelineEpisode(Self.firstRow)
+            state.pushTimelineEntry(entry)
+            let original = try #require(state.detailHostPresentation)
+            state.detailHostDidAppear(original)
+            let destination: LibraryEntryDetailHost = initialHost == .inspector ? .sheet : .inspector
+
+            state.requestDetailHost(destination, migrationBlocked: false)
+            #expect(state.retiringDetailHostPresentationID == original.id)
+            // The retiring host cannot pop the entry from the one that replaces it.
+            state.popTimelineEntry(ifHostPresentationID: original.id)
+            state.detailHostDidDisappear(original, migrationBlocked: false)
+
+            let replacement = try #require(state.detailHostPresentation)
+            #expect(replacement.host == destination)
+            #expect(replacement.id != original.id)
+            #expect(replacement.item == .timelineEpisode(Self.firstRow, pushedEntry: entry.libraryIdentity))
+            #expect(state.presentedDetailEntryID == entry.libraryIdentity)
+            #expect(state.presentedTimelineRowID == Self.firstRow)
+            // Neither the episode nor its pushed entry is restored.
+            #expect(state.restorableDetailEntryID == nil)
+        }
+
+        @Test @MainActor func pushingAndPoppingAnEntryKeepsTheEpisodeHost() throws {
+            let state = LibraryEntryInteractionState(initialDetailHost: .inspector)
+            let entry = AnimeEntry.template(id: 42)
+            state.pushTimelineEntry(entry)
+            #expect(state.detailPresentation == nil)
+
+            state.presentTimelineEpisode(Self.firstRow)
+            let host = try #require(state.inspectorPresentation)
+            let presentation = try #require(state.detailPresentation)
+            #expect(state.presentedDetailEntryID == nil)
+
+            state.pushTimelineEntry(entry)
+            #expect(state.presentedDetailEntryID == entry.libraryIdentity)
+            #expect(state.inspectorPresentation?.id == host.id)
+            #expect(state.detailPresentation?.id == presentation.id)
+            #expect(state.inspectorPresentation?.item == state.detailPresentation?.item)
+
+            state.popTimelineEntry(ifHostPresentationID: UUID())
+            #expect(state.presentedDetailEntryID == entry.libraryIdentity)
+            state.popTimelineEntry(ifHostPresentationID: host.id)
+            #expect(state.presentedDetailEntryID == nil)
+            #expect(state.inspectorPresentation?.id == host.id)
+            #expect(state.inspectorPresentation?.item == .timelineEpisode(Self.firstRow))
+
+            // Another row shows its own card, not the previous card's pushed entry.
+            state.pushTimelineEntry(entry)
+            state.presentTimelineEpisode(Self.secondRow)
+            #expect(state.inspectorPresentation?.item == .timelineEpisode(Self.secondRow))
+        }
+
+        @Test @MainActor func entriesAndEpisodesReplaceEachOtherInTheSameHost() throws {
+            let state = LibraryEntryInteractionState(initialDetailHost: .inspector)
+            let entry = AnimeEntry.template(id: 42)
+            state.setEditingEntry(entry)
+            let host = try #require(state.inspectorPresentation)
+            #expect(state.restorableDetailEntryID == entry.libraryIdentity)
+
+            state.presentTimelineEpisode(Self.firstRow)
+            #expect(state.inspectorPresentation?.id == host.id)
+            #expect(state.detailEditRequest == nil)
+            #expect(state.restorableDetailEntryID == nil)
+
+            state.openDetails(for: entry)
+            #expect(state.inspectorPresentation?.id == host.id)
+            #expect(state.inspectorPresentation?.item == .entry(entry.libraryIdentity))
+            #expect(state.presentedTimelineRowID == nil)
+        }
+
+        @Test @MainActor func scheduleRefreshFollowsTheRowAndKeepsAPushedEntry() {
+            let state = LibraryEntryInteractionState(initialDetailHost: .inspector)
+            let entry = AnimeEntry.template(id: 42)
+            state.presentTimelineEpisode(Self.firstRow)
+            state.pushTimelineEntry(entry)
+
+            state.retargetTimelineEpisode(to: Self.secondRow)
+            #expect(state.detailPresentation?.item == .timelineEpisode(Self.secondRow, pushedEntry: entry.libraryIdentity))
+            #expect(state.inspectorPresentation?.item == state.detailPresentation?.item)
+
+            // Editing the pushed entry can take its row off the timeline.
+            state.retargetTimelineEpisode(to: nil)
+            #expect(state.presentedDetailEntryID == entry.libraryIdentity)
+
+            let host = state.inspectorPresentation?.id ?? UUID()
+            state.popTimelineEntry(ifHostPresentationID: host)
+            state.retargetTimelineEpisode(to: nil)
+            #expect(state.detailPresentation == nil)
+            #expect(state.detailHostPresentation == nil)
+
+            // An entry item ignores timeline refreshes.
+            state.openDetails(for: entry)
+            state.retargetTimelineEpisode(to: nil)
+            #expect(state.presentedDetailEntryID == entry.libraryIdentity)
+        }
     #endif
 
     // Entry edits from the inspector must reach the cached row snapshots; see docs-ai 023.
@@ -346,20 +450,26 @@ struct LibraryEntryInteractionStateTests {
         #expect(state.pendingPasteRequest == nil)
     }
 
-    @Test @MainActor func pasteKeepsTargetEpisodeNotesWhileCopiedTextCarriesThem() {
+    @Test @MainActor func pasteKeepsTargetEpisodeStateWhileCopiedTextCarriesIt() {
         let state = LibraryEntryActionState()
         let target = AnimeEntry(name: "Target", type: .series, tmdbID: 1)
-        target.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 1), text: "Target episode")
+        let targetAnchor = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 1)
+        target.updateEpisodeNote(at: targetAnchor, text: "Target episode")
+        target.setEpisodeBookmarked(true, at: targetAnchor)
         let source = AnimeEntry(name: "Source", type: .series, tmdbID: 2)
+        let sourceAnchor = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 2)
         source.notes = "Pasted note"
-        source.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 2), text: "Source episode")
+        source.updateEpisodeNote(at: sourceAnchor, text: "Source episode")
+        source.setEpisodeBookmarked(true, at: sourceAnchor)
 
         #expect(source.userInfo.description.contains("S1 E2: Source episode"))
+        #expect(source.userInfo.description.contains("Bookmarked Episodes: S1 E2"))
         state.preparePaste(source.userInfo, for: target)
 
         #expect(state.pendingPasteRequest == nil)
         #expect(target.notes == "Pasted note")
         #expect(target.episodeNotes.map(\.text) == ["Target episode"])
+        #expect(target.episodeBookmarks.map(\.anchor) == [targetAnchor])
     }
 
     @Test @MainActor func stalePasteCallbacksCannotAffectANewerRequest() throws {

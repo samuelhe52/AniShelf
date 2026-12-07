@@ -159,7 +159,6 @@ struct LibraryProfileBroadcastSettingsSection: View {
 
 struct LibraryProfileMetadataImagesPage: View {
     @Binding var autoPrefetchImagesOnAddAndRestore: Bool
-    @Binding var longTermGalleryPosterCachingEnabled: Bool
     let onChangeAPIKey: () -> Void
     let onCheckMetadataCacheSize: () -> Void
     let onRefreshInfos: () -> Void
@@ -177,14 +176,6 @@ struct LibraryProfileMetadataImagesPage: View {
                 subtitle: "Prefetch images when adding titles or restoring a backup.",
                 isOn: $autoPrefetchImagesOnAddAndRestore
             )
-            #if !os(macOS)
-                // The Mac has no Gallery.
-                LibraryProfileSettingsToggleRow(
-                    title: "Cache Large Gallery Posters",
-                    subtitle: "Store large Gallery posters longer. Off by default and may use more disk space.",
-                    isOn: $longTermGalleryPosterCachingEnabled
-                )
-            #endif
         }
         // Actions keep the former Maintenance card's icon rows and dividers.
         #if os(macOS)

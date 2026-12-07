@@ -43,7 +43,7 @@ final class LibraryBrowseState {
     private var isSearchSheetOnScreen = false
     private enum SearchJump {
         case existing(LibraryEntryIdentity)
-        case added(LibraryEntryIdentity, categoryID: LibraryCategory.ID?)
+        case added(LibraryEntryIdentity, categoryIDs: Set<LibraryCategory.ID>)
 
         var entryID: LibraryEntryIdentity {
             switch self {
@@ -72,14 +72,14 @@ final class LibraryBrowseState {
         requestJump(.existing(id), scope: scope, reveal: reveal)
     }
 
-    /// An explicit add follows its destination; regular library-search jumps retain their scope rules.
+    /// An explicit add follows a destination; regular library-search jumps retain their scope rules.
     func jumpAfterAdd(
         to id: LibraryEntryIdentity,
-        categoryID: LibraryCategory.ID?,
+        categoryIDs: Set<LibraryCategory.ID>,
         scope: LibraryBrowseScope,
         reveal: (LibraryEntryIdentity) -> Void
     ) {
-        requestJump(.added(id, categoryID: categoryID), scope: scope, reveal: reveal)
+        requestJump(.added(id, categoryIDs: categoryIDs), scope: scope, reveal: reveal)
     }
 
     private func requestJump(
@@ -112,12 +112,10 @@ final class LibraryBrowseState {
             reveal(id)
             // Ordinary library search spans the whole library.
             withAnimation(.snappy) { scope.leaveCategoryToReveal(id) }
-        case .added(_, let categoryID):
+        case .added(_, let categoryIDs):
             withAnimation(.snappy) {
-                scope.activeCategoryID = scope.store.validCategoryID(categoryID)
+                scope.activeCategoryID = postAddCategory(for: id, destinations: categoryIDs, store: scope.store)
                 if !scope.canRevealEntry(id) { scope.resetFiltersToReveal(id) }
-                // A concurrent visible duplicate may not belong to the requested destination.
-                scope.leaveCategoryToReveal(id)
             }
             reveal(id)
         }
@@ -125,10 +123,21 @@ final class LibraryBrowseState {
         highlightRequest = LibraryHighlightRequest(entryID: id)
     }
 
+    /// Follow the first selected category in library order that can actually show the result.
+    private func postAddCategory(
+        for id: LibraryEntryIdentity, destinations: Set<LibraryCategory.ID>, store: LibraryStore
+    ) -> LibraryCategory.ID? {
+        guard store.categoriesEnabled, !destinations.isEmpty,
+            let entry = store.library.first(where: { $0.libraryIdentity == id })
+        else { return nil }
+        let memberships = entry.categoryIDs
+        return store.categories.first { destinations.contains($0.id) && memberships.contains($0.id) }?.id
+    }
+
     func processTMDbSearchResults(
         _ results: OrderedSet<SearchResult>,
         origin: SearchSubmissionOrigin,
-        categoryID: LibraryCategory.ID?,
+        categoryIDs: Set<LibraryCategory.ID>,
         scope: LibraryBrowseScope,
         appReview: AppReviewPromptController,
         reveal: @escaping (LibraryEntryIdentity) -> Void
@@ -136,7 +145,7 @@ final class LibraryBrowseState {
         isSearching = false
         Task {
             ToastCenter.global.loadingMessage = .message("Loading…")
-            let success = await scope.store.newEntryFromSearchResults(results, categoryID: categoryID)
+            let success = await scope.store.newEntryFromSearchResults(results, categoryIDs: categoryIDs)
             // A failure shows its own toast; the loading toast never dismisses itself.
             ToastCenter.global.loadingMessage = nil
             if success {
@@ -144,7 +153,7 @@ final class LibraryBrowseState {
                 withAnimation {
                     newEntriesAddedToggle.toggle()
                     if let id = results.first?.libraryIdentity {
-                        jumpAfterAdd(to: id, categoryID: categoryID, scope: scope, reveal: reveal)
+                        jumpAfterAdd(to: id, categoryIDs: categoryIDs, scope: scope, reveal: reveal)
                     }
                 }
             }
@@ -173,9 +182,9 @@ extension View {
                 checkDuplicate: scope.store.containsEntry,
                 canRevealEntry: scope.canRevealEntry,
                 resetFiltersToReveal: scope.resetFiltersToReveal,
-                processTMDbSearchResults: { results, origin, categoryID in
+                processTMDbSearchResults: { results, origin, categoryIDs in
                     browse.processTMDbSearchResults(
-                        results, origin: origin, categoryID: categoryID, scope: scope, appReview: appReview,
+                        results, origin: origin, categoryIDs: categoryIDs, scope: scope, appReview: appReview,
                         reveal: reveal)
                 },
                 jumpToEntryInLibrary: { browse.jump(to: $0, scope: scope, reveal: reveal) },

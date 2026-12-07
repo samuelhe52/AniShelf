@@ -15,6 +15,8 @@ struct LibraryProfileInterfaceSettingsSection: View {
     @AppStorage(.entryDetailStaffExpandedByDefault)
     private var entryDetailStaffExpandedByDefault = false
     @AppStorage(.useSoftNavigationBarEdges) private var useSoftNavigationBarEdges = true
+    @AppStorage(.libraryGalleryWatchDatesEnabled) private var galleryWatchDatesEnabled = false
+    @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
     @AppStorage(.showProductionCompanyInsteadOfRuntime)
     private var showProductionCompanyInsteadOfRuntime = false
     #if os(macOS)
@@ -27,6 +29,8 @@ struct LibraryProfileInterfaceSettingsSection: View {
             sections
         #else
             VStack(spacing: 16) { sections }
+                // The watch dates row comes and goes with the Gallery style.
+                .animation(.default, value: galleryStyle)
         #endif
     }
 
@@ -43,6 +47,27 @@ struct LibraryProfileInterfaceSettingsSection: View {
                         subtitle: "By default, double tap opens detail. Turn this on to use single tap instead.",
                         isOn: $openDetailWithSingleTap
                     )
+
+                    LibraryProfileMenuRow(
+                        title: "Gallery Style",
+                        selection: galleryStyle.nameResource,
+                        tint: LibraryProfileSettingsDestination.appearance.tint
+                    ) {
+                        Picker("Gallery Style", selection: $galleryStyle) {
+                            ForEach(LibraryGalleryStyle.allCases, id: \.self) { style in
+                                Text(style.nameResource).tag(style)
+                            }
+                        }
+                    }
+
+                    // The classic Gallery always shows the dates above each poster.
+                    if galleryStyle == .carousel {
+                        LibraryProfileSettingsToggleRow(
+                            title: "Show Watch Dates",
+                            subtitle: "Show start and finish dates above the Gallery poster when there is room.",
+                            isOn: $galleryWatchDatesEnabled
+                        )
+                    }
 
                     if #available(iOS 27, *) {
                         LibraryProfileSettingsToggleRow(

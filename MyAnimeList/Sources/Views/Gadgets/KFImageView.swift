@@ -22,12 +22,17 @@ struct KFImageView: View {
     let diskCacheExpiration: StorageExpiration
     private let processor: (any ImageProcessor)?
     let cacheOriginalImage: Bool
+    /// Loads through `SourceImageCache` instead of the display cache.
+    private let isSource: Bool
     let animation: Animation?
     @Binding var imageLoaded: Bool
     @State private var loadState: LoadState = .loading
 
+    /// Disk entries this launch has already given a long-term expiry, by cache key and processor.
+    private static var renewedDiskEntries = Set<String>()
+
     private var requestID: String {
-        "\(url?.absoluteString ?? "nil")|\(processor?.identifier ?? "nil")|\(cacheOriginalImage)"
+        "\(url?.absoluteString ?? "nil")|\(processor?.identifier ?? "nil")|\(cacheOriginalImage)|\(isSource)"
     }
 
     /// Shows a library image at its catalog variant, so it shares cache entries with prefetch.
@@ -42,14 +47,31 @@ struct KFImageView: View {
             url: image?.url,
             processor: image?.processor,
             cacheOriginalImage: cacheOriginalImage,
+            isSource: false,
             animation: animation,
             diskCacheExpiration: diskCacheExpiration,
             imageLoaded: imageLoaded
         )
     }
 
-    /// Shows an image outside the variant catalog, such as a search result or a poster picker
-    /// page.
+    /// Shows a full-size original from `SourceImageCache`, the entry sharing exports read.
+    init(
+        sourceURL: URL?,
+        animation: Animation? = .default,
+        imageLoaded: Binding<Bool> = .constant(false)
+    ) {
+        self.init(
+            url: sourceURL,
+            processor: nil,
+            cacheOriginalImage: false,
+            isSource: true,
+            animation: animation,
+            diskCacheExpiration: .shortTerm,
+            imageLoaded: imageLoaded
+        )
+    }
+
+    /// Shows an image outside the variant catalog, such as a poster picker grid cell.
     ///
     /// These are not prefetched or removed with library entries. The decoded bitmap's longest edge
     /// is capped at `maxPixelDimension`; `nil` decodes at full size.
@@ -69,6 +91,7 @@ struct KFImageView: View {
                 } ?? LibraryImageProcessorFactory.unsizedProcessor(for: url)
             },
             cacheOriginalImage: cacheOriginalImage,
+            isSource: false,
             animation: animation,
             diskCacheExpiration: diskCacheExpiration,
             imageLoaded: imageLoaded
@@ -79,6 +102,7 @@ struct KFImageView: View {
         url: URL?,
         processor: (any ImageProcessor)?,
         cacheOriginalImage: Bool,
+        isSource: Bool,
         animation: Animation?,
         diskCacheExpiration: StorageExpiration,
         imageLoaded: Binding<Bool>
@@ -88,24 +112,71 @@ struct KFImageView: View {
         self.animation = animation
         self.diskCacheExpiration = diskCacheExpiration
         self.cacheOriginalImage = cacheOriginalImage
+        self.isSource = isSource
         self._imageLoaded = imageLoaded
         // Lazy grids and lists recreate their cells, for example when a window resize changes the
         // column count. Starting from the memory cache keeps those cells from flashing a spinner.
-        if let cachedImage = Self.memoryCachedImage(url: url, processor: processor) {
+        if let cachedImage = Self.memoryCachedImage(url: url, processor: processor, isSource: isSource) {
             self._loadState = State(initialValue: .loaded(cachedImage))
         }
     }
 
-    private static func memoryCachedImage(url: URL?, processor: (any ImageProcessor)?) -> PlatformImage? {
+    private static func memoryCachedImage(
+        url: URL?,
+        processor: (any ImageProcessor)?,
+        isSource: Bool
+    ) -> PlatformImage? {
         guard let url else { return nil }
         var options = KingfisherParsedOptionsInfo(nil)
         if let processor {
             options.processor = processor
         }
         return KingfisherManager.shared.cache.retrieveImageInMemoryCache(
-            forKey: url.cacheKey,
+            forKey: isSource ? SourceImageCache.cacheKey(for: url) : url.cacheKey,
             options: options
         )
+    }
+
+    /// Cache options for an image from the display cache.
+    ///
+    /// A long-term view also renews the expiry of what it reads to its own. Search results write
+    /// library thumbnails for a day, and Kingfisher's default renewal keeps the expiry an entry was
+    /// written with. Shorter-lived views keep that default, so they never shorten a library image.
+    static func displayOptions(
+        processor: (any ImageProcessor)?,
+        cacheOriginalImage: Bool,
+        diskCacheExpiration: StorageExpiration
+    ) -> KingfisherOptionsInfo {
+        var options: KingfisherOptionsInfo = [.diskCacheExpiration(diskCacheExpiration)]
+        if diskCacheExpiration.isLongTerm {
+            options.append(.diskCacheAccessExtendingExpiration(.expirationTime(diskCacheExpiration)))
+        }
+        if cacheOriginalImage {
+            options.append(.cacheOriginalImage)
+        }
+        if let processor {
+            options.append(.processor(processor))
+        }
+        return options
+    }
+
+    /// Renews the disk entry of an image a long-term view found in memory, once per launch.
+    ///
+    /// Another view may have put it there, such as a search row that wrote the library thumbnail
+    /// for a day. Kingfisher renews only entries it reads from disk.
+    static func renewDiskEntryAfterMemoryHit(
+        url: URL,
+        processor: any ImageProcessor,
+        expiration: StorageExpiration,
+        in cache: ImageCache = KingfisherManager.shared.cache
+    ) async {
+        guard renewedDiskEntries.insert(diskEntryID(url: url, processor: processor)).inserted else { return }
+        await LibraryImageCacheService.promoteCachedImage(
+            forKey: url.cacheKey, processor: processor, in: cache, expiration: expiration)
+    }
+
+    private static func diskEntryID(url: URL, processor: (any ImageProcessor)?) -> String {
+        "\(url.cacheKey)|\((processor ?? DefaultImageProcessor.default).identifier)"
     }
 
     var body: some View {
@@ -147,32 +218,45 @@ struct KFImageView: View {
             return
         }
 
-        if let cachedImage = Self.memoryCachedImage(url: url, processor: processor) {
+        if let cachedImage = Self.memoryCachedImage(url: url, processor: processor, isSource: isSource) {
             loadState = .loaded(cachedImage)
             imageLoaded = true
+            if !isSource, diskCacheExpiration.isLongTerm {
+                let processor = processor ?? DefaultImageProcessor.default
+                Task(priority: .utility) { [diskCacheExpiration] in
+                    await Self.renewDiskEntryAfterMemoryHit(
+                        url: url, processor: processor, expiration: diskCacheExpiration)
+                }
+            }
             return
         }
 
         loadState = .loading
         imageLoaded = false
 
-        var kfRetrieveOptions: KingfisherOptionsInfo = [
-            // Keep disk existence probes on Kingfisher's I/O queue after a memory miss.
-            .asyncCacheTypeCheck,
-            .diskCacheExpiration(diskCacheExpiration)
-        ]
+        // Keep disk existence probes on Kingfisher's I/O queue after a memory miss.
+        var kfRetrieveOptions: KingfisherOptionsInfo = [.asyncCacheTypeCheck]
+        let resource: any Resource
 
-        if cacheOriginalImage {
-            kfRetrieveOptions.append(.cacheOriginalImage)
-        }
-
-        if let processor {
-            kfRetrieveOptions.append(.processor(processor))
+        if isSource {
+            resource = SourceImageCache.resource(for: url)
+            kfRetrieveOptions += SourceImageCache.options()
+        } else {
+            resource = url
+            kfRetrieveOptions += Self.displayOptions(
+                processor: processor,
+                cacheOriginalImage: cacheOriginalImage,
+                diskCacheExpiration: diskCacheExpiration
+            )
         }
 
         do {
             let result = try await KingfisherManager.shared
-                .retrieveImage(with: url, options: kfRetrieveOptions)
+                .retrieveImage(with: resource, options: kfRetrieveOptions)
+            if !isSource, diskCacheExpiration.isLongTerm {
+                // A disk read renewed the entry and a download wrote it with this expiry.
+                Self.renewedDiskEntries.insert(Self.diskEntryID(url: url, processor: processor))
+            }
             guard !Task.isCancelled, requestID == self.requestID else { return }
             // Only animate if the image was fetched from network (not cached)
             let shouldAnimate = result.cacheType == .none

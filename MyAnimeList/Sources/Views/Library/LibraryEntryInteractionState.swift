@@ -33,17 +33,42 @@
         var hostPresentationID: UUID?
     }
 
+    /// What the detail host presents: an entry's detail, or a timeline episode's card.
+    ///
+    /// Both share the host's sheet, inspector column and migration between them. Restoration,
+    /// persistence and edit requests concern entries only.
+    enum LibraryDetailItem: Hashable, Sendable {
+        case entry(LibraryEntryIdentity)
+        /// The card of a timeline row, with the entry detail its Open pushed onto it.
+        case timelineEpisode(AiringTimelineRow.ID, pushedEntry: LibraryEntryIdentity? = nil)
+
+        /// The entry whose detail session the item shows: the entry, or the one the card pushed.
+        var detailEntryIdentity: LibraryEntryIdentity? {
+            switch self {
+            case .entry(let identity): identity
+            case .timelineEpisode(_, let pushedEntry): pushedEntry
+            }
+        }
+
+        var timelineRowID: AiringTimelineRow.ID? {
+            guard case .timelineEpisode(let rowID, _) = self else { return nil }
+            return rowID
+        }
+    }
+
     struct LibraryEntryDetailPresentation: Identifiable, Equatable, Sendable {
         let id = UUID()
-        let entryIdentity: LibraryEntryIdentity
+        var item: LibraryDetailItem
+        var entryIdentity: LibraryEntryIdentity? { item.detailEntryIdentity }
     }
 
     struct LibraryEntryDetailHostPresentation: Identifiable, Equatable, Sendable {
         let id = UUID()
         var detailPresentationID: UUID
-        var entryIdentity: LibraryEntryIdentity
+        var item: LibraryDetailItem
         let host: LibraryEntryDetailHost
         var isHostPresented = true
+        var entryIdentity: LibraryEntryIdentity? { item.detailEntryIdentity }
     }
 
     /// The one sheet the iOS library presents: entry detail or an entry workflow.
@@ -140,8 +165,20 @@
     }
 
     extension LibraryEntryInteractionState {
+        /// The entry whose detail session the host shows, including one pushed from an episode card.
         var presentedDetailEntryID: LibraryEntryIdentity? {
-            detailPresentation?.entryIdentity
+            detailPresentation?.item.detailEntryIdentity
+        }
+
+        /// The entry a window persists and restores in its inspector: entry items only. A timeline
+        /// episode, and the entry pushed from its card, are not restored.
+        var restorableDetailEntryID: LibraryEntryIdentity? {
+            guard case .entry(let identity) = detailPresentation?.item else { return nil }
+            return identity
+        }
+
+        var presentedTimelineRowID: AiringTimelineRow.ID? {
+            detailPresentation?.item.timelineRowID
         }
 
         var detailSheetPresentation: LibraryEntryDetailHostPresentation? {
@@ -165,28 +202,78 @@
         }
 
         func openDetails(for entry: AnimeEntry) {
-            isDetailDormantUntilInspector = false
             if detailEditRequest?.entryIdentity != entry.libraryIdentity {
                 detailEditRequest = nil
             }
             focus(entry)
-            let presentation = LibraryEntryDetailPresentation(entryIdentity: entry.libraryIdentity)
+            present(.entry(entry.libraryIdentity))
+        }
+
+        /// Presents a timeline row's episode card in place of whatever the host shows.
+        func presentTimelineEpisode(_ rowID: AiringTimelineRow.ID) {
+            detailEditRequest = nil
+            present(.timelineEpisode(rowID))
+        }
+
+        private func present(_ item: LibraryDetailItem) {
+            isDetailDormantUntilInspector = false
+            let presentation = LibraryEntryDetailPresentation(item: item)
             detailPresentation = presentation
 
             // Keep an outgoing native host alive until its disappearance callback.
             if retiringDetailHostPresentationID == nil {
                 if detailHostPresentation?.isHostPresented == true {
                     detailHostPresentation?.detailPresentationID = presentation.id
-                    detailHostPresentation?.entryIdentity = entry.libraryIdentity
+                    detailHostPresentation?.item = item
                 } else {
                     detailHostPresentation = LibraryEntryDetailHostPresentation(
                         detailPresentationID: presentation.id,
-                        entryIdentity: entry.libraryIdentity,
+                        item: item,
                         host: desiredDetailHost
                     )
                 }
             }
             retargetDetailEditRequest()
+        }
+
+        /// Pushes an entry's detail onto the presented episode card. The host stays; a host that
+        /// migrates later rebuilds with the entry pushed.
+        func pushTimelineEntry(_ entry: AnimeEntry) {
+            guard case .timelineEpisode(let rowID, _) = detailPresentation?.item else { return }
+            focus(entry)
+            updatePresentedItem(.timelineEpisode(rowID, pushedEntry: entry.libraryIdentity))
+        }
+
+        /// Back from pushed entry detail to the card. A host that is no longer current, such as one
+        /// retiring after a size-class change, cannot pop the one that replaces it.
+        func popTimelineEntry(ifHostPresentationID hostPresentationID: UUID) {
+            guard isCurrentDetailHostPresentation(hostPresentationID),
+                case .timelineEpisode(let rowID, .some) = detailPresentation?.item
+            else { return }
+            updatePresentedItem(.timelineEpisode(rowID, pushedEntry: nil))
+        }
+
+        /// Follows the presented episode to its row in a refreshed schedule.
+        ///
+        /// A row that is gone closes the card, unless the card pushed an entry: editing that entry,
+        /// such as marking it watched, can take the row away, and should not close the page.
+        func retargetTimelineEpisode(to rowID: AiringTimelineRow.ID?) {
+            guard case .timelineEpisode(let currentRowID, let pushedEntry) = detailPresentation?.item,
+                rowID != currentRowID
+            else { return }
+            if let rowID {
+                updatePresentedItem(.timelineEpisode(rowID, pushedEntry: pushedEntry))
+            } else if pushedEntry == nil {
+                dismissDetails()
+            }
+        }
+
+        /// Changes the item in place: the same presentation, and the same host, which may be retiring.
+        private func updatePresentedItem(_ item: LibraryDetailItem) {
+            detailPresentation?.item = item
+            if detailHostPresentation?.detailPresentationID == detailPresentation?.id {
+                detailHostPresentation?.item = item
+            }
         }
 
         func dismissDetails() {
@@ -324,14 +411,14 @@
 
             detailHostPresentation = LibraryEntryDetailHostPresentation(
                 detailPresentationID: detailPresentation.id,
-                entryIdentity: detailPresentation.entryIdentity,
+                item: detailPresentation.item,
                 host: desiredDetailHost
             )
             retargetDetailEditRequest()
         }
 
         private func retargetDetailEditRequest() {
-            guard detailEditRequest?.entryIdentity == detailPresentation?.entryIdentity else { return }
+            guard detailEditRequest?.entryIdentity == restorableDetailEntryID else { return }
             detailEditRequest?.hostPresentationID =
                 retiringDetailHostPresentationID == nil ? detailHostPresentation?.id : nil
         }

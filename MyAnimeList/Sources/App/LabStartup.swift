@@ -59,7 +59,7 @@
                         Image(systemName: "exclamationmark.triangle")
                     }
                 } description: {
-                    Text(verbatim: "\(failure)\nQuit Lab and open it with make run-lab.")
+                    Text(verbatim: "\(failure)\nQuit Lab and open it with make run-mac-lab.")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.background)

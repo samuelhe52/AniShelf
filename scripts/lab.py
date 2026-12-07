@@ -48,6 +48,21 @@ def live_container():
     return live
 
 
+def write_snapshot(store, destination):
+    """Writes a consistent copy of the live store. While AniShelf runs, its WAL and shared-memory
+    files exist, and a read-only connection can take a snapshot through them. With those files
+    gone, SQLite cannot open a WAL store read-only, and no connection can be writing, so the
+    store file alone is complete."""
+    wal = store.with_name(f"{store.name}-wal")
+    shared_memory = store.with_name(f"{store.name}-shm")
+    if wal.exists() or shared_memory.exists():
+        database = sqlite3.connect(f"{store.as_uri()}?mode=ro", uri=True)
+        database.execute("VACUUM INTO ?", (str(destination),))
+        database.close()
+    else:
+        shutil.copyfile(store, destination)
+
+
 def run(app, language):
     if is_running(LAB_ID):
         fail("Quit AniShelf Lab first; each launch starts from a fresh copy.")
@@ -60,11 +75,8 @@ def run(app, language):
     snapshot = lab / "tmp/AniShelfLab/Snapshot"
     shutil.rmtree(snapshot, ignore_errors=True)
     snapshot.mkdir(parents=True)
-    # A read-only SQLite connection takes a consistent snapshot even while AniShelf is open.
     store = live / "Library/Application Support/DataProvider/mal.store"
-    database = sqlite3.connect(f"{store.as_uri()}?mode=ro", uri=True)
-    database.execute("VACUUM INTO ?", (str(snapshot / "mal.store"),))
-    database.close()
+    write_snapshot(store, snapshot / "mal.store")
     preferences = live / f"Library/Preferences/{LIVE_ID}.plist"
     if preferences.exists():
         shutil.copyfile(preferences, snapshot / "Preferences.plist")

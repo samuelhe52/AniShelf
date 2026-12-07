@@ -42,10 +42,6 @@
         @State private var inspectorLayout = MacLibraryInspectorLayout()
         /// Whether this window shows its inspector, independent of the selection.
         @SceneStorage("libraryInspectorShown") var isInspectorShown = true
-        /// This window's selection as newline-separated raw IDs; `nil` until the window first
-        /// saves one, so a new window falls back to the last-inspected entry.
-        @SceneStorage("librarySelection") var storedSelection: String?
-        @SceneStorage("libraryFind") var storedFindText = ""
         /// Find text and selection as the window started or last restored them.
         ///
         /// Scene storage can arrive after the window appears; it applies until the user changes the
@@ -60,6 +56,10 @@
         @State var showRefreshAllMetadataAlert = false
         /// The batch the Delete menu command asked to delete, awaiting confirmation.
         @State var pendingBatchDeletion: [AnimeEntry]?
+        /// The timeline's selected row, which the inspector shows while the timeline does.
+        @State var timelineSelection = AiringTimelineSelection()
+        /// Whether this window has shown the timeline, which then stays mounted.
+        @State var hasOpenedAiringTimeline = false
 
         @AppStorage(.libraryScoringEnabled) var scoringEnabled = true
         @AppStorage(.libraryLastInspectorDetailEntryIdentity)
@@ -67,9 +67,15 @@
 
         /// This window's view style.
         ///
-        /// A Gallery style, seeded from iOS, shows as Grid (see `macCases`).
+        /// iOS-only styles seeded from iOS show as their nearest Mac style (see `macCases`).
         var libraryViewStyle: LibraryViewStyle {
-            get { scope.viewStyle == .gallery ? .grid : scope.viewStyle }
+            get {
+                switch scope.viewStyle {
+                case .gallery: .grid
+                case .airing: .list
+                case .list, .grid: scope.viewStyle
+                }
+            }
             nonmutating set { scope.viewStyle = newValue }
         }
 
@@ -87,27 +93,31 @@
                     .environment(\.macLibraryInspectorLayout, inspectorLayout)
                     .navigationSplitViewColumnWidth(min: 520, ideal: 900)
             }
-            // Escape clears the selection from anywhere in the window. A focused field or open
-            // menu consumes Escape first.
-            .onExitCommand { selection.select([]) }
+            // Escape clears the selection from anywhere in the window, except under the timeline,
+            // which hides it. A focused field or open menu consumes Escape first.
+            .onExitCommand {
+                if !scope.showsAiringTimeline { selection.select([]) }
+            }
+            .onChange(of: scope.showsAiringTimeline) { _, shows in
+                if shows { hasOpenedAiringTimeline = true }
+            }
             .modifier(
                 MacLibrarySelectionObservers(
                     selection: selection,
-                    makeCommandActions: { commandActions },
+                    makeCommandActions: { commandActions }
+                )
+            )
+            .modifier(
+                MacLibrarySceneStorage(
+                    find: find,
+                    selection: selection,
+                    restoreWindowState: restoreWindowState,
+                    findTextDidChange: findTextDidChange,
+                    restoreFindText: restoreFindText,
+                    restoreSelection: { restoreSelection(fromStored: $0) },
                     persistSelection: persistSelection
                 )
             )
-            .onAppear(perform: restoreWindowState)
-            .onChange(of: find.text) { _, text in
-                if text != lastAppliedFindText { findAcceptsRestoration = false }
-                storedFindText = text
-            }
-            // Scene storage is restored a moment after the window appears.
-            .onChange(of: storedFindText) { _, text in restoreFindText(text) }
-            .onChange(of: storedSelection) { _, stored in
-                guard let stored else { return }
-                restoreSelection(fromStored: stored)
-            }
             .onAppear { MacLibraryWindows.provideOpenWindow(openWindow) }
             .alert("Refresh all anime infos?", isPresented: $showRefreshAllMetadataAlert) {
                 Button("Refresh") { LibraryProfileSettingsActions(store: store).refreshInfos() }
@@ -154,40 +164,62 @@
             )
         }
 
+        /// The library page, and the timeline over it once opened.
+        ///
+        /// Both stay mounted and the hidden one gives way, so switching rebuilds neither: rebuilding
+        /// the library's AppKit list, and adding or removing the inspector column, took about 300 ms.
         private var libraryBrowserStack: some View {
-            let displayItems = visibleDisplayItems
-            @Bindable var find = find
+            let result = find.visibleResult(in: scope)
+            let displayItems = result.items
+            let showsTimeline = scope.showsAiringTimeline
             return NavigationStack {
-                libraryPage(displayItems: displayItems)
-                    .toolbar {
-                        MacLibraryToolbar(
-                            scope: scope,
-                            libraryViewStyle: libraryViewStyleBinding,
-                            scoringEnabled: scoringEnabled,
-                            addAnime: { openSearch(mode: .tmdb) }
-                        )
+                ZStack {
+                    libraryPage(displayItems: displayItems, searchMatches: result.matches)
+                        .overlay {
+                            if !find.query.isEmpty, displayItems.isEmpty {
+                                ContentUnavailableView(
+                                    "No Results",
+                                    systemImage: "magnifyingglass",
+                                    description: Text("Try a different search term"))
+                            }
+                        }
+                        .macLibraryPageShown(!showsTimeline)
+                    if hasOpenedAiringTimeline || showsTimeline {
+                        MacAiringTimelinePage(selection: timelineSelection, isActive: showsTimeline)
+                        .macLibraryPageShown(showsTimeline)
                     }
-                    .environment(actions)
-                    .searchable(
-                        text: $find.text,
-                        isPresented: $isLibraryFindFocused,
-                        placement: .toolbar,
-                        prompt: Text("Find in Library")
-                    )
-                    .navigationTitle(windowTitle)
-                    .modifier(MacLibrarySubtitle(selection: selection, visibleCount: displayItems.count))
-                    .animation(LibraryViewTransitions.libraryViewStyleAnimation(), value: libraryViewStyle)
-                    .sheet(isPresented: $showCategoryManager) {
-                        MacLibraryCategoryManagerSheet { id in scope.macLibraryScope = .category(id) }
-                            .presentationDetents([.medium, .large])
-                    }
-                    .libraryBrowseSearch(
-                        browse,
+                }
+                .toolbar {
+                    // Hidden, not removed: AppKit rebuilt the toolbar's item views on each switch.
+                    MacLibraryToolbar(
                         scope: scope,
-                        appReview: appReview,
-                        initialMode: searchInitialMode,
-                        reveal: revealSearchTarget
+                        libraryViewStyle: libraryViewStyleBinding,
+                        scoringEnabled: scoringEnabled,
+                        addAnime: { openSearch(mode: .tmdb) }
                     )
+                    .hidden(showsTimeline)
+                }
+                .environment(actions)
+                // Find stays on the timeline (a toolbar search field cannot be hidden); using it
+                // returns to the library.
+                .modifier(MacLibraryFindField(find: find, isFocused: $isLibraryFindFocused))
+                .navigationTitle(windowTitle)
+                .modifier(
+                    MacLibrarySubtitle(
+                        selection: selection, visibleCount: displayItems.count, showsAiringTimeline: showsTimeline)
+                )
+                .animation(LibraryViewTransitions.libraryViewStyleAnimation(), value: libraryViewStyle)
+                .sheet(isPresented: $showCategoryManager) {
+                    MacLibraryCategoryManagerSheet { id in scope.macLibraryScope = .category(id) }
+                        .presentationDetents([.medium, .large])
+                }
+                .libraryBrowseSearch(
+                    browse,
+                    scope: scope,
+                    appReview: appReview,
+                    initialMode: searchInitialMode,
+                    reveal: revealSearchTarget
+                )
             }
             // Find narrows the shared list per window, and saved or unsaved edits can change
             // what it matches, so prune against what this window shows, not the store's IDs.
@@ -199,7 +231,10 @@
         }
 
         @ViewBuilder
-        private func libraryPage(displayItems: [LibraryEntryDisplayItem]) -> some View {
+        private func libraryPage(
+            displayItems: [LibraryEntryDisplayItem],
+            searchMatches: [LibraryEntryIdentity: LibrarySearchMatch]
+        ) -> some View {
             let layoutIDs = displayItems.map(\.id)
             let detailActions = LibraryEntryDetailActions(open: openDetails, edit: editDetails)
             let scrollInputs = LibraryScrollInputs(
@@ -213,6 +248,7 @@
                     MacLibraryList(
                         detailActions: detailActions,
                         displayItems: displayItems,
+                        searchMatches: searchMatches,
                         bookmark: browse.bookmark,
                         scrollInputs: scrollInputs,
                         highlightRequest: browse.highlightRequest
@@ -252,10 +288,7 @@
 
         /// The entries this window shows: its scope, narrowed by the toolbar Find.
         var visibleDisplayItems: [LibraryEntryDisplayItem] {
-            let query = find.query
-            guard !query.isEmpty else { return scope.displayItems }
-            let matches = LibrarySearchService.matcher(for: query)
-            return scope.displayItems.filter { matches($0.entry) }
+            find.visibleResult(in: scope).items
         }
 
         /// Keeps the selection to the entries this window still shows.

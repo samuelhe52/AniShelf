@@ -61,7 +61,7 @@ struct EntryNotesSection: View {
     }
 
     private var suggestion: EpisodeNoteAnchor? {
-        EntryNoteEpisodes.suggestion(for: entry, excluding: Set(chipAnchors))
+        EntryNoteEpisodes.suggestion(for: entry, after: selectedAnchor, excluding: Set(chipAnchors))
     }
 
     private var currentText: String {
@@ -337,17 +337,18 @@ struct EntryNotesSection: View {
     private var editor: some View {
         VStack(alignment: .leading, spacing: 0) {
             if supportsEpisodes, scopeTitle.secondary != nil || isStranded { scopeLabel }
-            PlaceholderTextEditor(
-                text: Binding(get: { currentText }, set: setText),
-                placeholder: selectedAnchor == nil ? EntryDetailL10n.writeSomeThoughts : "Write an episode note…",
-                autofocus: editorKeepsKeyboard,
-                onHorizontalSwipe: { swipeScope($0, wasEditing: $1) }
-            )
-            .accessibilityLabel(Text(verbatim: scopeTitle.primary))
-            .accessibilityIdentifier("entryNotes.editor")
+            #if os(macOS)
+                textEditor(onCaretChange: nil)
+            #else
+                EntryNotesCaretRevealingEditor { textEditor(onCaretChange: $0) }
+            #endif
 
             if supportsEpisodes {
                 HStack {
+                    if let selectedAnchor {
+                        EpisodeBookmarkToggle(
+                            isOn: entry.episodeBookmarkBinding(at: selectedAnchor, recordingIn: session))
+                    }
                     Spacer(minLength: 4)
                     Button("All", systemImage: "arrow.uturn.backward") { select(.all) }
                         .font(.caption.weight(.semibold))
@@ -358,6 +359,18 @@ struct EntryNotesSection: View {
                 .padding(.top, 6)
             }
         }
+    }
+
+    private func textEditor(onCaretChange: ((CGRect?) -> Void)?) -> some View {
+        PlaceholderTextEditor(
+            text: Binding(get: { currentText }, set: setText),
+            placeholder: selectedAnchor == nil ? EntryDetailL10n.writeSomeThoughts : "Write an episode note…",
+            autofocus: editorKeepsKeyboard,
+            onHorizontalSwipe: { swipeScope($0, wasEditing: $1) },
+            onCaretChange: onCaretChange
+        )
+        .accessibilityLabel(Text(verbatim: scopeTitle.primary))
+        .accessibilityIdentifier("entryNotes.editor")
     }
 
     private var scopeTitle: (primary: String, secondary: String?) {
@@ -481,6 +494,42 @@ enum EntryNoteScope: Hashable {
 }
 
 #if !os(macOS)
+    /// Keeps the insertion point above the keyboard by scrolling the detail page.
+    ///
+    /// The bridged text view is outside SwiftUI focus, so the page does not reveal it on its own.
+    /// An invisible marker follows the caret, and the page scrolls the least amount that shows
+    /// it. Only caret and keyboard reports trigger this, so manual scrolling is left alone. Each
+    /// scope's editor owns its marker, so a keyboard handoff cannot mix up their reports.
+    fileprivate struct EntryNotesCaretRevealingEditor<Editor: View>: View {
+        @Environment(\.entryDetailReveal) private var reveal
+        @State private var caret: CGRect?
+        @ViewBuilder let editor: (_ onCaretChange: @escaping (CGRect?) -> Void) -> Editor
+
+        /// Space kept between the caret and the keyboard.
+        private let margin: CGFloat = 12
+
+        var body: some View {
+            editor { rect in
+                caret = rect
+                guard rect != nil, let reveal else { return }
+                // The marker moves in the next layout pass.
+                DispatchQueue.main.async { reveal(.notesCaret) }
+            }
+            .overlay(alignment: .topLeading) {
+                if let caret {
+                    Color.clear
+                        .frame(width: max(caret.width, 1), height: caret.height + margin * 2)
+                        // The target is the marker alone, not the placement padding above it.
+                        .id(EntryDetailScrollTarget.notesCaret)
+                        .padding(.leading, caret.minX)
+                        .padding(.top, caret.minY - margin)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+    }
+
     /// A discrete swipe that competes with overview row taps, but leaves scrolling available.
     fileprivate struct EntryNotesOverviewSwipe: UIGestureRecognizerRepresentable {
         let direction: UISwipeGestureRecognizer.Direction
@@ -581,22 +630,37 @@ enum EntryNoteEpisodes {
             ?? 1
     }
 
-    /// The first unwritten episode after watched progress, wrapping to the start of the season.
-    static func suggestion(for entry: AnimeEntry, excluding taken: Set<EpisodeNoteAnchor>) -> EpisodeNoteAnchor? {
+    /// The first unwritten episode from the last watched one, or after the selected episode.
+    ///
+    /// From a selected episode it only moves forward, so repeated taps walk through the season and the chip
+    /// disappears at its end. Once everything after progress has a note, it wraps to the start of the season
+    /// to suggest missed episodes, still moving forward from a selected one.
+    static func suggestion(
+        for entry: AnimeEntry,
+        after selected: EpisodeNoteAnchor?,
+        excluding taken: Set<EpisodeNoteAnchor>
+    ) -> EpisodeNoteAnchor? {
         guard entry.supportsEpisodeNotes else { return nil }
         let season = defaultSeason(for: entry)
         let watched = entry.episodeProgress(forSeason: season)?.watchedThroughEpisode ?? 0
+        let selected = selected.flatMap { $0.seasonNumber == season ? $0.episodeNumber : nil }
         let count = count(in: entry, season: season)
-        let start = min(max(1, watched + 1), count ?? Int.max)
         let isFree = { (episode: Int) in
             !taken.contains(.init(seasonNumber: season, episodeNumber: episode))
         }
         guard let count else {
-            var episode = start
+            var episode = max(1, watched, (selected ?? 0) + 1)
             while !isFree(episode) { episode += 1 }
             return .init(seasonNumber: season, episodeNumber: episode)
         }
-        let episode = (start...count).first(where: isFree) ?? (1..<start).first(where: isFree)
+        let episode: Int?
+        if let selected, selected > watched {
+            episode = selected < count ? (selected + 1...count).first(where: isFree) : nil
+        } else {
+            let start = min(max(1, watched), count)
+            let wrapStart = selected.map { $0 < start ? $0 + 1 : 1 } ?? 1
+            episode = (start...count).first(where: isFree) ?? (wrapStart..<max(wrapStart, start)).first(where: isFree)
+        }
         return episode.map { .init(seasonNumber: season, episodeNumber: $0) }
     }
 }
@@ -720,6 +784,21 @@ extension View {
     }
 }
 
+/// The episode bookmark, styled like the editor's All button.
+struct EpisodeBookmarkToggle: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button(isOn ? "Remove Bookmark" : "Bookmark", systemImage: isOn ? "bookmark.fill" : "bookmark") {
+            isOn.toggle()
+        }
+        .labelStyle(.iconOnly)
+        .font(.caption.weight(.semibold))
+        .buttonStyle(.borderless)
+        .tint(isOn ? .orange : .accentColor)
+    }
+}
+
 extension AnimeEntry {
     /// Edits an episode note and records the edit with the open detail session, so its
     /// Discard reverts this note but leaves notes changed elsewhere alone.
@@ -729,6 +808,23 @@ extension AnimeEntry {
         guard updateEpisodeNote(at: anchor, text: text) else { return false }
         session?.recordEpisodeNoteEdit(at: anchor)
         return true
+    }
+
+    @MainActor
+    func setEpisodeBookmarked(
+        _ isBookmarked: Bool, at anchor: EpisodeNoteAnchor, recordingIn session: EntryDetailSession?
+    ) {
+        guard setEpisodeBookmarked(isBookmarked, at: anchor) else { return }
+        session?.recordEpisodeBookmarkEdit(at: anchor)
+    }
+
+    @MainActor
+    func episodeBookmarkBinding(at anchor: EpisodeNoteAnchor, recordingIn session: EntryDetailSession?) -> Binding<Bool>
+    {
+        Binding(
+            get: { self.isEpisodeBookmarked(at: anchor) },
+            set: { self.setEpisodeBookmarked($0, at: anchor, recordingIn: session) }
+        )
     }
 }
 

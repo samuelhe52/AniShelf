@@ -101,6 +101,7 @@ final class LibraryEntryActionState {
     func preparePaste(_ userInfo: UserEntryInfo, for entry: AnimeEntry) {
         var target = entry.userInfo
         target.episodeNotes = []
+        target.episodeBookmarks = []
         if target.isEmpty {
             Self.applyPaste(userInfo, to: entry)
             ToastCenter.global.pasted = true
@@ -126,10 +127,9 @@ final class LibraryEntryActionState {
         ToastCenter.global.pasted = true
     }
 
-    /// Episode notes are anchored to one show's numbering and already shared within a show, so
-    /// pasting keeps the target's notes.
+    /// Episode notes and bookmarks travel in copied text.
     ///
-    /// They still travel in copied text.
+    /// Pasting keeps the target’s episode state, which belongs to that show’s numbering.
     private static func applyPaste(_ userInfo: UserEntryInfo, to entry: AnimeEntry) {
         var userInfo = userInfo
         userInfo.episodeNotes = entry.episodeNotes

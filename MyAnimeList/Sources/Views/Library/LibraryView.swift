@@ -19,6 +19,8 @@ import SwiftUI
         @Environment(LibraryStore.self) var store
         @Environment(LibraryBrowseScope.self) var scope
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
+        @Environment(\.verticalSizeClass) private var verticalSizeClass
+        @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
         @Environment(AppReviewPromptController.self) var appReview
 
         @State var interaction = LibraryEntryInteractionState()
@@ -59,10 +61,12 @@ import SwiftUI
 
         var body: some View {
             ZStack {
-                libraryNavigation
-                    .opacity(showProfileSettings ? 0 : 1)
-                    .allowsHitTesting(!showProfileSettings)
-                    .accessibilityHidden(showProfileSettings)
+                GeometryReader { geometry in
+                    libraryNavigation(windowWidth: geometry.size.width)
+                }
+                .opacity(showProfileSettings ? 0 : 1)
+                .allowsHitTesting(!showProfileSettings)
+                .accessibilityHidden(showProfileSettings)
 
                 if showProfileSettings {
                     LibraryProfileSettingsView {
@@ -80,6 +84,7 @@ import SwiftUI
                 horizontalSizeClass: horizontalSizeClass,
                 isSearching: browse.isSearching,
                 isShowingProfileSettings: showProfileSettings,
+                isShowingTimeline: libraryViewStyle == .airing,
                 workspaceState: $inspectorDetailWorkspaceState,
                 persistedLastInspectorDetailEntryIdentity: persistedInspectorDetailEntryIdentity,
                 adaptsInspectorNatively: $adaptsInspectorNatively
@@ -93,6 +98,14 @@ import SwiftUI
                 }
             )
             .onChange(of: scope.displayIDs) { pruneSelection() }
+            .onChange(of: libraryViewStyle) { old, new in
+                // The timeline's episodes take the detail host: an entry left open from the
+                // library would sit beside a page that does not show it, and an episode card
+                // beside one that does not list it.
+                if new == .airing || interaction.presentedTimelineRowID != nil {
+                    interaction.dismissDetails()
+                }
+            }
         }
 
         /// This window's inspector entry, falling back to the shared last-inspected entry for a
@@ -112,7 +125,7 @@ import SwiftUI
             )
         }
 
-        private var libraryNavigation: some View {
+        private func libraryNavigation(windowWidth: CGFloat) -> some View {
             let detailSession = detailSessionStore.session(
                 for: interaction.presentedDetailEntryID
             )
@@ -137,7 +150,7 @@ import SwiftUI
             )
 
             return
-                libraryBrowserStack
+                libraryBrowserStack(windowWidth: windowWidth)
                 .environment(\.libraryEntryDetailActivation, currentDetailActivation)
                 .inspector(
                     isPresented: Binding(
@@ -148,7 +161,9 @@ import SwiftUI
                         }
                     )
                 ) {
-                    if let inspectorContentPresentation, let detailSession {
+                    if let inspectorContentPresentation,
+                        canHost(inspectorContentPresentation, session: detailSession)
+                    {
                         detailHostContent(presentation: inspectorContentPresentation, session: detailSession)
                             .presentationBackground(inspectorContentPresentation.host.pageBackground)
                             .inspectorColumnWidth(min: 400, ideal: 480, max: 520)
@@ -222,7 +237,7 @@ import SwiftUI
         ) -> some View {
             switch route {
             case .detail(let presentation):
-                if let detailSession {
+                if canHost(presentation, session: detailSession) {
                     detailHostContent(
                         presentation: presentation,
                         session: detailSession
@@ -240,48 +255,100 @@ import SwiftUI
             }
         }
 
+        /// Whether the host has something to draw: entry detail needs its session.
+        private func canHost(_ presentation: LibraryEntryDetailHostPresentation, session: EntryDetailSession?) -> Bool {
+            switch presentation.item {
+            case .entry: session != nil
+            case .timelineEpisode: true
+            }
+        }
+
+        /// The detail host's content: entry detail, or a timeline episode's card.
+        ///
+        /// One container carries the appearance callbacks, so an item that changes kind in place,
+        /// such as an entry opened over an episode card, does not report the host as gone.
         private func detailHostContent(
             presentation: LibraryEntryDetailHostPresentation,
-            session: EntryDetailSession
+            session: EntryDetailSession?
         ) -> some View {
-            NavigationStack {
-                EntryDetailView(
-                    session: session,
-                    detailHost: presentation.host,
-                    onClose: { _ in
-                        interaction.dismissDetails(
-                            ifHostPresentationID: presentation.id
-                        )
-                    },
-                    editingRequestID: detailEditingRequestID(
-                        for: presentation.entryIdentity,
-                        hostPresentationID: presentation.id
-                    ),
-                    onEditingRequestHandled: { requestID in
-                        interaction.consumeDetailEditRequest(
-                            requestID,
-                            fromHostPresentationID: presentation.id
-                        )
-                    },
-                    hostPresentationID: presentation.id,
-                    isCurrentHostPresentation: {
-                        interaction.isCurrentDetailHostPresentation($0)
+            ZStack {
+                switch presentation.item {
+                case .entry:
+                    if let session {
+                        NavigationStack {
+                            entryDetail(session: session, presentation: presentation)
+                        }
                     }
-                )
+                case .timelineEpisode(let rowID, let pushedEntry):
+                    AiringTimelineEpisodePanel(
+                        rowID: rowID,
+                        pushedEntry: pushedEntry,
+                        pushEntry: pushTimelineEntry,
+                        popEntry: { interaction.popTimelineEntry(ifHostPresentationID: presentation.id) },
+                        close: { interaction.dismissDetails(ifHostPresentationID: presentation.id) }
+                    ) { identity in
+                        HeldEntryDetailSession(session: detailSessionStore.session(for: identity)) { session in
+                            entryDetail(session: session, presentation: presentation, isPushed: true)
+                                // A pushed page is opaque white; the hero fades into the host's
+                                // background, which in the sheet is grouped.
+                                .containerBackground(presentation.host.pageBackground, for: .navigation)
+                        }
+                    }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear {
                 interaction.detailHostDidAppear(presentation)
             }
             .onDisappear {
-                interaction.detailHostDidDisappear(presentation, migrationBlocked: session.blocksHostMigration)
+                interaction.detailHostDidDisappear(
+                    presentation,
+                    migrationBlocked: session?.blocksHostMigration == true
+                )
             }
         }
 
-        private var libraryBrowserStack: some View {
+        /// Entry detail at the host's root, or pushed onto a timeline episode's card, where closing
+        /// goes back to the card and edit requests, which concern entry items, do not reach it.
+        private func entryDetail(
+            session: EntryDetailSession,
+            presentation: LibraryEntryDetailHostPresentation,
+            isPushed: Bool = false
+        ) -> some View {
+            EntryDetailView(
+                session: session,
+                detailHost: presentation.host,
+                onClose: { _ in
+                    if isPushed {
+                        interaction.popTimelineEntry(ifHostPresentationID: presentation.id)
+                    } else {
+                        interaction.dismissDetails(ifHostPresentationID: presentation.id)
+                    }
+                },
+                editingRequestID: isPushed
+                    ? nil
+                    : detailEditingRequestID(
+                        for: session.entryIdentity,
+                        hostPresentationID: presentation.id
+                    ),
+                onEditingRequestHandled: { requestID in
+                    interaction.consumeDetailEditRequest(
+                        requestID,
+                        fromHostPresentationID: presentation.id
+                    )
+                },
+                hostPresentationID: presentation.id,
+                isCurrentHostPresentation: {
+                    interaction.isCurrentDetailHostPresentation($0)
+                },
+                isPushed: isPushed
+            )
+        }
+
+        private func libraryBrowserStack(windowWidth: CGFloat) -> some View {
             NavigationStack {
                 ZStack {
-                    libraryView
+                    libraryView(windowWidth: windowWidth)
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if showsCategoryStrip {
@@ -318,7 +385,6 @@ import SwiftUI
                 .environment(interaction.actions)
                 .navigationTitle("")
                 .inlineNavigationTitle()
-                .animation(libraryViewStyleAnimation, value: libraryViewStyle)
                 .onChange(of: showsCategoryStrip) {
                     if !showsCategoryStrip { isReorderingCategories = false }
                 }
@@ -348,7 +414,7 @@ import SwiftUI
         // MARK: - Content
 
         @ViewBuilder
-        private var libraryView: some View {
+        private func libraryView(windowWidth: CGFloat) -> some View {
             let displayItems = scope.displayItems
             let layoutIDs = scope.displayIDs
             let detailActions = LibraryEntryDetailActions(
@@ -363,14 +429,29 @@ import SwiftUI
             switch libraryViewStyle {
             case .gallery:
                 LibraryEntryPage(id: .gallery, layoutIDs: layoutIDs) {
-                    LibraryGalleryView(
-                        bookmark: browse.bookmark,
-                        scrollInputs: scrollInputs,
-                        displayIDs: layoutIDs,
-                        detailActions: detailActions
-                    )
-                    .scenePadding(.vertical)
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    switch galleryStyle {
+                    case .carousel:
+                        LibraryGalleryView(
+                            bookmark: browse.bookmark,
+                            scrollInputs: scrollInputs,
+                            displayIDs: layoutIDs,
+                            detailActions: detailActions,
+                            windowWidth: windowWidth,
+                            limitsPosterBias: horizontalSizeClass == .regular && verticalSizeClass == .regular
+                        )
+                        // The landscape shelf needs the full height.
+                        .scenePadding(verticalSizeClass == .compact ? [] : .vertical)
+                        .ignoresSafeArea(.keyboard, edges: .bottom)
+                    case .classic:
+                        LibraryClassicGalleryView(
+                            bookmark: browse.bookmark,
+                            scrollInputs: scrollInputs,
+                            displayIDs: layoutIDs,
+                            detailActions: detailActions
+                        )
+                        .scenePadding(.vertical)
+                        .ignoresSafeArea(.keyboard, edges: .bottom)
+                    }
                 }
             case .list:
                 LibraryEntryPage(id: .list, layoutIDs: layoutIDs) {
@@ -394,6 +475,19 @@ import SwiftUI
                         isInspectorPresented: interaction.inspectorPresentation != nil
                     )
                     .safeAreaPadding(.bottom, 20)
+                }
+            case .airing:
+                // Not a layout of the browsed entries: the timeline picks its own shows.
+                LibraryEntryPage(id: .airing, layoutIDs: []) {
+                    AiringTimelinePage(
+                        episodes: AiringTimelineEpisodePresenter(
+                            rowID: interaction.presentedTimelineRowID,
+                            highlightsRow: horizontalSizeClass == .regular,
+                            isInspectorPresented: interaction.inspectorPresentation != nil,
+                            present: presentTimelineEpisode,
+                            retarget: { interaction.retargetTimelineEpisode(to: $0) }
+                        )
+                    )
                 }
             }
         }
@@ -461,6 +555,21 @@ import SwiftUI
             interaction.openDetails(for: entry)
         }
 
+        private func presentTimelineEpisode(_ rowID: AiringTimelineRow.ID) {
+            configureDetailHost()
+            interaction.presentTimelineEpisode(rowID)
+        }
+
+        /// The episode card's Open: the entry's detail pushes onto the card.
+        private func pushTimelineEntry(_ entry: AnimeEntry) {
+            LibraryDetailHostCoordination.prepareDetailSession(
+                for: entry,
+                detailSessionStore: detailSessionStore,
+                repository: store.repository
+            )
+            interaction.pushTimelineEntry(entry)
+        }
+
         func editDetails(_ entry: AnimeEntry) {
             prepareAndConfigureDetailHost(for: entry)
             interaction.setEditingEntry(entry)
@@ -472,6 +581,10 @@ import SwiftUI
                 detailSessionStore: detailSessionStore,
                 repository: store.repository
             )
+            configureDetailHost()
+        }
+
+        private func configureDetailHost() {
             LibraryDetailHostCoordination.updateDetailHost(
                 interaction: interaction,
                 detailSessionStore: detailSessionStore,
@@ -506,6 +619,23 @@ import SwiftUI
         private func closeProfileSettings() {
             withAnimation(profileSettingsAnimation) {
                 showProfileSettings = false
+            }
+        }
+    }
+
+    /// Keeps the session pushed entry detail opened with, so the page still draws while Back
+    /// animates after the session store has let the session go.
+    fileprivate struct HeldEntryDetailSession<Content: View>: View {
+        let session: EntryDetailSession?
+        @ViewBuilder let content: (EntryDetailSession) -> Content
+        @State private var heldSession: EntryDetailSession?
+
+        var body: some View {
+            if let shown = session ?? heldSession {
+                content(shown)
+                    .onChange(of: session.map(ObjectIdentifier.init), initial: true) {
+                        if let session { heldSession = session }
+                    }
             }
         }
     }

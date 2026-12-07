@@ -91,6 +91,9 @@ extension LibraryStore {
                 survivor.storedEpisodeNotes = group.entries.reduce([]) {
                     EpisodeNote.merged($0, $1.storedEpisodeNotes)
                 }
+                survivor.storedEpisodeBookmarks = group.entries.reduce([]) {
+                    EpisodeBookmark.merged($0, $1.storedEpisodeBookmarks)
+                }
                 for duplicate in group.entries where duplicate !== survivor {
                     for childEntry in Array(duplicate.childSeasonEntries) {
                         childEntry.parentSeriesEntry = survivor

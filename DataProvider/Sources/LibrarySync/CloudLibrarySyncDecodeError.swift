@@ -16,6 +16,7 @@ public enum CloudLibrarySyncDecodeError: Error, Equatable, Sendable {
     case invalidEnumValue(field: String)
     case invalidIdentityCombination(recordName: String)
     case corruptEpisodeNotesPayload
+    case corruptEpisodeBookmarksPayload
     case corruptEpisodeProgressPayload
     case corruptSettingsPayload
 }

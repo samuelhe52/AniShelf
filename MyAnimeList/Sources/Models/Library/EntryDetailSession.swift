@@ -75,6 +75,7 @@ final class EntryDetailSession {
     ///
     /// Discard reverts only these, so notes that sync or another window changed meanwhile survive.
     private(set) var editedEpisodeNoteAnchors: Set<EpisodeNoteAnchor> = []
+    private(set) var editedEpisodeBookmarkAnchors: Set<EpisodeNoteAnchor> = []
     var conversion = EntryDetailConversionState()
     var isPresentingNotes = false
     var hasPendingWatchedReviewOpportunity = false
@@ -181,18 +182,23 @@ final class EntryDetailSession {
         editedEpisodeNoteAnchors.insert(anchor)
     }
 
+    func recordEpisodeBookmarkEdit(at anchor: EpisodeNoteAnchor) {
+        editedEpisodeBookmarkAnchors.insert(anchor)
+    }
+
     /// Saves the user's edits and makes them the new Discard baseline.
     func saveUserEdits() throws {
         try save()
         originalUserInfo = entry.userInfo
         originalTrackingUpdatedAt = entry.trackingUpdatedAt
         editedEpisodeNoteAnchors.removeAll()
+        editedEpisodeBookmarkAnchors.removeAll()
     }
 
     /// Restores the baseline.
     ///
-    /// Restored episode notes get new clocks, so restoring one this session never edited
-    /// would delete or overwrite another device's note everywhere.
+    /// Restored tracking, episode notes, and bookmarks get new clocks. Only replay anchors this
+    /// session edited so changes from sync or other windows survive.
     func discardUserEdits() throws {
         var userInfo = originalUserInfo
         let originalNotes = Dictionary(
@@ -202,8 +208,17 @@ final class EntryDetailSession {
             entry.episodeNotes.filter { !editedEpisodeNoteAnchors.contains($0.anchor) }
             + editedEpisodeNoteAnchors.compactMap { originalNotes[$0] }
         entry.updateUserInfo(from: userInfo)
-        entry.trackingUpdatedAt = originalTrackingUpdatedAt
+        let originalBookmarks = Set(originalUserInfo.episodeBookmarks.filter(\.isBookmarked).map(\.anchor))
+        for anchor in editedEpisodeBookmarkAnchors {
+            entry.setEpisodeBookmarked(originalBookmarks.contains(anchor), at: anchor)
+        }
+        // A tracking edit may already have autosaved and synced, so restoring the old clock
+        // would let that edit win the next merge. Publish the revert as a newer change.
+        if entry.trackingUpdatedAt != originalTrackingUpdatedAt {
+            entry.markTrackingModified()
+        }
         editedEpisodeNoteAnchors.removeAll()
+        editedEpisodeBookmarkAnchors.removeAll()
         try save()
     }
 

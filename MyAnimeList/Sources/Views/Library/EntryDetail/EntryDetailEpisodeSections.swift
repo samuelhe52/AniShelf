@@ -282,6 +282,7 @@ struct SeriesSeasonEpisodeGroupView: View {
 }
 
 struct EpisodePreviewCard: View {
+    @Environment(EntryDetailSession.self) private var session: EntryDetailSession?
     let card: EntryDetailEpisodeCard
     let context: EpisodePreviewContext
     var entry: AnimeEntry? = nil
@@ -318,6 +319,11 @@ struct EpisodePreviewCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if let entry, entry.supportsEpisodeNotes {
+                    EpisodeBookmarkToggle(isOn: entry.episodeBookmarkBinding(at: anchor, recordingIn: session))
+                }
             }
 
             Text(previewModel.overviewText)
@@ -334,7 +340,6 @@ struct EpisodePreviewCard: View {
                 .animation(.easeInOut(duration: 0.2), value: previewModel.overviewText)
 
             if let entry, entry.supportsEpisodeNotes, let onNote {
-                let anchor = EpisodeNoteAnchor(seasonNumber: context.seasonNumber, episodeNumber: card.episodeNumber)
                 let note = entry.episodeNote(at: anchor).flatMap { $0.isEmpty ? nil : $0.text }
                 // Matches the Staff section below: a caption header over plain text, no inset box.
                 VStack(alignment: .leading, spacing: 6) {
@@ -387,6 +392,10 @@ struct EpisodePreviewCard: View {
         .task(id: taskID) {
             await previewModel.load(card: card, context: context)
         }
+    }
+
+    private var anchor: EpisodeNoteAnchor {
+        .init(seasonNumber: context.seasonNumber, episodeNumber: card.episodeNumber)
     }
 
     private var taskID: String {

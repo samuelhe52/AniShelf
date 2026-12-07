@@ -105,12 +105,6 @@ class LibraryStore {
             libraryStoreLogger.debug("Updated auto prefetch images on add and restore to \(newValue)")
         }
     }
-    var longTermGalleryPosterCachingEnabled: Bool = false {
-        willSet {
-            preferences.saveLongTermGalleryPosterCachingEnabled(newValue)
-            libraryStoreLogger.debug("Updated long-term gallery poster caching to \(newValue)")
-        }
-    }
     var groupStrategy: LibraryGroupStrategy = .none {
         willSet {
             preferences.saveGroupStrategy(newValue)
@@ -203,6 +197,22 @@ class LibraryStore {
         setupUpdateLibrary()
         setupTMDbAPIConfigurationChangeMonitor()
         if !dataProvider.inMemory {
+            AiringReminderCoordinator.shared.cardProvider = { [weak repository] subscription in
+                guard let entry = repository?.existingEntry(identityRawID: subscription.entryIdentityRawID)
+                else { return nil }
+                let watched = EpisodeProgressDisplay.watchedEpisodeCount(
+                    for: entry, tracksEpisodes: UserDefaults.standard.isEpisodeProgressTrackingEnabled
+                )
+                let posterPath = entry.selectedPosterPath.flatMap { path in
+                    AiringReminderPosterAttachment.isCached(posterPath: path) ? path : nil
+                }
+                return AiringReminderCardSnapshot(
+                    posterPath: posterPath,
+                    // The Gallery's rule: whole-entry progress, never the subscribed season's.
+                    watchedEpisodeCount: watched > 0 ? watched : nil,
+                    episodeCount: entry.detail?.episodeCount
+                )
+            }
             setupCloudSyncedPreferencesMonitor()
         }
         do {
@@ -258,9 +268,6 @@ class LibraryStore {
         }
         if autoPrefetchImagesOnAddAndRestore != snapshot.autoPrefetchImagesOnAddAndRestore {
             autoPrefetchImagesOnAddAndRestore = snapshot.autoPrefetchImagesOnAddAndRestore
-        }
-        if longTermGalleryPosterCachingEnabled != snapshot.longTermGalleryPosterCachingEnabled {
-            longTermGalleryPosterCachingEnabled = snapshot.longTermGalleryPosterCachingEnabled
         }
         if categoriesEnabled != snapshot.categoriesEnabled {
             categoriesEnabled = snapshot.categoriesEnabled

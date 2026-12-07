@@ -73,6 +73,7 @@ struct TVMazeResolver: Sendable {
                 try await tvMazeClient.show(id: tvMazeID)
             },
             onConfirmedMappingReplacement: { replacement in
+                await AiringTimelineStore.shared.invalidateForMappingReplacement(seriesID: replacement.tmdbSeriesID)
                 await AiringReminderCoordinator.shared.disableSubscriptions(
                     forSeriesTMDbID: replacement.tmdbSeriesID,
                     matchingTVMazeShowID: replacement.previousShowID
@@ -109,10 +110,14 @@ struct TVMazeResolver: Sendable {
     // MARK: - Automatic Resolution
 
     /// Resolves an eligible entry without performing title search.
+    ///
+    /// Read-only callers also skip writing mappings, since replacing a saved
+    /// mapping reconciles reminders for the previous show.
     func resolve(
         entryType: AnimeType,
         tmdbID: Int,
-        externalIDs: TMDbSeriesExternalIDs
+        externalIDs: TMDbSeriesExternalIDs,
+        savesMatch: Bool = true
     ) async throws -> TVMazeAutomaticResolution {
         guard let tmdbSeriesID = seriesTMDbID(entryType: entryType, tmdbID: tmdbID) else {
             return .ineligible
@@ -128,7 +133,7 @@ struct TVMazeResolver: Sendable {
             let showID = try await lookupTVDBShowID(tvdbID),
             let show = try await fetchShow(showID)
         {
-            try await persistMappedShowID(show.id, forTMDbSeriesID: tmdbSeriesID)
+            if savesMatch { try await persistMappedShowID(show.id, forTMDbSeriesID: tmdbSeriesID) }
             return .resolved(show)
         }
 
@@ -136,7 +141,7 @@ struct TVMazeResolver: Sendable {
             let showID = try await lookupIMDbShowID(imdbID),
             let show = try await fetchShow(showID)
         {
-            try await persistMappedShowID(show.id, forTMDbSeriesID: tmdbSeriesID)
+            if savesMatch { try await persistMappedShowID(show.id, forTMDbSeriesID: tmdbSeriesID) }
             return .resolved(show)
         }
 

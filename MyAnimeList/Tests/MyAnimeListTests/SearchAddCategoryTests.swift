@@ -19,12 +19,13 @@ struct SearchAddCategoryTests {
         let secondWindow = SearchAddCategorySelection(defaultRule: .currentCategory, currentCategoryID: "B")
         let uncategorized = SearchAddCategorySelection(defaultRule: .noCategory, currentCategoryID: "A")
         let all = SearchAddCategorySelection(defaultRule: .currentCategory, currentCategoryID: nil)
-        firstWindow.categoryID = "C"
-        #expect(firstWindow.categoryID == "C")
-        #expect(secondWindow.categoryID == "B")
-        #expect(uncategorized.categoryID == nil)
-        #expect(all.categoryID == nil)
-        #expect(SearchAddCategorySelection(defaultRule: .currentCategory, currentCategoryID: "A").categoryID == "A")
+        firstWindow.categoryIDs.insert("C")
+        #expect(firstWindow.categoryIDs == ["A", "C"])
+        firstWindow.categoryIDs.remove("A")
+        #expect(firstWindow.categoryIDs == ["C"])
+        #expect(secondWindow.categoryIDs == ["B"])
+        #expect(uncategorized.categoryIDs.isEmpty)
+        #expect(all.categoryIDs.isEmpty)
     }
 
     @Test func searchAddPersistsMembershipOnlyOnNewEntriesAndKeepsCategoryVisible() async throws {
@@ -32,6 +33,7 @@ struct SearchAddCategoryTests {
         defer { context.cleanUp() }
         let store = context.store
         let category = try #require(store.createCategory(named: "A"))
+        let secondCategory = try #require(store.createCategory(named: "B"))
         let existing = AnimeEntry(name: "Existing", type: .movie, tmdbID: 41)
         existing.updateCategoryMembership("other", isMember: true)
         try store.repository.newEntry(existing)
@@ -41,14 +43,17 @@ struct SearchAddCategoryTests {
             SearchResult(tmdbID: 42, type: .movie),
             SearchResult(tmdbID: 43, type: .season(seasonNumber: 1, parentSeriesID: 44))
         ]
-        #expect(await store.newEntryFromSearchResults(results, categoryID: category.id, latestInfoFetcher: fetcher))
+        #expect(
+            await store.newEntryFromSearchResults(
+                results, categoryIDs: [category.id, secondCategory.id], latestInfoFetcher: fetcher
+            ))
         try store.refreshLibrary()
 
         // Read through a fresh context, so this checks the saved payload as well as live models.
         let persisted = try ModelContext(store.dataProvider.sharedModelContainer).fetch(FetchDescriptor<AnimeEntry>())
         #expect(persisted.first { $0.tmdbID == 41 }?.categoryIDs == ["other"])
-        #expect(persisted.first { $0.tmdbID == 42 }?.categoryIDs == [category.id])
-        #expect(persisted.first { $0.tmdbID == 43 }?.categoryIDs == [category.id])
+        #expect(persisted.first { $0.tmdbID == 42 }?.categoryIDs == [category.id, secondCategory.id])
+        #expect(persisted.first { $0.tmdbID == 43 }?.categoryIDs == [category.id, secondCategory.id])
         #expect(persisted.first { $0.tmdbID == 44 }?.categoryIDs.isEmpty == true)
         #expect(persisted.first { $0.tmdbID == 44 }?.onDisplay == false)
 
@@ -65,6 +70,7 @@ struct SearchAddCategoryTests {
         defer { context.cleanUp() }
         let store = context.store
         let category = try #require(store.createCategory(named: "A"))
+        let survivingCategory = try #require(store.createCategory(named: "B"))
         if restoringHidden {
             let hidden = AnimeEntry(name: "Hidden", type: .movie, tmdbID: 42)
             hidden.setDisplayState(false)
@@ -72,7 +78,7 @@ struct SearchAddCategoryTests {
         }
         let entry = try #require(
             try await store.createNewEntry(
-                tmdbID: 42, type: .movie, categoryID: category.id,
+                tmdbID: 42, type: .movie, categoryIDs: [category.id, survivingCategory.id],
                 latestInfoFetcher: { type, id, language in
                     await Task.yield()
                     await MainActor.run {
@@ -86,7 +92,7 @@ struct SearchAddCategoryTests {
                 }
             )
         )
-        #expect(entry.categoryIDs.isEmpty)
+        #expect(entry.categoryIDs == (disableCategories ? [] : [survivingCategory.id]))
     }
 
     @Test(arguments: [false, true])
@@ -102,7 +108,7 @@ struct SearchAddCategoryTests {
             try store.repository.newEntry(hidden)
         }
         let result = try await store.createNewEntry(
-            tmdbID: 42, type: .movie, categoryID: category.id,
+            tmdbID: 42, type: .movie, categoryIDs: [category.id],
             latestInfoFetcher: { type, id, language in
                 // Simulate a second window inserting the same title while this add awaits metadata.
                 try await MainActor.run {
@@ -129,7 +135,7 @@ struct SearchAddCategoryTests {
         scope.activeCategoryID = otherCategory.id
         let browse = LibraryBrowseState()
         browse.jumpAfterAdd(
-            to: .init(entryType: .movie, tmdbID: 42), categoryID: category.id, scope: scope, reveal: { _ in })
+            to: .init(entryType: .movie, tmdbID: 42), categoryIDs: [category.id], scope: scope, reveal: { _ in })
         #expect(scope.activeCategoryID == nil)
     }
 
@@ -140,6 +146,7 @@ struct SearchAddCategoryTests {
         let store = context.store
         let oldCategory = try #require(store.createCategory(named: "Existing membership"))
         let destination = try #require(store.createCategory(named: "Destination"))
+        let secondDestination = try #require(store.createCategory(named: "Other destination"))
         // Each hidden entry also keeps the ID of a deleted category, which the restore drops.
         if !insertedDuringFetch {
             let hidden = AnimeEntry(name: "Hidden parent", type: .series, tmdbID: 44)
@@ -149,7 +156,7 @@ struct SearchAddCategoryTests {
         }
         let restored = try #require(
             try await store.createNewEntry(
-                tmdbID: 44, type: .series, categoryID: destination.id,
+                tmdbID: 44, type: .series, categoryIDs: [oldCategory.id, destination.id, secondDestination.id],
                 latestInfoFetcher: { type, id, language in
                     if insertedDuringFetch {
                         try await MainActor.run {
@@ -166,7 +173,7 @@ struct SearchAddCategoryTests {
         #expect(restored.onDisplay)
         let persisted = try ModelContext(store.dataProvider.sharedModelContainer).fetch(FetchDescriptor<AnimeEntry>())
         #expect(persisted.count == 1)
-        #expect(Set(persisted[0].categoryIDs) == [oldCategory.id, destination.id])
+        #expect(persisted[0].categoryIDs == [oldCategory.id, destination.id, secondDestination.id])
         #expect(persisted[0].onDisplay)
     }
 
@@ -177,10 +184,11 @@ struct SearchAddCategoryTests {
         let store = context.store
         let source = try #require(store.createCategory(named: "A"))
         let destination = try #require(store.createCategory(named: "B"))
+        let secondDestination = try #require(store.createCategory(named: "C"))
         store.defaultNewEntryWatchStatus = .planToWatch
         let added = try #require(
             try await store.createNewEntry(
-                tmdbID: 42, type: .movie, categoryID: destination.id, latestInfoFetcher: fetcher
+                tmdbID: 42, type: .movie, categoryIDs: [secondDestination.id, destination.id], latestInfoFetcher: fetcher
             ))
         try store.refreshLibrary()
         let scope = LibraryBrowseScope(store: store)
@@ -194,7 +202,8 @@ struct SearchAddCategoryTests {
             revealed.append(id)
         }
         if deferred { browse.searchDidPresent() }
-        browse.jumpAfterAdd(to: added.libraryIdentity, categoryID: destination.id, scope: scope, reveal: reveal)
+        browse.jumpAfterAdd(
+            to: added.libraryIdentity, categoryIDs: [secondDestination.id, destination.id], scope: scope, reveal: reveal)
         if deferred {
             #expect(revealed.isEmpty)
             #expect(scope.activeCategoryID == source.id)
@@ -211,29 +220,39 @@ struct SearchAddCategoryTests {
         #expect(scope.activeCategoryID == nil)
     }
 
-    @Test(arguments: [false, true])
-    func postAddJumpUsesAllForNoneOrDeletedDestination(deletedDestination: Bool) async throws {
+    enum DeferredDestinations: CaseIterable {
+        case none, deleted, oneSurvives
+    }
+
+    @Test(arguments: DeferredDestinations.allCases)
+    func postAddJumpRevalidatesDeferredDestinations(_ destinations: DeferredDestinations) async throws {
         let context = Context()
         defer { context.cleanUp() }
         let store = context.store
         let source = try #require(store.createCategory(named: "A"))
         let destination = try #require(store.createCategory(named: "B"))
+        let secondDestination = try #require(store.createCategory(named: "C"))
         let added = try #require(
             try await store.createNewEntry(
-                tmdbID: 42, type: .movie, categoryID: destination.id, latestInfoFetcher: fetcher
+                tmdbID: 42, type: .movie, categoryIDs: [destination.id, secondDestination.id], latestInfoFetcher: fetcher
             ))
         try store.refreshLibrary()
         let scope = LibraryBrowseScope(store: store)
         scope.activeCategoryID = source.id
         let browse = LibraryBrowseState()
         browse.searchDidPresent()
+        let selected: Set<LibraryCategory.ID> = switch destinations {
+        case .none: []
+        case .deleted: [destination.id]
+        case .oneSurvives: [destination.id, secondDestination.id]
+        }
         browse.jumpAfterAdd(
-            to: added.libraryIdentity, categoryID: deletedDestination ? destination.id : nil,
+            to: added.libraryIdentity, categoryIDs: selected,
             scope: scope, reveal: { _ in }
         )
-        if deletedDestination { store.deleteCategory(destination.id) }
+        if destinations != .none { store.deleteCategory(destination.id) }
         browse.searchSheetDidDismiss(scope: scope, reveal: { _ in })
-        #expect(scope.activeCategoryID == nil)
+        #expect(scope.activeCategoryID == (destinations == .oneSurvives ? secondDestination.id : nil))
         #expect(scope.displayedEntry(for: added.libraryIdentity) != nil)
     }
 

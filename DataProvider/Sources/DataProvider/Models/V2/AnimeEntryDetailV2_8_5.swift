@@ -24,22 +24,22 @@ extension SchemaV2_8_5 {
         public var runtimeMinutes: Int?
         public var episodeCount: Int?
         public var seasonCount: Int?
-        public var entry: AnimeEntry? = nil
+        public var entry: SchemaV2_8_5.AnimeEntry? = nil
 
-        @Relationship(deleteRule: .cascade, inverse: \AnimeEntryProductionCompany.detail)
-        public var productionCompanies: [AnimeEntryProductionCompany] = []
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV2_8_5.AnimeEntryProductionCompany.detail)
+        public var productionCompanies: [SchemaV2_8_5.AnimeEntryProductionCompany] = []
 
-        @Relationship(deleteRule: .cascade, inverse: \AnimeEntryCharacter.detail)
-        public var characters: [AnimeEntryCharacter] = []
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV2_8_5.AnimeEntryCharacter.detail)
+        public var characters: [SchemaV2_8_5.AnimeEntryCharacter] = []
 
-        @Relationship(deleteRule: .cascade, inverse: \AnimeEntryStaff.detail)
-        public var staff: [AnimeEntryStaff] = []
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV2_8_5.AnimeEntryStaff.detail)
+        public var staff: [SchemaV2_8_5.AnimeEntryStaff] = []
 
-        @Relationship(deleteRule: .cascade, inverse: \AnimeEntrySeasonSummary.detail)
-        public var seasons: [AnimeEntrySeasonSummary] = []
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV2_8_5.AnimeEntrySeasonSummary.detail)
+        public var seasons: [SchemaV2_8_5.AnimeEntrySeasonSummary] = []
 
-        @Relationship(deleteRule: .cascade, inverse: \AnimeEntryEpisodeSummary.detail)
-        public var episodes: [AnimeEntryEpisodeSummary] = []
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV2_8_5.AnimeEntryEpisodeSummary.detail)
+        public var episodes: [SchemaV2_8_5.AnimeEntryEpisodeSummary] = []
 
         public init(
             language: String,
@@ -56,11 +56,11 @@ extension SchemaV2_8_5 {
             runtimeMinutes: Int? = nil,
             episodeCount: Int? = nil,
             seasonCount: Int? = nil,
-            productionCompanies: [AnimeEntryProductionCompany] = [],
-            characters: [AnimeEntryCharacter] = [],
-            staff: [AnimeEntryStaff] = [],
-            seasons: [AnimeEntrySeasonSummary] = [],
-            episodes: [AnimeEntryEpisodeSummary] = []
+            productionCompanies: [SchemaV2_8_5.AnimeEntryProductionCompany] = [],
+            characters: [SchemaV2_8_5.AnimeEntryCharacter] = [],
+            staff: [SchemaV2_8_5.AnimeEntryStaff] = [],
+            seasons: [SchemaV2_8_5.AnimeEntrySeasonSummary] = [],
+            episodes: [SchemaV2_8_5.AnimeEntryEpisodeSummary] = []
         ) {
             self.language = language
             self.title = title

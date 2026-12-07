@@ -152,16 +152,14 @@ bench-quick-baseline: ## Save the latest quick run as the quick baseline
 # Build and Run
 .PHONY: release-testing
 release-testing: ## Archive and export a Release Testing IPA
-	@mkdir -p "$(RELEASE_TESTING_DIR)"
-	xcodebuild -quiet -project "$(PROJECT)" -scheme "$(DEVICE_SCHEME)" -configuration "$(DEVICE_CONFIGURATION)" -destination 'generic/platform=iOS' -archivePath "$(RELEASE_TESTING_DIR)/$(APP_NAME).xcarchive" -allowProvisioningUpdates archive
-	xcodebuild -exportArchive -archivePath "$(RELEASE_TESTING_DIR)/$(APP_NAME).xcarchive" -exportOptionsPlist "$(RELEASE_TESTING_EXPORT_OPTIONS)" -exportPath "$(RELEASE_TESTING_DIR)/export" -allowProvisioningUpdates
+	@/usr/bin/python3 scripts/release_testing.py "$(PROJECT)" "$(DEVICE_SCHEME)" "$(DEVICE_CONFIGURATION)" iOS \
+		"$(RELEASE_TESTING_DIR)/$(APP_NAME).xcarchive" "$(RELEASE_TESTING_EXPORT_OPTIONS)"
 	@echo "Release Testing IPA: $(RELEASE_TESTING_DIR)/export/$(APP_NAME).ipa"
 
 .PHONY: release-testing-mac
 release-testing-mac: ## Build a local macOS app with the production APS and iCloud environment
-	@mkdir -p "$(RELEASE_TESTING_DIR)/mac"
-	xcodebuild -quiet -project "$(PROJECT)" -scheme "$(DEVICE_SCHEME)" -configuration "$(DEVICE_CONFIGURATION)" -destination 'generic/platform=macOS' -archivePath "$(RELEASE_TESTING_DIR)/mac/$(APP_NAME).xcarchive" -allowProvisioningUpdates archive
-	xcodebuild -exportArchive -archivePath "$(RELEASE_TESTING_DIR)/mac/$(APP_NAME).xcarchive" -exportOptionsPlist "$(RELEASE_TESTING_MAC_EXPORT_OPTIONS)" -exportPath "$(RELEASE_TESTING_DIR)/mac/export" -allowProvisioningUpdates
+	@/usr/bin/python3 scripts/release_testing.py "$(PROJECT)" "$(DEVICE_SCHEME)" "$(DEVICE_CONFIGURATION)" macOS \
+		"$(RELEASE_TESTING_DIR)/mac/$(APP_NAME).xcarchive" "$(RELEASE_TESTING_MAC_EXPORT_OPTIONS)"
 	rm -rf "$(RELEASE_TESTING_DIR)/mac/app"
 	@mkdir -p "$(RELEASE_TESTING_DIR)/mac/app"
 	@app=$$(find "$(RELEASE_TESTING_DIR)/mac/export" -maxdepth 1 -type d -name '*.app' -print -quit); \
@@ -186,11 +184,11 @@ build-mac: ## Build the app for native macOS
 	@set -o pipefail; NSUnbufferedIO=YES xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) -destination "$(MAC_DESTINATION)" -allowProvisioningUpdates build 2>&1 | xcbeautify --disable-logging
 	@echo "Build completed."
 
-.PHONY: build-lab run-lab export-mac-defaults
-build-lab: ## Build AniShelf Lab, the Mac app that runs on a throwaway copy of your library
+.PHONY: build-mac-lab run-mac-lab export-mac-defaults
+build-mac-lab: ## Build AniShelf Lab, the Mac app that runs on a throwaway copy of your library
 	@set -o pipefail; NSUnbufferedIO=YES xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -configuration Debug -destination "$(MAC_DESTINATION)" -derivedDataPath "$(LAB_DERIVED_DATA)" $(LAB_BUILD_SETTINGS) build 2>&1 | xcbeautify --disable-logging
 
-run-lab: build-lab ## Build and open Lab on a fresh copy of the live library and preferences (LAB_LANG=ja overrides the UI language)
+run-mac-lab: build-mac-lab ## Build and open Lab on a fresh copy of the live library and preferences (LAB_LANG=ja overrides the UI language)
 	@/usr/bin/python3 scripts/lab.py run "$(LAB_APP)" "$(LAB_LANG)"
 
 export-mac-defaults: ## Export the live Mac app's preferences, with the app quit (OUT=path)
@@ -222,14 +220,14 @@ launch-sim: ## Install and launch the last built app on the booted simulator, wi
 	xcrun simctl install "$(BOOTED_SIMULATOR_ID)" "$$app_path" && \
 	xcrun simctl launch --terminate-running-process "$(BOOTED_SIMULATOR_ID)" $(BUNDLE_ID) $(DEVICE_PROCESS_LAUNCH_ARGS)
 
-.PHONY: run-mac
-run-mac: build-mac ## Build, and relaunch the native macOS app with the stub library
-	@$(MAKE) --no-print-directory launch-mac
+.PHONY: run-mac-fixture
+run-mac-fixture: build-mac ## Build and relaunch the native macOS app on the 800-entry fixture library (performance checks; use run-mac-lab for routine launches)
+	@$(MAKE) --no-print-directory launch-mac-fixture
 
-.PHONY: launch-mac
-launch-mac: ## Relaunch the last built native macOS app, without building
+.PHONY: launch-mac-fixture
+launch-mac-fixture: ## Relaunch the last built native macOS app on the fixture library, without building
 	@app_path="$(MAC_APP_PATH)"; \
-	[ -d "$$app_path" ] || { echo "No built app at $$app_path. Run make run-mac first."; exit 1; }; \
+	[ -d "$$app_path" ] || { echo "No built app at $$app_path. Run make run-mac-fixture first."; exit 1; }; \
 	newer=$$(find MyAnimeList/Sources DataProvider/Sources -name '*.swift' -newer "$$app_path/Contents/MacOS" | head -3); \
 	[ -z "$$newer" ] || echo "Warning: sources are newer than the built app, e.g. $$newer"; \
 	pkill -f "$$app_path/Contents/MacOS/" && sleep 1; \
@@ -257,6 +255,10 @@ format: ## Format Swift sources in place
 .PHONY: lint
 lint: ## Check Swift formatting
 	swift format lint -r -p .
+
+.PHONY: hooks
+hooks: ## Enable the pre-commit checks (string catalog, Swift file headers); run once per clone
+	git config core.hooksPath scripts/hooks
 
 # Help
 .PHONY: help

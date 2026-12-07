@@ -12,6 +12,8 @@
   </p>
 
   <p><a href="README.md">English</a> · <a href="https://anishelf.konakona.dev/zh/">官方网站</a> · <a href="docs/anishelf_overview.md">使用教程</a> · <a href="docs/screenshots.zh-CN.md">截图</a> · <a href="https://testflight.apple.com/join/ns3sR38X">TestFlight 测试版</a></p>
+
+  <p>QQ 交流群：1091018757，欢迎交流使用心得、反馈问题。</p>
 </div>
 
 ---
@@ -71,6 +73,7 @@
 ```bash
 git clone https://github.com/samuelhe52/AniShelf.git
 cd AniShelf
+make hooks                   # 启用提交前检查
 open MyAnimeList.xcodeproj   # 然后按 ⌘R；首次启动时应用会提示输入 TMDb API 密钥
 ```
 

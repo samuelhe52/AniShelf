@@ -43,6 +43,12 @@ struct LibraryExportManagerTests {
         season.setScore(3)
         season.updateEpisodeNote(at: .init(seasonNumber: 2, episodeNumber: 4), text: "Episode export")
         season.parentSeriesEntry?.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 4), text: "Other season")
+        let bookmark = EpisodeNoteAnchor(seasonNumber: 2, episodeNumber: 4)
+        let removed = EpisodeNoteAnchor(seasonNumber: 2, episodeNumber: 5)
+        season.setEpisodeBookmarked(true, at: bookmark)
+        season.setEpisodeBookmarked(true, at: removed)
+        season.setEpisodeBookmarked(false, at: removed)
+        season.parentSeriesEntry?.setEpisodeBookmarked(true, at: .init(seasonNumber: 1, episodeNumber: 4))
 
         let manager = LibraryExportManager(exportDate: utcDate("2026-05-09T12:00:00Z"))
         let url = try manager.createExport(for: [season, movie], format: .json)
@@ -77,6 +83,8 @@ struct LibraryExportManagerTests {
         #expect(exportedSeason.score == 3)
         #expect(exportedSeason.episodeNotes.count == 1)
         #expect(exportedSeason.episodeNotes.first?.text == "Episode export")
+        #expect(exportedSeason.bookmarkedEpisodes == [bookmark])
+        #expect(exportedMovie.bookmarkedEpisodes.isEmpty)
     }
 
     @Test func testDelimitedExportsQuoteStructuredNotes() throws {
@@ -89,6 +97,7 @@ struct LibraryExportManagerTests {
         entry.notes = "Line 1, with comma\nLine\t2"
         entry.setEntryScore(EntryScore(halves: 9))
         entry.updateEpisodeNote(at: .init(seasonNumber: 0, episodeNumber: 99), text: "Episode, with comma")
+        entry.setEpisodeBookmarked(true, at: .init(seasonNumber: 0, episodeNumber: 98))
 
         let manager = LibraryExportManager(exportDate: utcDate("2026-05-09T12:00:00Z"))
 
@@ -101,6 +110,7 @@ struct LibraryExportManagerTests {
         #expect(csv.contains(",4.5,"))
         #expect(csv.contains("episode_notes"))
         #expect(csv.contains("Episode, with comma"))
+        #expect(csv.contains("bookmarked_episodes"))
 
         let tsvURL = try manager.createExport(for: [entry], format: .tsv)
         defer { try? FileManager.default.removeItem(at: tsvURL) }
@@ -109,6 +119,19 @@ struct LibraryExportManagerTests {
         #expect(!tsv.contains("parent_series_tmdb_id"))
         #expect(tsv.contains("\"Line 1, with comma\nLine\t2\""))
         #expect(tsv.contains("\t4.5\t"))
+        let bookmarkColumn = try #require(
+            tsv.split(separator: "\n", omittingEmptySubsequences: true).first?.split(separator: "\t").last)
+        #expect(bookmarkColumn == "bookmarked_episodes")
+        let quotedBookmarks = try #require(tsv.trimmingCharacters(in: .newlines).components(separatedBy: "\t").last)
+        let bookmarkJSON = quotedBookmarks.dropFirst().dropLast().replacingOccurrences(of: "\"\"", with: "\"")
+        #expect(
+            try JSONDecoder().decode([EpisodeNoteAnchor].self, from: Data(bookmarkJSON.utf8))
+                == [.init(seasonNumber: 0, episodeNumber: 98)])
+
+        let textURL = try manager.createExport(for: [entry], format: .plainText)
+        defer { try? FileManager.default.removeItem(at: textURL) }
+        let text = try String(contentsOf: textURL, encoding: .utf8)
+        #expect(text.contains("Bookmarked Episodes: SP E98"))
     }
 
     @Test func testExcelExportCreatesWorkbookArchive() throws {

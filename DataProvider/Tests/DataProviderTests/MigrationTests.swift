@@ -12,6 +12,43 @@ import Testing
 @testable import DataProvider
 
 struct MigrationTests {
+    @Test @MainActor func episodeBookmarksMigrationFromV285PreservesSharedNotesAndReopensBookmarks() throws {
+        let storeURL = temporaryStoreURL(name: "episode-bookmarks-v286")
+        let anchor = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 4)
+        let removed = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 5)
+        do {
+            let schema = Schema(versionedSchema: SchemaV2_8_5.self)
+            let container = try ModelContainer(
+                for: schema, configurations: ModelConfiguration(schema: schema, url: storeURL))
+            let parent = SchemaV2_8_5.AnimeEntry(name: "Series", type: .series, tmdbID: 900)
+            parent.episodeNotesData = try JSONEncoder().encode([EpisodeNote(anchor: anchor, text: "Existing note")])
+            let season = SchemaV2_8_5.AnimeEntry(
+                name: "Season", type: .season(seasonNumber: 1, parentSeriesID: 900), tmdbID: 901)
+            season.parentSeriesEntry = parent
+            container.mainContext.insert(parent)
+            container.mainContext.insert(season)
+            try container.mainContext.save()
+        }
+        do {
+            let provider = DataProvider(url: storeURL)
+            let season = try #require(provider.getAllModels(ofType: AnimeEntry.self).first { $0.tmdbID == 901 })
+            let parent = try #require(season.parentSeriesEntry)
+            #expect(parent.episodeBookmarksData == nil)
+            #expect(season.episodeNote(at: anchor)?.text == "Existing note")
+            #expect(season.setEpisodeBookmarked(true, at: anchor))
+            parent.setEpisodeBookmarked(true, at: removed)
+            parent.setEpisodeBookmarked(false, at: removed)
+            try provider.dataHandler.modelContext.save()
+        }
+        let reopened = DataProvider(url: storeURL)
+        let season = try #require(reopened.getAllModels(ofType: AnimeEntry.self).first { $0.tmdbID == 901 })
+        #expect(season.episodeNote(at: anchor)?.text == "Existing note")
+        #expect(season.isEpisodeBookmarked(at: anchor))
+        #expect(season.episodeBookmarks.map(\.isBookmarked) == [true, false])
+        #expect(season.episodeBookmarks == season.parentSeriesEntry?.storedEpisodeBookmarks)
+        #expect(season.episodeBookmarksData == nil)
+    }
+
     @Test @MainActor func episodeNotesMigrationFromV284PreservesParentGraphAndOverallNotes() throws {
         let storeURL = temporaryStoreURL(name: "episode-notes-v285")
         do {

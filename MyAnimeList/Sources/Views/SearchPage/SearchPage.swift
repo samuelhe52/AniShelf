@@ -51,7 +51,7 @@ struct SearchPage: View {
     private let onDuplicateTapped: (LibraryEntryIdentity) -> Void
     private let checkDuplicate: (LibraryEntryIdentity) -> Bool
     private let processTMDbSearchResults:
-        (OrderedSet<SearchResult>, SearchSubmissionOrigin, LibraryCategory.ID?) -> Void
+        (OrderedSet<SearchResult>, SearchSubmissionOrigin, Set<LibraryCategory.ID>) -> Void
     private let jumpToEntryInLibrary: (LibraryEntryIdentity) -> Void
 
     // View models owned by SearchPage
@@ -62,7 +62,7 @@ struct SearchPage: View {
         onDuplicateTapped: @escaping (_ tappedID: LibraryEntryIdentity) -> Void,
         checkDuplicate: @escaping (_ identity: LibraryEntryIdentity) -> Bool,
         processTMDbSearchResults:
-            @escaping (OrderedSet<SearchResult>, SearchSubmissionOrigin, LibraryCategory.ID?) -> Void,
+            @escaping (OrderedSet<SearchResult>, SearchSubmissionOrigin, Set<LibraryCategory.ID>) -> Void,
         jumpToEntryInLibrary: @escaping (LibraryEntryIdentity) -> Void = { _ in },
         initialMode: SearchMode? = nil,
         initialCategoryID: LibraryCategory.ID? = nil,
@@ -95,7 +95,7 @@ struct SearchPage: View {
             if isShowingTMDbBatchAdd {
                 TMDbBatchAddView(
                     language: tmdbLanguage,
-                    categoryID: $addCategorySelection.categoryID,
+                    categoryIDs: $addCategorySelection.categoryIDs,
                     checkDuplicate: checkDuplicate,
                     onDuplicateTapped: onDuplicateTapped,
                     onExit: { leaveTMDbBatchAdd() }
@@ -179,7 +179,7 @@ struct SearchPage: View {
 
                 TMDbSearchContent(
                     language: $tmdbLanguage,
-                    categoryID: $addCategorySelection.categoryID,
+                    categoryIDs: $addCategorySelection.categoryIDs,
                     onRetry: performSearch,
                     onDuplicateTapped: onDuplicateTapped,
                     checkDuplicate: checkDuplicate
@@ -224,7 +224,7 @@ struct SearchPage: View {
                 case .tmdb:
                     TMDbSearchContent(
                         language: $tmdbLanguage,
-                        categoryID: $addCategorySelection.categoryID,
+                        categoryIDs: $addCategorySelection.categoryIDs,
                         onRetry: performSearch,
                         onDuplicateTapped: onDuplicateTapped,
                         checkDuplicate: checkDuplicate
@@ -287,7 +287,7 @@ struct SearchPage: View {
     private func configureSearchServices() {
         tmdbSearchService.processResults = { results, origin in
             processTMDbSearchResults(
-                results, origin, addCategorySelection.categoryID
+                results, origin, addCategorySelection.categoryIDs
             )
         }
         tmdbSearchService.checkDuplicate = checkDuplicate

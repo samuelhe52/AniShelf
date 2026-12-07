@@ -20,7 +20,7 @@ extension View {
         canRevealEntry: @escaping (LibraryEntryIdentity) -> Bool,
         resetFiltersToReveal: @escaping (LibraryEntryIdentity) -> Void,
         processTMDbSearchResults:
-            @escaping (OrderedSet<SearchResult>, SearchSubmissionOrigin, LibraryCategory.ID?) -> Void,
+            @escaping (OrderedSet<SearchResult>, SearchSubmissionOrigin, Set<LibraryCategory.ID>) -> Void,
         jumpToEntryInLibrary: @escaping (LibraryEntryIdentity) -> Void,
         onDismiss: @escaping () -> Void,
         initialMode: SearchMode? = nil,
@@ -47,7 +47,7 @@ fileprivate struct LibrarySearchSheet: ViewModifier {
     let checkDuplicate: (LibraryEntryIdentity) -> Bool
     let canRevealEntry: (LibraryEntryIdentity) -> Bool
     let resetFiltersToReveal: (LibraryEntryIdentity) -> Void
-    let processTMDbSearchResults: (OrderedSet<SearchResult>, SearchSubmissionOrigin, LibraryCategory.ID?) -> Void
+    let processTMDbSearchResults: (OrderedSet<SearchResult>, SearchSubmissionOrigin, Set<LibraryCategory.ID>) -> Void
     let jumpToEntryInLibrary: (LibraryEntryIdentity) -> Void
     let onDismiss: () -> Void
     /// Opens the page in this mode instead of the last-used one.

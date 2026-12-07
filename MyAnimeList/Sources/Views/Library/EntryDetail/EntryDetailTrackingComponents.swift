@@ -1052,19 +1052,10 @@ struct EntryEpisodeProgressControl: View {
             )
         }
 
-        withAnimation(progressAnimation) {
-            _ = entry.updateEpisodeProgress(
-                seasonNumber: seasonNumber,
-                watchedThroughEpisode: clampedEpisode
-            )
+        let prompt = withAnimation(progressAnimation) {
+            entry.commitEpisodeProgress(seasonNumber: seasonNumber, watchedThroughEpisode: clampedEpisode)
         }
-
-        if let prompt = entry.episodeProgressCompletionPrompt(
-            forSeason: seasonNumber,
-            previousWatchedThroughEpisode: currentSummary.watchedThroughEpisode
-        ) {
-            onCompletionPromptRequested(prompt)
-        }
+        if let prompt { onCompletionPromptRequested(prompt) }
     }
 
     private func synchronizeInteractionState(with watchedThroughEpisode: Int) {
@@ -1172,5 +1163,27 @@ struct EntryEpisodeProgressButtonStyle: ButtonStyle {
         }
 
         return .primary.opacity(pressed ? 0.10 : 0.06)
+    }
+}
+
+
+extension AnimeEntry {
+    /// Applies a user progress change and returns the completion suggestion it triggered.
+    func commitEpisodeProgress(
+        seasonNumber: Int, watchedThroughEpisode: Int
+    ) -> AnimeEntryEpisodeProgressCompletionPrompt? {
+        let previous = episodeProgressSummary(forSeason: seasonNumber).watchedThroughEpisode
+        guard updateEpisodeProgress(seasonNumber: seasonNumber, watchedThroughEpisode: watchedThroughEpisode)
+        else { return nil }
+        return episodeProgressCompletionPrompt(forSeason: seasonNumber, previousWatchedThroughEpisode: previous)
+    }
+}
+
+extension AnimeEntryEpisodeProgressCompletionPrompt {
+    var localizedMessage: LocalizedStringResource {
+        switch self {
+        case .seasonWatched: EntryDetailL10n.seasonEpisodeProgressFinishedMessage
+        case .seriesWatched: EntryDetailL10n.seriesEpisodeProgressFinishedMessage
+        }
     }
 }

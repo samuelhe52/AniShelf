@@ -76,6 +76,7 @@ struct PersonCardView: View {
 }
 
 struct EpisodeRowView: View {
+    @Environment(EntryDetailSession.self) private var session: EntryDetailSession?
     let card: EntryDetailEpisodeCard
     let previewContext: EpisodePreviewContext?
     let isWatched: Bool
@@ -151,10 +152,13 @@ struct EpisodeRowView: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(verbatim: isWatched ? String(localized: EntryDetailL10n.watched) : ""))
+        .accessibilityValue(Text(verbatim: accessibilityStatus))
         .previewTrigger(isEnabled: previewContext != nil) {
             previewHapticTrigger.toggle()
             showPreview = true
+        }
+        .swipeActions(edge: .leading) {
+            bookmarkAction.tint(.orange)
         }
         .swipeActions(edge: .trailing) {
             if let noteAnchor {
@@ -173,6 +177,7 @@ struct EpisodeRowView: View {
                 if previewContext != nil {
                     Button("Preview", systemImage: "eye") { showPreview = true }
                 }
+                bookmarkAction
                 if noteAnchor != nil {
                     Button(noteText == nil ? "Add Note" : "Edit Note", systemImage: "note.text") {
                         editingNote = noteAnchor
@@ -182,6 +187,7 @@ struct EpisodeRowView: View {
         #endif
         // Long press stays the iOS preview gesture; the preview offers the note.
         .accessibilityActions {
+            bookmarkAction
             if noteAnchor != nil {
                 Button(noteText == nil ? "Add Note" : "Edit Note") { editingNote = noteAnchor }
             }
@@ -245,17 +251,43 @@ struct EpisodeRowView: View {
         return .init(seasonNumber: previewContext.seasonNumber, episodeNumber: card.episodeNumber)
     }
 
+    private var isBookmarked: Bool {
+        guard let entry, let noteAnchor else { return false }
+        return entry.isEpisodeBookmarked(at: noteAnchor)
+    }
+
+    private var accessibilityStatus: String {
+        [
+            isBookmarked ? String(localized: "Bookmarked") : nil,
+            isWatched ? String(localized: EntryDetailL10n.watched) : nil
+        ].compactMap(\.self).formatted(.list(type: .and))
+    }
+
     @ViewBuilder
-    private var statusAccessory: some View {
-        if isWatched {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.subheadline.weight(.semibold))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.blue)
-                .accessibilityHidden(true)
-        } else {
-            EmptyView()
+    private var bookmarkAction: some View {
+        if let entry, let noteAnchor {
+            Button(
+                isBookmarked ? "Remove Bookmark" : "Bookmark", systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
+            ) {
+                entry.setEpisodeBookmarked(!isBookmarked, at: noteAnchor, recordingIn: session)
+            }
         }
+    }
+
+    private var statusAccessory: some View {
+        HStack(spacing: 3) {
+            if isBookmarked {
+                Image(systemName: "bookmark.circle.fill")
+                    .foregroundStyle(.orange)
+            }
+            if isWatched {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.blue)
+            }
+        }
+        .symbolRenderingMode(.hierarchical)
+        .font(.subheadline.weight(.semibold))
+        .accessibilityHidden(true)
     }
 }
 

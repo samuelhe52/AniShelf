@@ -204,8 +204,14 @@ struct LibraryRelationshipAndConversionTests {
         seriesEntry.dateStarted = referenceDate(year: 2026, month: 5, day: 3)
         seriesEntry.dateFinished = referenceDate(year: 2026, month: 5, day: 4)
         seriesEntry.notes = "Series-side score"
+        let first = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 4)
+        let second = EpisodeNoteAnchor(seasonNumber: 2, episodeNumber: 8)
+        let removed = EpisodeNoteAnchor(seasonNumber: 1, episodeNumber: 5)
         seriesEntry.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 4), text: "Season one")
         seriesEntry.updateEpisodeNote(at: .init(seasonNumber: 2, episodeNumber: 8), text: "Season two")
+        seriesEntry.setEpisodeBookmarked(true, at: second)
+        seriesEntry.setEpisodeBookmarked(true, at: removed)
+        seriesEntry.setEpisodeBookmarked(false, at: removed)
         seriesEntry.updateCategoryMembership("category-a", isMember: true)
         try repository.newEntry(seriesEntry)
         let siblingEntry = AnimeEntry(
@@ -217,9 +223,10 @@ struct LibraryRelationshipAndConversionTests {
         siblingEntry.notes = "Sibling notes"
         try repository.newEntry(siblingEntry)
         let siblingID = siblingEntry.id
-        // Another window or iCloud edits a note while conversion awaits TMDb.
+        // Another window or iCloud edits episode state while conversion awaits TMDb.
         let editDuringFetch: @MainActor @Sendable () -> Void = {
-            seriesEntry.updateEpisodeNote(at: .init(seasonNumber: 1, episodeNumber: 4), text: "Edited mid-fetch")
+            seriesEntry.updateEpisodeNote(at: first, text: "Edited mid-fetch")
+            seriesEntry.setEpisodeBookmarked(true, at: first)
         }
         let latestInfoFetcher = makeLatestInfoFetcher()
 
@@ -267,7 +274,24 @@ struct LibraryRelationshipAndConversionTests {
         #expect(survivingSibling.displayName == hiddenSeriesEntry.name)
         #expect(survivingSibling.supportsEpisodeNotes)
         #expect(survivingSibling.episodeNote(at: .init(seasonNumber: 2, episodeNumber: 8))?.text == "Season two")
+        #expect(seasonEntry.isEpisodeBookmarked(at: first))
+        #expect(survivingSibling.isEpisodeBookmarked(at: second))
+        #expect(seasonEntry.storedEpisodeBookmarks.isEmpty)
+        let bookmarks = hiddenSeriesEntry.storedEpisodeBookmarks
+        #expect(bookmarks.map(\.isBookmarked) == [true, false, true])
         #expect(transactionSaveCount == 1)
+
+        let managedSeason = try #require(repository.existingEntry(identity: seasonEntry.libraryIdentity))
+        try await converter.convertSeasonToSeries(
+            managedSeason,
+            language: .english,
+            posterLanguage: .originalLanguage,
+            fetcher: fetcher,
+            latestInfoFetcher: latestInfoFetcher
+        )
+        let restoredSeries = try #require(repository.existingEntry(identity: hiddenSeriesEntry.libraryIdentity))
+        #expect(restoredSeries.onDisplay)
+        #expect(restoredSeries.storedEpisodeBookmarks == bookmarks)
     }
 
     @Test @MainActor func testConvertSeasonToSeriesRollsBackTheWholeReplacementWhenSaveFails() async throws {

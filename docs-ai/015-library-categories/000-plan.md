@@ -108,3 +108,5 @@ proposed `MyAnimeList/Sources/Views/Library/Categories/`.
 - Updated 2026-11-13: Explicit search add destination and optional current-category default — see [006-search-add-destination.md](006-search-add-destination.md)
 
 - Updated 2026-11-13: Search-add review corrections and destination-aware navigation — see [007-search-add-review-fixes.md](007-search-add-review-fixes.md)
+
+- Updated 2026-12-05: Search add to multiple categories — see [008-search-add-multiple-categories.md](008-search-add-multiple-categories.md)
