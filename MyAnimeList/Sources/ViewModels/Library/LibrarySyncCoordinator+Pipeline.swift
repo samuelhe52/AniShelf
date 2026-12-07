@@ -202,6 +202,9 @@ extension LibrarySyncCoordinator {
             #if os(iOS)
                 // A later sync failure can leave earlier import chunks committed.
                 await publishWidgetsAfterSync(store)
+                // A cancellation while publishing (an expired background task, a cancelled
+                // bootstrap) has already reset the pass; don't record it as this failure.
+                try pass.checkCancellation()
             #endif
             throw error
         }

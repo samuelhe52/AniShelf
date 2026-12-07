@@ -50,6 +50,42 @@ extension LibrarySyncCoordinatorTests {
             #expect(published)
         }
 
+        @Test @MainActor func cancellationDuringWidgetPublishAfterExportFailureIsNotRecordedAsFailure() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let store = makeSyncReadyStore()
+            let entry = AnimeEntry(name: "Local edit", type: .movie, tmdbID: 729)
+            entry.markCreatedForLibrary(at: .now)
+            try store.repository.newEntry(entry)
+            try store.syncChangeRecorder.dirtyQueueStore.replaceEntries([
+                .upsert(.init(identity: entry.libraryIdentity, dirtyAt: .now))
+            ])
+            store.rebuildSyncChangeTracking()
+
+            let defaultsName = "CancelledWidgetPublish.\(UUID().uuidString)"
+            let defaults = try #require(UserDefaults(suiteName: defaultsName))
+            defer { defaults.removePersistentDomain(forName: defaultsName) }
+            let database = FakeCloudLibrarySyncDatabase(
+                changes: [makeEmptyChangeBatch()], saveErrorsByCallIndex: [1: CKError(.notAuthenticated)]
+            )
+            let coordinator = LibrarySyncCoordinator(
+                store: store, client: CloudLibrarySyncClient(), database: database,
+                changeTokenStore: CloudLibrarySyncChangeTokenStore(userDefaults: defaults),
+                quarantineStore: .init(url: directory.appendingPathComponent("quarantined-records.json")),
+                namespaceProvider: { makeNamespace() }
+            )
+            var published = false
+            coordinator.publishWidgetsAfterSync = { [weak coordinator] _ in
+                published = true
+                coordinator?.cancelAllSync()
+            }
+
+            _ = await coordinator.syncResult(trigger: .manualRetry)
+            #expect(published)
+            // Recording the export error would mark a cancelled bootstrap failed instead of reset.
+            #expect(store.libraryCloudSyncStatus.lastResult != .permanentFailure)
+        }
+
         @Test @MainActor func emptySyncPublishesImportLeftPendingByExpiredExport() async throws {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
