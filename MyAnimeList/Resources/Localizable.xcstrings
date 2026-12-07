@@ -1575,6 +1575,22 @@
         }
       }
     },
+    "Added clear app icons and reduced image cache storage usage." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリアのアプリアイコンを追加し、画像キャッシュの使用容量を削減しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增透明应用图标、优化图片缓存空间占用"
+          }
+        }
+      }
+    },
     "Added grouped display: entries can now be grouped and sorted by watch status, rating, or favorite status." : {
       "localizations" : {
         "ja" : {
@@ -3002,6 +3018,22 @@
         }
       }
     },
+    "Bookmark individual episodes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エピソードごとにブックマークを付けられます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持为单集添加书签标记"
+          }
+        }
+      }
+    },
     "Bookmarked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3722,6 +3754,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择要保留的动画"
+          }
+        }
+      }
+    },
+    "Choose multiple categories when adding anime from TMDb." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDbからアニメを追加する際、複数のカテゴリを同時に選べます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从TMDb添加动画时，可同时选择多个分类"
           }
         }
       }
@@ -7364,6 +7412,22 @@
         }
       }
     },
+    "Gallery now features a CoverFlow design, with the classic design available in Settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ギャラリーがCoverFlowデザインになりました。設定から従来のデザインに戻せます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画廊视图更新为CoverFlow设计（可在设置中回退到原设计）"
+          }
+        }
+      }
+    },
     "General" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8524,6 +8588,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "资料库总览界面现在支持点击切换已看时长、想看时长与总时长。"
+          }
+        }
+      }
+    },
+    "Library search now shows matching content in results." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリ検索の結果に一致した内容が表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "优化资料库搜索，在结果中显示匹配内容"
           }
         }
       }
@@ -11164,6 +11244,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在准备iCloud"
+          }
+        }
+      }
+    },
+    "Press and hold an airing reminder notification to see more information." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送リマインダーの通知を長押しして、詳しい情報を確認できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "优化播出提醒的系统通知，可长按展开获取更多信息"
           }
         }
       }
@@ -15150,6 +15246,22 @@
         }
       }
     },
+    "The new Timeline shows airing times for anime in your library and lets you set reminders." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタイムラインでライブラリのアニメの放送時間を確認し、リマインダーを設定できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增时间线视图，可在其中查看收藏动画的播出时间，并设置提醒"
+          }
+        }
+      }
+    },
     "The other stored copies will be removed from this device." : {
       "localizations" : {
         "ja" : {
@@ -15578,6 +15690,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本次更新新增重看记录功能，并优化iCloud同步的可靠性。"
+          }
+        }
+      }
+    },
+    "This release adds the Timeline, CoverFlow for Gallery, reduces image cache size, plus many more features & optimizations. We recommend that existing users clear and reload the image cache below to reclaim storage." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このリリースではタイムラインとギャラリーのCoverFlowが加わり、画像キャッシュの容量が削減されるほか、多くの機能と改善が追加されます。既存のユーザーは下のボタンから画像キャッシュを消去して再読み込みし、ストレージを空けることをおすすめします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本次更新带来时间线、画廊CoverFlow设计，减少图片缓存占用，并包含更多功能与优化。建议已有用户通过下方按钮清除并重新加载图片缓存，释放存储空间。"
           }
         }
       }

@@ -486,6 +486,35 @@ enum WhatsNewRegistry {
                 )
             ]
         ),
+        "1.108.0": .init(
+            version: "1.108.0",
+            summary:
+                "This release adds the Timeline, CoverFlow for Gallery, reduces image cache size, plus many more features & optimizations. We recommend that existing users clear and reload the image cache below to reclaim storage.",
+            highlights: [
+                "Gallery now features a CoverFlow design, with the classic design available in Settings.",
+                "The new Timeline shows airing times for anime in your library and lets you set reminders.",
+                "Bookmark individual episodes.",
+                "Library search now shows matching content in results.",
+                "Choose multiple categories when adding anime from TMDb.",
+                "Press and hold an airing reminder notification to see more information.",
+                "Added clear app icons and reduced image cache storage usage."
+            ],
+            primaryAction: nil,
+            secondaryActions: [
+                .init(
+                    id: "clear-image-cache",
+                    title: "Clear Image Cache and Prefetch",
+                    systemImage: "photo.stack",
+                    kind: .clearImageCache
+                ),
+                .init(
+                    id: "project-github",
+                    title: "AniShelf on GitHub",
+                    systemImage: "arrow.up.right.square",
+                    kind: .openURL(projectURL)
+                )
+            ]
+        ),
         "1.107.0": .init(
             version: "1.107.0",
             summary:
