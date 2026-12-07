@@ -191,3 +191,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-07: slice 3 landed (library widgets); slice 5 (design review) added by Samuel; slice 4 takes slice 3's follow-ups — see [004-library-widgets.md](004-library-widgets.md)
 - Updated 2026-12-07: slice 4 landed (follow-ups, +1, Timeline control); its follow-ups move into slice 5 — see [005-interactions.md](005-interactions.md)
 - Updated 2026-12-07: slice 5 landed (design review and refinement, slice 4's carry-overs); action log written — see [006-design.md](006-design.md) and [001-action.md](001-action.md)
+- Updated 2026-12-07: "+1" removed from Continue Watching (Open Timeline control kept); cancelled-sync failure record fixed — see [007-remove-plus-one.md](007-remove-plus-one.md)
