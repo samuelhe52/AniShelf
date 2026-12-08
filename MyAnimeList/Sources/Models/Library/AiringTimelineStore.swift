@@ -35,7 +35,8 @@ final class AiringTimelineStore {
     @ObservationIgnored private var records: [Int: AiringTimelineShowRecord] = [:]
     @ObservationIgnored private var tmdbInFlight = AiringTimelineRequests()
     @ObservationIgnored private var tvMazeInFlight = AiringTimelineRequests()
-    @ObservationIgnored private var failedSeries: Set<Int> = []
+    @ObservationIgnored private var failedTMDbSeries: Set<Int> = []
+    @ObservationIgnored private var failedTVMazeSeries: Set<Int> = []
     @ObservationIgnored private var mappingRevisions: [Int: Int] = [:]
     @ObservationIgnored private var visibleDays: ClosedRange<Date>?
     @ObservationIgnored private var holdsFirstContent = false
@@ -81,7 +82,8 @@ final class AiringTimelineStore {
         if recordsContext != context {
             recordsContext = context
             records = [:]
-            failedSeries = []
+            failedTMDbSeries = []
+            failedTVMazeSeries = []
             content = nil
         }
         self.query = query
@@ -143,13 +145,13 @@ final class AiringTimelineStore {
         }
     }
 
-    /// Pull to refresh and Cmd-R: refetch the shows in view, whatever their age.
+    /// Refetch the shows in view and retry failures from either provider, even offscreen.
     func refresh() async {
         await run { operation in
             // The button turns into a spinner at once, before any request leaves.
             self.beginOperation(operation)
             let inView = self.seriesInView()
-            await self.refreshTMDb(forcing: inView, operation: operation)
+            await self.refreshTMDb(forcing: inView.union(self.failedTMDbSeries), operation: operation)
             await self.loadTVMazeInView(force: true, operation: operation)
         }
     }
@@ -261,12 +263,12 @@ final class AiringTimelineStore {
         }
         guard var record else {
             if !cancelled {
-                failedSeries.insert(seriesID)
+                failedTMDbSeries.insert(seriesID)
                 scheduleRebuild()
             }
             return
         }
-        failedSeries.remove(seriesID)
+        failedTMDbSeries.remove(seriesID)
         // The TVMaze part can have landed while TMDb was in flight.
         record.tvMaze = records[seriesID]?.tvMaze
         records[seriesID] = record
@@ -286,7 +288,7 @@ final class AiringTimelineStore {
         let content = AiringTimelineBuilder.content(records: records, query: query, now: .now)
         let inView =
             only.map { seriesIDs in content.days.flatMap(\.rows).filter { seriesIDs.contains($0.seriesID) } }
-            ?? rowsInView(content, loadingDays: loadingDays)
+            ?? rowsInView(content, loadingDays: loadingDays, including: force ? failedTVMazeSeries : [])
         let mappingStore = TVMazeConfirmedMappingStore.shared
         var targets: [(seriesID: Int, entry: LibraryEntryIdentity, record: AiringTimelineShowRecord, savedID: Int?)] =
             []
@@ -313,8 +315,10 @@ final class AiringTimelineStore {
         guard !targets.isEmpty else { return }
 
         let loader = AiringTimelineLoader(fetcher: fetcher, language: query.language)
-        let resolver = TVMazeResolver()
         let pacer = pacer
+        // Retries take a slot too, so a failing pass stays inside TVMaze's budget.
+        let client = TVMazeClient(beforeRetry: { try await pacer.wait() })
+        let resolver = TVMazeResolver(tvMazeClient: client)
         let floor = query.floorDay
         let context = RecordsContext(fetcherID: query.fetcherID)
         let revisions = mappingRevisions
@@ -342,7 +346,7 @@ final class AiringTimelineStore {
                     do {
                         let part = try await loader.tvMazePart(
                             entry: target.entry, record: target.record, savedShowID: target.savedID,
-                            resolver: resolver, pacer: pacer, floor: floor, now: now
+                            client: client, resolver: resolver, pacer: pacer, floor: floor, now: now
                         )
                         return (target.seriesID, part, false)
                     } catch {
@@ -380,9 +384,9 @@ final class AiringTimelineStore {
             scheduleRebuild()
         }
         guard recordsContext == context else { return }
-        if failed { failedSeries.insert(seriesID) }
+        if failed { failedTVMazeSeries.insert(seriesID) }
         guard let part, var record = records[seriesID] else { return }
-        failedSeries.remove(seriesID)
+        failedTVMazeSeries.remove(seriesID)
         record.tvMaze = part
         records[seriesID] = record
         Task { await cache.save(record) }
@@ -391,10 +395,12 @@ final class AiringTimelineStore {
     // MARK: - Content
 
     private func rowsInView(
-        _ content: AiringTimelineContent, loadingDays: ClosedRange<Date>? = nil
+        _ content: AiringTimelineContent, loadingDays: ClosedRange<Date>? = nil, including seriesIDs: Set<Int> = []
     ) -> [AiringTimelineRow] {
         let days = loadingDays ?? visibleDays ?? content.openingDays(calendar: query?.calendar ?? .current)
-        return content.days.filter { days.contains($0.date) }.flatMap(\.rows)
+        return content.days.flatMap { day in
+            days.contains(day.date) ? day.rows : day.rows.filter { seriesIDs.contains($0.seriesID) }
+        }
     }
 
     private func seriesInView() -> Set<Int> {
@@ -453,7 +459,11 @@ final class AiringTimelineStore {
                 revision &+= 1
             }
         }
-        let failures = !failedSeries.isDisjoint(with: query.entriesBySeries.keys)
+        // A TVMaze failure counts only while the show has rows: Try Again retries no other.
+        let seriesWithRows = Set(next.days.lazy.flatMap(\.rows).map(\.seriesID))
+        let failures =
+            !failedTMDbSeries.isDisjoint(with: query.entriesBySeries.keys)
+            || !failedTVMazeSeries.isDisjoint(with: seriesWithRows)
         if failures != hasFailures { hasFailures = failures }
         #if os(iOS)
             if !failures || !next.days.isEmpty {
@@ -536,7 +546,7 @@ fileprivate struct AiringTimelineLoader: Sendable {
     /// The timeline never writes the mapping store.
     func tvMazePart(
         entry: LibraryEntryIdentity, record: AiringTimelineShowRecord, savedShowID: Int?,
-        resolver: TVMazeResolver, pacer: TVMazeRequestPacer, floor: Date, now: Date
+        client: TVMazeClient, resolver: TVMazeResolver, pacer: TVMazeRequestPacer, floor: Date, now: Date
     ) async throws -> AiringTimelineShowRecord.TVMazePart {
         var showID = savedShowID ?? record.tvMaze?.show?.id
         if showID == nil {
@@ -549,7 +559,7 @@ fileprivate struct AiringTimelineLoader: Sendable {
         }
         guard let showID else { return .init(show: nil, fetchedAt: now, episodes: []) }
         try await pacer.wait()
-        guard let (show, episodes) = try await TVMazeClient().showWithEpisodes(id: showID) else {
+        guard let (show, episodes) = try await client.showWithEpisodes(id: showID) else {
             return .init(show: nil, fetchedAt: now, episodes: [])
         }
         return .init(show: show, fetchedAt: now, episodes: episodes.filter { $0.airStamp >= floor })

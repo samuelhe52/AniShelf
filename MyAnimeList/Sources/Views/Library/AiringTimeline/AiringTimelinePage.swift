@@ -315,24 +315,28 @@ fileprivate struct AiringTimelineVisibleDaysLoader: View {
 
     /// Pull to refresh only works from the top of the range, 90 days back.
     struct AiringTimelineRefreshButton: View {
+        @Environment(LibraryBrowseScope.self) private var browseScope
         private let timeline = AiringTimelineStore.shared
 
         var body: some View {
-            let isRefreshing = timeline.isRefreshing
+            let showsInlineProgress = browseScope.timelineShowsInlineProgress
+            let showsProgress = timeline.isRefreshing && !showsInlineProgress
+            let isDisabled = timeline.isRefreshing || showsInlineProgress
             Button {
                 Task { await timeline.refresh() }
             } label: {
-                // Both directions cross-fade; without the animation the spinner left in one frame.
-                ZStack {
-                    if isRefreshing {
-                        ProgressView().transition(.opacity)
-                    } else {
-                        Image(systemName: "arrow.clockwise").transition(.opacity)
+                // Keep the arrow's layout when the spinner takes its place.
+                Image(systemName: "arrow.clockwise")
+                    .opacity(showsProgress ? 0 : 1)
+                    .overlay {
+                        if showsProgress {
+                            ProgressView().transition(.opacity)
+                        }
                     }
-                }
-                .animation(.easeInOut(duration: 0.25), value: isRefreshing)
+                    .animation(.easeInOut(duration: 0.25), value: showsProgress)
             }
-            .disabled(isRefreshing)
+            .disabled(isDisabled)
+            .animation(.easeInOut(duration: 0.25), value: isDisabled)
             .accessibilityLabel("Refresh")
         }
     }
