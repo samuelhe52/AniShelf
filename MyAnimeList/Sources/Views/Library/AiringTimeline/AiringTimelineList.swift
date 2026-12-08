@@ -169,11 +169,21 @@ struct AiringTimelineList: View {
             if !days.isEmpty {
                 AiringTimelineSchedule(
                     days: days, entries: entries, today: today, firstDay: firstDay, calendar: calendar,
-                    hasFailures: hasFailures,
                     selection: selection, highlightsRows: highlightsRows, scrollRequest: scrollRequest,
                     focus: focus, isPlaced: $isPlaced,
                     open: open, refresh: refresh
                 )
+                // Floats over the schedule's bottom, clear of Show Earlier Days at the top. The
+                // animation sits on the overlay so it reaches only the notice.
+                .overlay(alignment: .bottom) {
+                    ZStack {
+                        if hasFailures {
+                            failureNotice
+                                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+                        }
+                    }
+                    .animation(.smooth(duration: 0.3), value: hasFailures)
+                }
                 .opacity(isPlaced ? 1 : 0)
                 .allowsHitTesting(isPlaced)
                 .accessibilityHidden(!isPlaced)
@@ -191,6 +201,23 @@ struct AiringTimelineList: View {
         .onChange(of: days.isEmpty) { _, isEmpty in
             if isEmpty { isPlaced = false }
         }
+    }
+
+    private var failureNotice: some View {
+        Button {
+            Task { await refresh() }
+        } label: {
+            Label("Some airings couldn’t be loaded.", systemImage: "exclamationmark.triangle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .padding(.bottom, 12)
+        .accessibilityHint(Text("Try Again"))
     }
 
     @ViewBuilder
@@ -232,12 +259,15 @@ fileprivate enum AiringTimelineListItem: Identifiable {
 /// above the top changes while the schedule loads and updates animate: a scroll view keeps its
 /// place through a change above the top only without an animation.
 fileprivate struct AiringTimelineSchedule: View {
+    #if os(iOS)
+        @Environment(LibraryBrowseScope.self) private var browseScope
+    #endif
+
     let days: [AiringTimelineDay]
     let entries: [LibraryEntryIdentity: AnimeEntry]
     let today: Date
     let firstDay: Date
     let calendar: Calendar
-    let hasFailures: Bool
     let selection: AiringTimelineRow.ID?
     let highlightsRows: Bool
     let scrollRequest: AiringTimelinePage.ScrollRequest?
@@ -319,14 +349,6 @@ fileprivate struct AiringTimelineSchedule: View {
                 #endif
             }
             .opacity(isSwappingHistory ? 0 : 1)
-            // Over the list, not in it: added above the first row, it pushed the list down.
-            .overlay(alignment: .top) {
-                if hasFailures {
-                    failureNotice
-                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
-                }
-            }
-            .animation(.smooth, value: hasFailures)
             .preferredNavigationBarScrollEdgeEffect()
             #if os(iOS)
                 // Allow the last header to reach the top without making it a viewport-sized item.
@@ -355,26 +377,24 @@ fileprivate struct AiringTimelineSchedule: View {
                 if followsScroll, let day { focus.day = day }
             }
             #if os(iOS)
-                // Its own task: SwiftUI can cancel the refreshable's when the refresh control ends.
-                .refreshable { await Task { await refresh() }.value }
+                // Automatic offset adjustments can snap the list to rest before the native
+                // refresh inset retracts. Explicit history and date jumps use ScrollPosition.
+                .transaction { $0.scrollContentOffsetAdjustmentBehavior = .disabled }
+                .onChange(of: isLoadingHistory) { _, loading in
+                    browseScope.timelineIsLoadingHistory = loading
+                }
+                .onDisappear { browseScope.timelineIsLoadingHistory = false }
+                .refreshable {
+                    // Await the work so the system control stays visible. SwiftUI may cancel its
+                    // task if the control leaves the hierarchy, so the refresh owns its own task.
+                    await Task { @MainActor in
+                        browseScope.timelineIsRefreshingFromPull = true
+                        defer { browseScope.timelineIsRefreshingFromPull = false }
+                        await refresh()
+                    }.value
+                }
             #endif
         }
-    }
-
-    private var failureNotice: some View {
-        Button {
-            Task { await refresh() }
-        } label: {
-            Label("Some airings couldn’t be loaded.", systemImage: "exclamationmark.triangle")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(.regularMaterial, in: .capsule)
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 6)
-        .accessibilityHint(Text("Try Again"))
     }
 
     /// Quiet on purpose: a footnote, not a call to action.
@@ -400,6 +420,8 @@ fileprivate struct AiringTimelineSchedule: View {
         }
         .buttonStyle(.plain)
         .disabled(isLoadingHistory)
+        .accessibilityLabel("Show Earlier Days")
+        .accessibilityValue(isLoadingHistory ? Text("Loading airing schedule…") : Text(verbatim: ""))
         .padding(.top, 8)
     }
 

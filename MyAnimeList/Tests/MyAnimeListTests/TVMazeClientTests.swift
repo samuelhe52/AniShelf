@@ -143,7 +143,8 @@ struct TVMazeClientTests {
         #expect(show.nextEpisodeAiring == nil)
     }
 
-    @Test func showWithEpisodesKeepsOnlyTimedEpisodes() async throws {
+    @Test(arguments: [200, 502, 503, 504])
+    func showWithEpisodesKeepsOnlyTimedEpisodes(firstStatus: Int) async throws {
         let responseData = Data(
             #"""
             {
@@ -166,18 +167,38 @@ struct TVMazeClientTests {
             }
             """#.utf8
         )
-        let transport = RecordingTVMazeTransport(
-            responses: [TVMazeHTTPResponse(statusCode: 200, data: responseData)]
-        )
-        let client = TVMazeClient(performRequest: { request in try await transport.perform(request) })
+        var responses = [TVMazeHTTPResponse(statusCode: 200, data: responseData)]
+        if firstStatus != 200 { responses.insert(TVMazeHTTPResponse(statusCode: firstStatus), at: 0) }
+        let transport = RecordingTVMazeTransport(responses: responses)
+        let client = TVMazeClient(performRequest: { request in try await transport.perform(request) }, sleep: { _ in })
 
         let (show, episodes) = try #require(await client.showWithEpisodes(id: 7))
-        let requestURL = try #require(await transport.requests.first?.url)
+        let urls = await transport.requests.compactMap(\.url)
 
-        #expect(requestURL.path == "/shows/7")
-        #expect(requestURL.query?.contains("episodes") == true)
+        #expect(urls.count == responses.count)
+        #expect(Set(urls).count == 1)
+        #expect(urls.first?.path == "/shows/7")
+        #expect(urls.first?.query?.contains("episodes") == true)
         #expect(show.nextEpisodeAiring?.episodeNumber == 10)
         #expect(episodes.map(\.episodeNumber) == [9, 10])
+    }
+
+    @Test func showWithEpisodesReportsPersistentGatewayFailure() async {
+        let transport = RecordingTVMazeTransport(responses: [.init(statusCode: 502), .init(statusCode: 503)])
+        let client = TVMazeClient(performRequest: { request in try await transport.perform(request) }, sleep: { _ in })
+
+        await #expect(throws: TVMazeClientError.httpStatus(503)) {
+            try await client.showWithEpisodes(id: 7)
+        }
+        #expect(await transport.requests.count == 2)
+    }
+
+    @Test func showWithEpisodesReportsTransportFailure() async {
+        let client = TVMazeClient(performRequest: { _ in throw URLError(.timedOut) })
+
+        await #expect(throws: URLError(.timedOut)) {
+            try await client.showWithEpisodes(id: 7)
+        }
     }
 
     @Test func titleSearchReturnsEveryCandidateInProviderRankOrder() async throws {
@@ -258,6 +279,30 @@ struct TVMazeClientTests {
 
         #expect(requests.count == 2)
         #expect(delays == [2_000_000_000])
+    }
+
+    @Test(arguments: [502, 503, 504])
+    func lookupRetriesTransientServerErrorWithSameURL(status: Int) async throws {
+        let transport = RecordingTVMazeTransport(
+            responses: [.init(statusCode: status), .init(statusCode: 200, data: Data(#"{"id":42}"#.utf8))]
+        )
+        let sleeper = TVMazeSleepRecorder()
+        let retryGate = TVMazeSleepRecorder()
+        let client = TVMazeClient(
+            performRequest: { request in try await transport.perform(request) },
+            sleep: { await sleeper.sleep($0) },
+            beforeRetry: { await retryGate.sleep(0) }
+        )
+
+        let showID = try await client.lookupShowID(tvdbID: 7)
+        let requests = await transport.requests
+
+        #expect(showID == 42)
+        #expect(requests.count == 2)
+        #expect(requests.first?.url == requests.last?.url)
+        #expect(await sleeper.delays == [500_000_000])
+        // The retry takes a slot from the caller's pacer.
+        #expect(await retryGate.delays.count == 1)
     }
 }
 

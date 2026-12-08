@@ -31,6 +31,12 @@ final class LibraryBrowseScope {
 
     #if os(macOS)
         var showsAiringTimeline = false
+    #else
+        var timelineIsLoadingHistory = false
+        var timelineIsRefreshingFromPull = false
+
+        /// The schedule shows its own progress, so the toolbar shows none.
+        var timelineShowsInlineProgress: Bool { timelineIsRefreshingFromPull || timelineIsLoadingHistory }
     #endif
 
     var filters: Set<LibraryStore.AnimeFilter>

@@ -231,3 +231,8 @@ link to this work.
 - Updated 2026-12-06: on iPad the timeline page animates the inspector's late resize and the strip re-centres with it, the row's reminder bell animates, and the top bar's snapping trailing items are recorded as a known issue — see [007-ipad-inspector-motion.md](007-ipad-inspector-motion.md)
 - Updated 2026-12-06: the iOS library and Timeline titles share one persistent principal item — see [008-ios-title-transitions.md](008-ios-title-transitions.md)
 - Updated 2026-12-06: Timeline returns to the leading toolbar position; library titles continue to share a principal container — see [009-leading-timeline-title.md](009-leading-timeline-title.md)
+- Updated 2026-12-08 to document the release reload fixes and investigation in [010](010-release-reload.md).
+- Updated 2026-12-08 to record the shared TVMaze retry policy in [011](011-tvmaze-gateway-retry.md).
+- Updated 2026-12-08 to record the Timeline banner fade and progress handoff in [012](012-reload-feedback.md).
+- Updated 2026-12-08 to keep pull-initiated progress in the native control until completion. See [013](013-native-pull-refresh.md).
+- Updated 2026-12-08 to record the toolbar refresh animation and the three-flow review. See [014](014-toolbar-refresh-animation.md).
