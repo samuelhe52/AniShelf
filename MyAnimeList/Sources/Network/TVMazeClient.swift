@@ -40,10 +40,12 @@ struct TVMazeClient: Sendable {
     private let maxRateLimitRetries: Int
     private let performRequest: @Sendable (URLRequest) async throws -> TVMazeHTTPResponse
     private let sleep: @Sendable (UInt64) async throws -> Void
+    /// Runs before each retry so a caller's request budget covers retries too.
+    private let beforeRetry: @Sendable () async throws -> Void
 
     // MARK: - Initialization
 
-    init(session: URLSession = .shared) {
+    init(session: URLSession = .shared, beforeRetry: @escaping @Sendable () async throws -> Void = {}) {
         self.init(
             baseURL: URL(string: "https://api.tvmaze.com")!,
             performRequest: { request in
@@ -56,7 +58,8 @@ struct TVMazeClient: Sendable {
                     data: data,
                     retryAfter: response.value(forHTTPHeaderField: "Retry-After")
                 )
-            }
+            },
+            beforeRetry: beforeRetry
         )
     }
 
@@ -66,12 +69,14 @@ struct TVMazeClient: Sendable {
         performRequest: @escaping @Sendable (URLRequest) async throws -> TVMazeHTTPResponse,
         sleep: @escaping @Sendable (UInt64) async throws -> Void = { nanoseconds in
             try await Task.sleep(nanoseconds: nanoseconds)
-        }
+        },
+        beforeRetry: @escaping @Sendable () async throws -> Void = {}
     ) {
         self.baseURL = baseURL
         self.maxRateLimitRetries = max(0, maxRateLimitRetries)
         self.performRequest = performRequest
         self.sleep = sleep
+        self.beforeRetry = beforeRetry
     }
 
     // MARK: - Identifier Discovery
@@ -156,16 +161,27 @@ struct TVMazeClient: Sendable {
         returnsNilForNotFound: Bool = false
     ) async throws -> Data? {
         let request = try makeRequest(path: path, queryItems: queryItems)
+        var rateLimitRetries = 0
+        var canRetryGatewayFailure = true
 
-        for attempt in 0...maxRateLimitRetries {
+        while true {
             let response = try await performRequest(request)
 
             if response.statusCode == 404, returnsNilForNotFound {
                 return nil
             }
 
-            if response.statusCode == 429, attempt < maxRateLimitRetries {
-                try await sleep(retryDelayNanoseconds(response: response, attempt: attempt))
+            if response.statusCode == 429, rateLimitRetries < maxRateLimitRetries {
+                try await sleep(retryDelayNanoseconds(response: response, attempt: rateLimitRetries))
+                try await beforeRetry()
+                rateLimitRetries += 1
+                continue
+            }
+
+            if canRetryGatewayFailure, [502, 503, 504].contains(response.statusCode) {
+                canRetryGatewayFailure = false
+                try await sleep(500_000_000)
+                try await beforeRetry()
                 continue
             }
 
@@ -175,8 +191,6 @@ struct TVMazeClient: Sendable {
 
             return response.data
         }
-
-        throw TVMazeClientError.invalidResponse
     }
 
     private func makeRequest(path: String, queryItems: [URLQueryItem]) throws -> URLRequest {
