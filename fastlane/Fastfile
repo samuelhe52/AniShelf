@@ -150,6 +150,43 @@ platform :ios do
     end
   end
 
+  desc "Pull the version's older builds out of review so a replacement build can go in (hotfixes)"
+  desc "Per platform: cancels App Review in progress, rejects a version approved and pending developer release, and removes older builds from Beta App Review"
+  desc "Options: keep (required: the replacement build number), version, preview (true: list the changes and stop)"
+  lane :withdraw do |options|
+    version = (options[:version] || project_version).to_s
+    keep = options[:keep].to_s
+    UI.user_error!("Pass keep:<number>, the replacement build") if keep.empty?
+    preview = options[:preview].to_s == "true"
+    PLATFORMS.each_key do |platform|
+      v = app.get_app_store_versions(filter: { platform: platform, versionString: version }, includes: "build").first
+      if v && v.build&.version != keep
+        case v.app_store_state
+        when "WAITING_FOR_REVIEW", "IN_REVIEW"
+          s = app.get_review_submissions(filter: { platform: platform, state: "WAITING_FOR_REVIEW,IN_REVIEW" }).first
+          UI.user_error!("#{platform}: no active review submission for #{version}") unless s
+          UI.message("#{platform}: cancel App Review of #{version} (#{v.build&.version})")
+          s.cancel_submission unless preview
+        when "PENDING_DEVELOPER_RELEASE"
+          UI.message("#{platform}: reject approved #{version} (#{v.build&.version})")
+          unless preview
+            # fastlane has no call for this: deleting the version's legacy submission rejects it.
+            client = Spaceship::ConnectAPI.client.tunes_request_client
+            submission = client.get("v1/appStoreVersions/#{v.id}/appStoreVersionSubmission").body.dig("data", "id")
+            client.delete("v1/appStoreVersionSubmissions/#{submission}")
+          end
+        end
+      end
+      # Only one build of a version can be in Beta App Review at a time.
+      Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, platform: platform).each do |b|
+        next if b.version == keep || b.build_beta_detail&.external_build_state != "WAITING_FOR_BETA_REVIEW"
+        UI.message("#{platform}: remove build #{b.version} from Beta App Review")
+        next if preview
+        Spaceship::ConnectAPI.get_beta_app_review_submissions(filter: { build: b.id }).to_models.each(&:delete!)
+      end
+    end
+  end
+
   desc "Create both App Store versions if needed, set What's New, attach the builds and submit both for App Review"
   desc "Releases stay manual after approval. Options: notes (path to the en-US What's New, required), build (required), version"
   lane :submit do |options|
