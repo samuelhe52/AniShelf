@@ -27,10 +27,10 @@ import SwiftUI
 
         private var entry: AnimeEntry { item.entry }
         private var snapshot: LibraryEntrySnapshot { item.snapshot }
-        /// One inset for every badge, sized for the small poster corner radius.
-        private let badgeInset: CGFloat = 10
+        /// One inset for every badge, sized to clear the poster corner radius.
+        private let badgeInset: CGFloat = 12
         private var posterShape: RoundedRectangle {
-            RoundedRectangle(cornerRadius: min(8, layout.cardSize.width * 0.035))
+            RoundedRectangle(cornerRadius: min(12, layout.cardSize.width * 0.05))
         }
 
         var body: some View {
@@ -211,9 +211,10 @@ import SwiftUI
                     shadowRadius: 4,
                     shadowYOffset: 1
                 )
-                // No padding: the 34-point tap frame sits in the corner, which puts the heart's
-                // center 17 points in, level with the status dot's (inset + 14 / 2).
-                .frame(width: 34, height: 34)
+                // Padding inside the label places the heart like the other badges and
+                // makes the inset around it part of the tap target.
+                .padding(badgeInset)
+                .contentShape(.rect)
             }
         }
     }
