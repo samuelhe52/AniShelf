@@ -103,6 +103,55 @@ struct TVMazeClientTests {
         #expect(requests[1].url.flatMap { queryValue(named: "imdb", in: $0) } == "tt22248376")
     }
 
+    @Test(arguments: [429, 503])
+    func coldTimelineChargesForLookupRedirectAndRetryWithoutSeparateHydration(firstStatus: Int) async throws {
+        // The transport sees the response after URLSession follows the lookup redirect.
+        let lookupResponse = Data(#"{"id":7,"name":"Test","schedule":{"time":"","days":[]}}"#.utf8)
+        let episodesResponse = Data(
+            #"""
+            {
+              "id": 7, "name": "Test", "schedule": { "time": "", "days": [] },
+              "_embedded": {
+                "episodes": [
+                  { "season": 1, "number": 2, "airtime": "01:28", "airstamp": "2026-12-05T16:28:00+00:00" }
+                ]
+              }
+            }
+            """#.utf8
+        )
+        let transport = RecordingTVMazeTransport(responses: [
+            .init(statusCode: firstStatus), .init(statusCode: 200, data: lookupResponse),
+            .init(statusCode: 200, data: episodesResponse)
+        ])
+        let client = TVMazeClient(
+            performRequest: { try await transport.perform($0) }, sleep: { _ in },
+            reserveRequestSlots: { await transport.reserveSlots($0) }
+        )
+        let resolver = TVMazeResolver(
+            loadMappedShowID: { _ in nil }, saveMappedShowID: { _, _ in .rejected },
+            lookupTVDBShowID: { try await client.lookupShowID(tvdbID: $0) },
+            lookupIMDbShowID: { try await client.lookupShowID(imdbID: $0) },
+            searchShows: { _ in [] }, fetchShow: { try await client.show(id: $0) }
+        )
+        let record = AiringTimelineShowRecord(
+            seriesID: 42, fetchedAt: .now,
+            details: .init(
+                schedule: .init(firstAirDate: nil, nextEpisode: nil, seasonAirDates: [:]),
+                externalIDs: .init(tvdbID: 17, imdbID: nil)
+            ),
+            seasonNumbers: [1], episodes: []
+        )
+
+        let result = try await AiringTimelineLoader.tvMazePart(
+            record: record, savedShowID: nil, client: client, resolver: resolver, floor: .distantPast, now: .now
+        )
+        let urls = await transport.requests.compactMap(\.url)
+        #expect(urls.map(\.path) == ["/lookup/shows", "/lookup/shows", "/shows/7"])
+        #expect(await transport.slotsPerRequest == [2, 2, 1])
+        #expect(result.show?.id == 7)
+        #expect(result.episodes.map(\.episodeNumber) == [2])
+    }
+
     @Test func showRejectsEmbeddedNextEpisodeWithoutVerifiedAirstamp() async throws {
         let responseData = Data(
             #"""
@@ -287,11 +336,9 @@ struct TVMazeClientTests {
             responses: [.init(statusCode: status), .init(statusCode: 200, data: Data(#"{"id":42}"#.utf8))]
         )
         let sleeper = TVMazeSleepRecorder()
-        let retryGate = TVMazeSleepRecorder()
         let client = TVMazeClient(
             performRequest: { request in try await transport.perform(request) },
-            sleep: { await sleeper.sleep($0) },
-            beforeRetry: { await retryGate.sleep(0) }
+            sleep: { await sleeper.sleep($0) }
         )
 
         let showID = try await client.lookupShowID(tvdbID: 7)
@@ -301,13 +348,13 @@ struct TVMazeClientTests {
         #expect(requests.count == 2)
         #expect(requests.first?.url == requests.last?.url)
         #expect(await sleeper.delays == [500_000_000])
-        // The retry takes a slot from the caller's pacer.
-        #expect(await retryGate.delays.count == 1)
     }
 }
 
 private actor RecordingTVMazeTransport {
     private(set) var requests: [URLRequest] = []
+    private(set) var slotsPerRequest: [Int] = []
+    private var pendingSlots = 0
     private var responses: [TVMazeHTTPResponse]
 
     init(responses: [TVMazeHTTPResponse]) {
@@ -316,10 +363,16 @@ private actor RecordingTVMazeTransport {
 
     func perform(_ request: URLRequest) throws -> TVMazeHTTPResponse {
         requests.append(request)
+        slotsPerRequest.append(pendingSlots)
+        pendingSlots = 0
         guard !responses.isEmpty else {
             throw TVMazeClientError.invalidResponse
         }
         return responses.removeFirst()
+    }
+
+    func reserveSlots(_ slots: Int) {
+        pendingSlots += slots
     }
 }
 

@@ -53,7 +53,6 @@ final class AiringTimelineStore {
     #endif
 
     private let cache = AiringTimelineCache.shared
-    private let pacer = TVMazeRequestPacer()
 
     /// Records belong to one fetcher (the TMDb key). A new language keeps them: the dates still
     /// hold, and the records refetch for the text.
@@ -282,7 +281,7 @@ final class AiringTimelineStore {
     private func loadTVMazeInView(
         force: Bool, only: Set<Int>? = nil, loadingDays: ClosedRange<Date>? = nil, operation: UUID
     ) async {
-        guard let query, let fetcher else { return }
+        guard let query, fetcher != nil else { return }
         // From the records, not the published content: the rebuild for the TMDb results that just
         // came in can still be waiting, and the first content can be held.
         let content = AiringTimelineBuilder.content(records: records, query: query, now: .now)
@@ -290,14 +289,12 @@ final class AiringTimelineStore {
             only.map { seriesIDs in content.days.flatMap(\.rows).filter { seriesIDs.contains($0.seriesID) } }
             ?? rowsInView(content, loadingDays: loadingDays, including: force ? failedTVMazeSeries : [])
         let mappingStore = TVMazeConfirmedMappingStore.shared
-        var targets: [(seriesID: Int, entry: LibraryEntryIdentity, record: AiringTimelineShowRecord, savedID: Int?)] =
-            []
+        var targets: [(seriesID: Int, record: AiringTimelineShowRecord, savedID: Int?)] = []
         let now = Date.now
         let today = query.calendarToday
         var cancelled = cancelledOperations.withLock { $0 }
         for (seriesID, rows) in Dictionary(grouping: inView, by: \.seriesID) {
-            guard only != nil || !tvMazeInFlight.covers(seriesID, cancelled: cancelled), let record = records[seriesID],
-                let entry = rows.first?.entryID
+            guard only != nil || !tvMazeInFlight.covers(seriesID, cancelled: cancelled), let record = records[seriesID]
             else { continue }
             let savedID = await mappingStore.showID(forTMDbSeriesID: seriesID)
             let knownID = record.tvMaze?.show?.id
@@ -306,7 +303,7 @@ final class AiringTimelineStore {
                 force || record.tvMaze == nil
                 || (savedID != nil && savedID != knownID)
                 || (hasUpcomingRow && record.tvMazeIsStale(now: now, today: today))
-            if needed { targets.append((seriesID, entry, record, savedID)) }
+            if needed { targets.append((seriesID, record, savedID)) }
         }
         // The mapping reads above suspend; another pass can have claimed a show meanwhile.
         guard self.query == query, !Task.isCancelled else { return }
@@ -314,10 +311,7 @@ final class AiringTimelineStore {
         if only == nil { targets.removeAll { tvMazeInFlight.covers($0.seriesID, cancelled: cancelled) } }
         guard !targets.isEmpty else { return }
 
-        let loader = AiringTimelineLoader(fetcher: fetcher, language: query.language)
-        let pacer = pacer
-        // Retries take a slot too, so a failing pass stays inside TVMaze's budget.
-        let client = TVMazeClient(beforeRetry: { try await pacer.wait() })
+        let client = TVMazeClient()
         let resolver = TVMazeResolver(tvMazeClient: client)
         let floor = query.floorDay
         let context = RecordsContext(fetcherID: query.fetcherID)
@@ -344,9 +338,9 @@ final class AiringTimelineStore {
                 guard !Task.isCancelled, let target = pending.next() else { return }
                 group.addTask {
                     do {
-                        let part = try await loader.tvMazePart(
-                            entry: target.entry, record: target.record, savedShowID: target.savedID,
-                            client: client, resolver: resolver, pacer: pacer, floor: floor, now: now
+                        let part = try await AiringTimelineLoader.tvMazePart(
+                            record: target.record, savedShowID: target.savedID,
+                            client: client, resolver: resolver, floor: floor, now: now
                         )
                         return (target.seriesID, part, false)
                     } catch {
@@ -516,7 +510,7 @@ struct AiringTimelineRequests {
 // MARK: - Loader
 
 /// The network half of the store. It runs off the main actor.
-fileprivate struct AiringTimelineLoader: Sendable {
+struct AiringTimelineLoader: Sendable {
     let fetcher: InfoFetcher
     let language: Language
 
@@ -544,38 +538,21 @@ fileprivate struct AiringTimelineLoader: Sendable {
 
     /// A saved mapping wins, then the ID this record found before, then the automatic lookup.
     /// The timeline never writes the mapping store.
-    func tvMazePart(
-        entry: LibraryEntryIdentity, record: AiringTimelineShowRecord, savedShowID: Int?,
-        client: TVMazeClient, resolver: TVMazeResolver, pacer: TVMazeRequestPacer, floor: Date, now: Date
+    static func tvMazePart(
+        record: AiringTimelineShowRecord, savedShowID: Int?,
+        client: TVMazeClient, resolver: TVMazeResolver, floor: Date, now: Date
     ) async throws -> AiringTimelineShowRecord.TVMazePart {
-        var showID = savedShowID ?? record.tvMaze?.show?.id
-        if showID == nil {
-            try await pacer.wait()
-            let resolution = try await resolver.resolve(
-                entryType: entry.entryType, tmdbID: entry.tmdbID ?? record.seriesID,
-                externalIDs: record.details.externalIDs, savesMatch: false
-            )
-            if case .resolved(let show) = resolution { showID = show.id }
+        let result: (show: TVMazeShow, episodes: [TVMazeNextEpisodeAiring])?
+        if let showID = savedShowID ?? record.tvMaze?.show?.id {
+            result = try await client.showWithEpisodes(id: showID)
+        } else {
+            result = try await resolver.resolveShow(
+                seriesID: record.seriesID, externalIDs: record.details.externalIDs, fetch: client.showWithEpisodes(id:)
+            )?.show
         }
-        guard let showID else { return .init(show: nil, fetchedAt: now, episodes: []) }
-        try await pacer.wait()
-        guard let (show, episodes) = try await client.showWithEpisodes(id: showID) else {
+        guard let (show, episodes) = result else {
             return .init(show: nil, fetchedAt: now, episodes: [])
         }
         return .init(show: show, fetchedAt: now, episodes: episodes.filter { $0.airStamp >= floor })
-    }
-}
-
-/// Spaces TVMaze requests 0.5 s apart: 20 calls per 10 s, TVMaze's documented limit.
-actor TVMazeRequestPacer {
-    private var nextSlot = ContinuousClock.now
-
-    /// A cancelled caller takes no slot, so it does not delay the next pass.
-    func wait() async throws {
-        try Task.checkCancellation()
-        let now = ContinuousClock.now
-        let slot = max(now, nextSlot)
-        nextSlot = slot + .milliseconds(500)
-        if slot > now { try await Task.sleep(until: slot, clock: .continuous) }
     }
 }
