@@ -559,6 +559,8 @@ extension AnimeEntry {
 #endif
 
 struct EntryEpisodeProgressControl: View {
+    @Environment(EntryDetailSession.self) private var session: EntryDetailSession?
+
     private struct EpisodeProgressFeedbackTrigger: Equatable {
         enum Style: Equatable {
             case selection
@@ -1053,7 +1055,9 @@ struct EntryEpisodeProgressControl: View {
         }
 
         let prompt = withAnimation(progressAnimation) {
-            entry.commitEpisodeProgress(seasonNumber: seasonNumber, watchedThroughEpisode: clampedEpisode)
+            entry.commitEpisodeProgress(
+                seasonNumber: seasonNumber, watchedThroughEpisode: clampedEpisode, recordingIn: session
+            )
         }
         if let prompt { onCompletionPromptRequested(prompt) }
     }
@@ -1169,13 +1173,17 @@ struct EntryEpisodeProgressButtonStyle: ButtonStyle {
 
 extension AnimeEntry {
     /// Applies a user progress change and returns the completion suggestion it triggered.
+    @MainActor
     func commitEpisodeProgress(
-        seasonNumber: Int, watchedThroughEpisode: Int
+        seasonNumber: Int, watchedThroughEpisode: Int, recordingIn session: EntryDetailSession? = nil
     ) -> AnimeEntryEpisodeProgressCompletionPrompt? {
-        let previous = episodeProgressSummary(forSeason: seasonNumber).watchedThroughEpisode
+        let previous = episodeProgressSummary(forSeason: seasonNumber)
         guard updateEpisodeProgress(seasonNumber: seasonNumber, watchedThroughEpisode: watchedThroughEpisode)
         else { return nil }
-        return episodeProgressCompletionPrompt(forSeason: seasonNumber, previousWatchedThroughEpisode: previous)
+        session?.recordEpisodeProgressEdit(previous: previous)
+        return episodeProgressCompletionPrompt(
+            forSeason: seasonNumber, previousWatchedThroughEpisode: previous.watchedThroughEpisode
+        )
     }
 }
 

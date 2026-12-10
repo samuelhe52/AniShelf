@@ -7,6 +7,7 @@
 
 import DataProvider
 import Foundation
+import LibrarySync
 import Testing
 
 @testable import MyAnimeList
@@ -215,6 +216,42 @@ struct EntryDetailSessionTests {
 
         #expect(!entry.favorite)
         #expect(try #require(entry.trackingUpdatedAt) > uploadedClock)
+    }
+
+    @Test(arguments: [0, 3])
+    @MainActor func discardedProgressWinsAgainstTheUploadedEdit(previousCount: Int) throws {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let entry = AnimeEntry(name: "Series", type: .series, tmdbID: 45)
+        try repository.newEntry(entry)
+        entry.updateWatchStatus(.watching)
+        entry.updateEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: previousCount)
+        entry.updateEpisodeProgress(seasonNumber: 4, watchedThroughEpisode: 7)
+        let session = EntryDetailSession(entry: entry, repository: repository)
+
+        session.startRewatch()
+        _ = entry.commitEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 5, recordingIn: session)
+        _ = entry.commitEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 6, recordingIn: session)
+        _ = entry.commitEpisodeProgress(seasonNumber: 2, watchedThroughEpisode: 4, recordingIn: session)
+        try session.save()
+        let uploaded = LibraryEntrySyncSnapshot(entry: entry)
+
+        entry.updateEpisodeProgress(seasonNumber: 2, watchedThroughEpisode: 8)
+        entry.updateEpisodeProgress(seasonNumber: 3, watchedThroughEpisode: 9)
+        let concurrent = LibraryEntrySyncSnapshot(entry: entry)
+        try session.discardUserEdits()
+
+        let restored = LibraryEntrySyncSnapshot(entry: entry)
+        let merged = try restored.merged(with: uploaded)
+        let progress = try #require(merged.episodeProgresses.first { $0.seasonNumber == 1 })
+        let uploadedProgress = try #require(uploaded.episodeProgresses.first { $0.seasonNumber == 1 })
+        #expect(progress.watchedThroughEpisode == previousCount)
+        #expect(progress.updatedAt > uploadedProgress.updatedAt)
+        #expect(merged.episodeProgresses.first { $0.seasonNumber == 4 }?.watchedThroughEpisode == 7)
+        for season in [2, 3] {
+            let mergedProgress = merged.episodeProgresses.first { $0.seasonNumber == season }
+            let concurrentProgress = concurrent.episodeProgresses.first { $0.seasonNumber == season }
+            #expect(mergedProgress == concurrentProgress)
+        }
     }
 
     @Test @MainActor func airingSeriesRefreshesPersistedSeasonCountWithoutRepeatingTheRequest()

@@ -51,6 +51,11 @@ struct EntryDetailConversionState {
 @Observable
 @MainActor
 final class EntryDetailSession {
+    private struct EpisodeProgressEdit {
+        let previousCount: Int
+        let writtenAt: Date
+    }
+
     let instanceID = UUID()
     let entry: AnimeEntry
     let entryIdentity: LibraryEntryIdentity
@@ -76,6 +81,7 @@ final class EntryDetailSession {
     /// Discard reverts only these, so notes that sync or another window changed meanwhile survive.
     private(set) var editedEpisodeNoteAnchors: Set<EpisodeNoteAnchor> = []
     private(set) var editedEpisodeBookmarkAnchors: Set<EpisodeNoteAnchor> = []
+    @ObservationIgnored private var editedEpisodeProgress: [Int: EpisodeProgressEdit] = [:]
     var conversion = EntryDetailConversionState()
     var isPresentingNotes = false
     var hasPendingWatchedReviewOpportunity = false
@@ -186,6 +192,28 @@ final class EntryDetailSession {
         editedEpisodeBookmarkAnchors.insert(anchor)
     }
 
+    func recordEpisodeProgressEdit(previous: AnimeEntryEpisodeProgressSummary) {
+        let season = previous.seasonNumber
+        guard let progress = entry.episodeProgress(forSeason: season), progress.updatedAt != previous.updatedAt else {
+            return
+        }
+        let earlierEdit = editedEpisodeProgress[season]
+        let previousCount =
+            earlierEdit?.writtenAt == previous.updatedAt ? earlierEdit?.previousCount : nil
+        editedEpisodeProgress[season] = .init(
+            previousCount: previousCount ?? previous.watchedThroughEpisode,
+            writtenAt: progress.updatedAt
+        )
+    }
+
+    func startRewatch() {
+        let previousProgress = entry.episodeProgressSummaries
+        guard entry.startRewatch() else { return }
+        for previous in previousProgress {
+            recordEpisodeProgressEdit(previous: previous)
+        }
+    }
+
     /// Saves the user's edits and makes them the new Discard baseline.
     func saveUserEdits() throws {
         try save()
@@ -193,12 +221,12 @@ final class EntryDetailSession {
         originalTrackingUpdatedAt = entry.trackingUpdatedAt
         editedEpisodeNoteAnchors.removeAll()
         editedEpisodeBookmarkAnchors.removeAll()
+        editedEpisodeProgress.removeAll()
     }
 
     /// Restores the baseline.
     ///
-    /// Restored tracking, episode notes, and bookmarks get new clocks. Only replay anchors this
-    /// session edited so changes from sync or other windows survive.
+    /// Restored tracking, episode notes, bookmarks, and season progress get new clocks.
     func discardUserEdits() throws {
         var userInfo = originalUserInfo
         let originalNotes = Dictionary(
@@ -207,6 +235,20 @@ final class EntryDetailSession {
         userInfo.episodeNotes =
             entry.episodeNotes.filter { !editedEpisodeNoteAnchors.contains($0.anchor) }
             + editedEpisodeNoteAnchors.compactMap { originalNotes[$0] }
+        let now = Date.now
+        userInfo.episodeProgresses = entry.userInfo.episodeProgresses.map { progress in
+            // Leave seasons this session didn't edit and edits superseded by sync alone.
+            guard let edit = editedEpisodeProgress[progress.seasonNumber], edit.writtenAt == progress.updatedAt else {
+                return progress
+            }
+            guard edit.previousCount != progress.watchedThroughEpisode else { return progress }
+            // A zero row carries the reset through a merge even if no row existed before the edit.
+            return .init(
+                seasonNumber: progress.seasonNumber,
+                watchedThroughEpisode: edit.previousCount,
+                updatedAt: LibrarySyncTimestamp.next(now, after: progress.updatedAt)
+            )
+        }
         entry.updateUserInfo(from: userInfo)
         let originalBookmarks = Set(originalUserInfo.episodeBookmarks.filter(\.isBookmarked).map(\.anchor))
         for anchor in editedEpisodeBookmarkAnchors {
@@ -220,6 +262,7 @@ final class EntryDetailSession {
         editedEpisodeNoteAnchors.removeAll()
         editedEpisodeBookmarkAnchors.removeAll()
         try save()
+        editedEpisodeProgress.removeAll()
     }
 
     func toggleFavorite() {

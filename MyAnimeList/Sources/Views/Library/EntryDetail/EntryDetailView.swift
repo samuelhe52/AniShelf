@@ -837,7 +837,7 @@ struct EntryDetailView: View {
     private func resolveRewatchPrompt(isRewatching: Bool) {
         if isRewatching {
             withAnimation(.default) {
-                _ = session.entry.startRewatch()
+                session.startRewatch()
             }
         }
         updatePresentation {
