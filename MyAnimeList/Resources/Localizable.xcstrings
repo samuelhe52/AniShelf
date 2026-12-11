@@ -3355,23 +3355,6 @@
         }
       }
     },
-    "Carousel" : {
-      "comment" : "Gallery style: posters turn toward the centered one.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カルーセル"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轮播"
-          }
-        }
-      }
-    },
     "Categories" : {
       "localizations" : {
         "ja" : {
@@ -4819,6 +4802,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "海报墙"
+          }
+        }
+      }
+    },
+    "CoverFlow" : {
+      "comment" : "Gallery style: posters turn toward the centered one.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoverFlow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoverFlow"
           }
         }
       }
