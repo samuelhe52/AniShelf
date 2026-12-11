@@ -2,7 +2,7 @@
 
 ## Workflow
 
-- Use Makefile targets (`make help`). Don't run `make clean`, `make refresh-packages` (deletes `Package.resolved`), or `make format` (rewrites the repo) unless asked; format touched files with `swift format -i <paths>`.
+- Use Makefile targets (`make help`). Don't run `make format` (rewrites the repo) unless asked; format touched files with `swift format -i <paths>`.
 - Validate on the affected platform: iOS with `make test-sim`, and `make run-sim` for runtime or UI behavior (its library is disposable test data); macOS with `make build-mac`, and `make run-mac-lab` when asked to launch (a throwaway copy of the live library).
 - Do not create or boot a simulator or run physical-device targets (`run-device`, `test`, `test-app`, `test-app-live-fetch`) unless explicitly asked. However, if a simulator is already running, you may and should use it for unit tests or runtime validation.
 - Create worktrees under `.worktrees/`.
