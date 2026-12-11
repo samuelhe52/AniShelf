@@ -22,15 +22,19 @@
 
 ### 📚 浏览与追踪
 
-- **三种视图**：海报网格、精选卡片、详细列表，任你切换。
+- **四种视图**：海报网格、CoverFlow 图库、详细列表和播出时间轴，任你切换。
 - **分类**：自定义分类整理番剧，用自然语言描述，自动筛选匹配作品。
-- **进度追踪**：标记观看状态、打分，精准记录单集观看进度和重看次数。
+- **进度追踪**：标记观看状态、打分，精准记录单集观看进度和重看次数，还可以给单集添加书签。
 - **分集笔记**：为每一集单独记录笔记，也可以为系列或单季写整体笔记。
-- **播出与提醒**：查看符合条件番剧的播出时间，并为新番每集设置播出前或播出后的提醒。
+- **播出与提醒**：查看符合条件番剧的播出时间，并为新番每集设置播出前或播出后的提醒。时间轴（Mac 上为“最近播出”）集中显示资料库中最近和即将播出的剧集。
 - **打开方式**：从条目直接跳转到 Infuse、Kazumi 或哔哩哔哩。
 
 <p align="center">
   <img width="32%" src=".marketing/screenshots/ios/01-poster-grid-view.jpeg" alt="海报网格视图" />
+  <img width="32%" src=".marketing/screenshots/ios/02-coverflow-gallery.jpeg" alt="CoverFlow 图库" />
+  <img width="32%" src=".marketing/screenshots/ios/07-timeline.jpeg" alt="播出时间轴" />
+  <br />
+  <img width="32%" src=".marketing/screenshots/ios/03-library-list-view.jpeg" alt="列表视图" />
   <img width="32%" src=".marketing/screenshots/ios/04-anime-detail-overview.jpeg" alt="作品详情" />
   <img width="32%" src=".marketing/screenshots/ios/05-watch-management-sheet.jpeg" alt="观看管理" />
 </p>

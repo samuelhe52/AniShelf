@@ -11,6 +11,7 @@ AniShelf helps you track, record, and manage the anime series and films you've w
   - Episode-level watch progress
   - Rewatch status and rewatch count
 - Write notes and give ratings, including a note for each episode
+- Bookmark individual episodes
 - Favorite entries, then filter or group the library by favorite status
 - Batch add from search: add multiple entries at once by title or TMDb ID
 - Multi-select entries in list and grid views to change watch status, rating, favorite, and date tracking in bulk, or delete them in bulk
@@ -18,6 +19,7 @@ AniShelf helps you track, record, and manage the anime series and films you've w
 - View per-episode summaries, voice cast, and more
 - View an entry's TMDb rating
 - View air times for eligible series and set reminders for each new episode of currently airing shows, at a default time or a custom time for each anime
+- See recent and upcoming episodes of the airing anime in your library in the Timeline
 - Sync your library, settings, and watch progress across devices with iCloud Sync
 - Back up and restore your AniShelf library and settings, or export the library as TXT, CSV, TSV, JSON, or XLSX
 - Show anime info in English, Chinese, or Japanese
@@ -66,7 +68,9 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
    2. For films, select the entry and tap "Add to Library".
    3. Some shows air in multiple seasons, but the official release doesn't separate them into seasons (episode numbering is continuous). A typical example is *Frieren: Beyond Journey's End*, where "Season 1" contains all 38 episodes. In cases like this, add the whole series instead.
    4. To add several entries at once, tap "Batch Add" at the top right of the search page and enter multiple titles or TMDb IDs.
-4. Tap the icon at the bottom left to switch between library views.
+4. Tap the icon at the bottom left to switch between library views: grid, list, Gallery, and Timeline.
+   1. Gallery uses a CoverFlow layout. To use the classic Gallery, change "Gallery Style" in Appearance & Interaction in Settings.
+   2. Timeline shows recent and upcoming episodes of the airing anime you're Watching or have Planned. On Mac, choose "Recently Airing" in the sidebar.
 5. Use the status bar at the bottom center to filter entries, for example to show only entries you're Watching.
 6. Double-tap an entry on the main screen to open its detail page, where you can view details and record watch status, start and finish dates, notes, and more.
    1. Tap the "···" button on the detail page to convert between series and season entries, mark an entry as Dropped, and more.
@@ -79,6 +83,7 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
    8. Episode progress is off by default. Turn on "Track Episode Progress" under Library & Tracking in Settings. The progress control then appears while an entry is Watching.
    9. To rewatch an entry, change its status from Watched to Watching and tap "Start Rewatch" when asked "Are You Rewatching?". This clears episode progress, and marking the entry Watched again adds one to its rewatch count. Tap the badge next to the watch status to turn "Rewatching" on or off or to correct "Times Rewatched".
    10. Series and seasons can have a note for each episode as well as an overall note, shared between a series and its seasons. In the Notes section, tap "Overall" or an episode to write its note, or tap "Other…" to pick another episode. Touch and hold an episode chip to move or delete its note. You can also add a note from the episode list: touch and hold the episode on iPhone and iPad, or right-click it on Mac and choose "Add Note".
+   11. To bookmark an episode, swipe right on it in the episode list, or right-click it on Mac.
 7. Long-press an entry on the main screen for more actions. In list view, swipe right or left on an entry to quickly update its watch status or delete it. Swipe left and tap "Open", or swipe all the way, to open the entry in another app. To skip the choice, pick an app under "Swipe Action Opens" in Appearance & Interaction in Settings, or turn on "Remember Last Choice" to reuse the last app that opened each entry.
 8. In list or grid view, tap "Select" at the top right to enter multi-select mode, where you can change status, rating, favorite, and date tracking in bulk, or delete entries in bulk.
 9. To group anime your own way, turn on "Library Categories" under Library & Tracking in Settings.
@@ -86,7 +91,8 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
    2. Tap the title at the top of the library, or use "Category" in the status bar's menu, to switch categories. "All" shows the whole library. Choose "Edit Categories…" in the title menu, or tap "Manage Categories" in Settings, to rename, delete, or reorder categories. Deleting a category keeps its anime in your library.
    3. Turn on "Sticky Category Strip" to keep category tabs below the navigation bar in list and grid views. Touch and hold a tab to rename or delete it, or choose "Reorder Tabs", drag the tabs, and tap "Done".
    4. To change one entry's categories, touch and hold it (right-click on Mac) and use "Categories", or use the detail page. On Mac, you can also drag entries onto a category in the sidebar.
-   5. With Smart Features turned on, choose "Describe…" from "Category" in the status bar's menu or in the category manager, and describe the category you want, such as "mecha shows I rated 4 stars or higher". AniShelf proposes a name and checks your library; tap posters to include or leave out anime, then tap "Create Category".
+   5. When adding anime from search, you can put them in one or more categories.
+   6. With Smart Features turned on, choose "Describe…" from "Category" in the status bar's menu or in the category manager, and describe the category you want, such as "mecha shows I rated 4 stars or higher". AniShelf proposes a name and checks your library; tap posters to include or leave out anime, then tap "Create Category".
 10. Tap the settings icon at the top right to open Settings. It shows your library statistics, followed by the settings.
    1. To sync your library, settings, and watch progress across devices, turn on iCloud Sync in Sync & Data and make sure every device is signed in to the same Apple Account.
    2. In Sync & Data, "Backup" saves your library and settings as a `.mallib` file (your TMDb API key isn't included), and "Restore" replaces the current library with a backup. Turn off iCloud Sync before restoring. "Export as..." exports the library to common file formats; these files can't be restored.
@@ -108,6 +114,7 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
 - Why can't I restore my library? **Turn off iCloud Sync first, then turn it on again after the restore. Only `.mallib` backup files can be restored; files made with "Export as..." (TXT, CSV, TSV, JSON, XLSX) can't.**
 - AniShelf asked me to "Resolve iCloud Sync Conflict". What should I choose? **This appears when you turn on or rebuild iCloud Sync and the same anime has different data on this device and in iCloud. "Use iCloud" keeps the iCloud version of those entries; "Use This Device" keeps this device's version and uploads it. "Cancel" turns iCloud Sync off without changing your library. Anime that exist in only one place are kept either way.**
 - iCloud Sync shows an error or sync issues? **In Settings, tap "Retry" next to the iCloud Sync status. If an orange sync issues line appears, tap it to see what went wrong; entries TMDb no longer lists can be discarded from iCloud there. If problems persist, tap "Rebuild iCloud Sync" in Settings to refetch your iCloud library and reconcile it with this device.**
+- AniShelf takes up a lot of storage? **Since 1.108.0, images are cached at a smaller size, but images cached by earlier versions stay until they're cleared. In Settings › Metadata & Images, tap "Check Metadata Cache Size", then "Clear Cache", and then tap "Prefetch Images" to download them again.**
 - How do I report a bug or request a feature? **Please open a GitHub Issue for bug reports and feature requests.**
 - Is it on the App Store? **Yes: [App Store link](https://apps.apple.com/app/id6759359144). In most cases, new features will still ship to TestFlight first and reach the App Store later.**
 - Does it support OS versions earlier than 26? **Not at the moment. The app makes heavy use of Liquid Glass, which isn't available before iOS, iPadOS, and macOS 26, and I don't have a test device running an earlier version. If you'd like to help with internal testing, open a GitHub Issue and I can try adding support, though the UI probably won't look as good.**

@@ -22,15 +22,19 @@
 
 ### 📚 Browse and track
 
-- **Three views:** switch between a poster grid, a featured card, and a detailed list.
+- **Four views:** switch between a poster grid, a CoverFlow gallery, a detailed list, and a timeline of airing shows.
 - **Categories:** organize anime into custom categories, describe them in natural language, and find matches automatically.
-- **Track Progress:** track watch status, scores, episode-level progress, and rewatches.
+- **Track Progress:** track watch status, scores, episode-level progress, and rewatches, and bookmark episodes.
 - **Episode Notes:** write a note for each episode, alongside an overall note for the series or season.
-- **Broadcast & Reminders:** view broadcast airtimes for eligible anime and set reminders for each new episode, before or after airtime.
+- **Broadcast & Reminders:** view broadcast airtimes for eligible anime and set reminders for each new episode, before or after airtime. The Timeline (Recently Airing on Mac) shows recent and upcoming episodes across your library.
 - **Open In:** jump from an entry to Infuse, Kazumi, or bilibili.
 
 <p align="center">
   <img width="32%" src=".marketing/screenshots/ios/01-poster-grid-view.jpeg" alt="Poster grid view" />
+  <img width="32%" src=".marketing/screenshots/ios/02-coverflow-gallery.jpeg" alt="CoverFlow gallery" />
+  <img width="32%" src=".marketing/screenshots/ios/07-timeline.jpeg" alt="Timeline of airing episodes" />
+  <br />
+  <img width="32%" src=".marketing/screenshots/ios/03-library-list-view.jpeg" alt="Library list view" />
   <img width="32%" src=".marketing/screenshots/ios/04-anime-detail-overview.jpeg" alt="Anime detail overview" />
   <img width="32%" src=".marketing/screenshots/ios/05-watch-management-sheet.jpeg" alt="Watch management sheet" />
 </p>
