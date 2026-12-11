@@ -236,3 +236,4 @@ link to this work.
 - Updated 2026-12-08 to record the Timeline banner fade and progress handoff in [012](012-reload-feedback.md).
 - Updated 2026-12-08 to keep pull-initiated progress in the native control until completion. See [013](013-native-pull-refresh.md).
 - Updated 2026-12-08 to record the toolbar refresh animation and the three-flow review. See [014](014-toolbar-refresh-animation.md).
+- Updated 2026-12-11: the Broadcast Airtimes setting now turns the timeline and the Up Next widget off — see [015-broadcast-airtimes-switch.md](015-broadcast-airtimes-switch.md)

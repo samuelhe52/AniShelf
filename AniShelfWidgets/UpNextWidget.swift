@@ -38,12 +38,14 @@ struct UpNextEntry: TimelineEntry {
 
     var emptyMessage: LocalizedStringResource {
         guard let snapshot else { return "Schedule unavailable" }
+        guard !snapshot.airtimesOff else { return "Airtimes off" }
         guard snapshot.hasTrackedShows else { return "No tracked shows" }
         return snapshot.rows.isEmpty ? "No upcoming episodes" : "Schedule needs updating"
     }
 
     var emptyRecovery: LocalizedStringResource {
         guard let snapshot else { return "Open AniShelf to update" }
+        guard !snapshot.airtimesOff else { return "Turn on Broadcast Airtimes in AniShelf." }
         guard snapshot.hasTrackedShows else { return "Track a show to see its airings." }
         return snapshot.rows.isEmpty ? "Open Timeline to check the schedule." : "Open AniShelf to update"
     }

@@ -28,6 +28,9 @@ final class AiringTimelineStore {
     private(set) var revision = 0
     private(set) var isRefreshing = false
     private(set) var hasFailures = false
+    /// Broadcast Airtimes in Settings, which also syncs from other devices. While it is off, entry
+    /// points send no requests and nothing is published to the widget.
+    private(set) var isEnabled = UserDefaults.standard.isBroadcastScheduleEnabled
 
     @ObservationIgnored private var query: AiringTimelineQuery?
     @ObservationIgnored private var fetcher: InfoFetcher?
@@ -60,7 +63,18 @@ final class AiringTimelineStore {
         let fetcherID: ObjectIdentifier
     }
 
-    private init() {}
+    private init() {
+        // The store outlives every view, so the observer is never removed.
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                let enabled = UserDefaults.standard.isBroadcastScheduleEnabled
+                let store = AiringTimelineStore.shared
+                if store.isEnabled != enabled { store.isEnabled = enabled }
+            }
+        }
+    }
 
     // MARK: - Entry Points
 
@@ -405,6 +419,7 @@ final class AiringTimelineStore {
     /// Runs an entry point as one operation. Cancelling its task frees its shows for the next
     /// pass at once, rather than when its requests return.
     private func run(_ body: (UUID) async -> Void) async {
+        guard isEnabled else { return }
         let operation = UUID()
         await withTaskCancellationHandler {
             await body(operation)
@@ -460,7 +475,7 @@ final class AiringTimelineStore {
             || !failedTVMazeSeries.isDisjoint(with: seriesWithRows)
         if failures != hasFailures { hasFailures = failures }
         #if os(iOS)
-            if !failures || !next.days.isEmpty {
+            if isEnabled, !failures || !next.days.isEmpty {
                 publishUpNext?(next, query)
             }
         #endif

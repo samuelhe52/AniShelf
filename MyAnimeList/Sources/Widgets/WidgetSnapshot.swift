@@ -79,11 +79,14 @@ struct UpNextWidgetSnapshot: WidgetSnapshot {
     private static let relevanceLeadTime: TimeInterval = 3_600
     let version: Int
     let hasTrackedShows: Bool
+    /// Broadcast Airtimes is off in the app, which then looks up no airings.
+    let airtimesOff: Bool
     private(set) var rows: [UpNextWidgetRow]
 
-    init(hasTrackedShows: Bool, rows: [UpNextWidgetRow]) {
+    init(hasTrackedShows: Bool, rows: [UpNextWidgetRow], airtimesOff: Bool = false) {
         version = Self.currentVersion
         self.hasTrackedShows = hasTrackedShows
+        self.airtimesOff = airtimesOff
         self.rows = rows
     }
 

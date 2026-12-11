@@ -147,7 +147,7 @@ import SwiftUI
                 ToolbarItem(placement: .platformTrailing) {
                     if supportsMultiSelection {
                         LibrarySelectButton(action: enterMultiSelection)
-                    } else if libraryViewStyle == .airing {
+                    } else if libraryViewStyle == .airing, AiringTimelineStore.shared.isEnabled {
                         AiringTimelineRefreshButton()
                     }
                 }
@@ -289,10 +289,12 @@ import SwiftUI
             VStack(alignment: .leading, spacing: 1) {
                 Text("Timeline")
                     .font(.headline.weight(.semibold))
-                AiringTimelineSummary.text
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                if let summary = AiringTimelineSummary.text {
+                    summary
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
             .lineLimit(1)
             .fixedSize()

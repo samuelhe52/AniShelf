@@ -69,6 +69,22 @@
         }
       }
     },
+    "Airtimes off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送時刻はオフ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播出时间已关闭"
+          }
+        }
+      }
+    },
     "All Categories" : {
       "localizations" : {
         "ja" : {
@@ -903,6 +919,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "追踪作品以查看播出时间。"
+          }
+        }
+      }
+    },
+    "Turn on Broadcast Airtimes in AniShelf." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfで「放送時刻」をオンにしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在AniShelf中开启“播出时间”。"
           }
         }
       }

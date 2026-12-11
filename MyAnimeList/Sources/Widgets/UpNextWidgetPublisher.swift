@@ -39,9 +39,11 @@
                 let queries = Observations {
                     // Background saves can merge status changes without notifying the individual models.
                     _ = library.backgroundWriteRevision
-                    return library.airingTimelineQuery(entries: library.airingTimelineEntries)
+                    // Nil while Broadcast Airtimes is off.
+                    return AiringTimelineStore.shared.isEnabled
+                        ? library.airingTimelineQuery(entries: library.airingTimelineEntries) : nil
                 }
-                var previous: AiringTimelineQuery?
+                var previous: AiringTimelineQuery??
                 for await query in queries where query != previous {
                     guard !Task.isCancelled else { return }
                     scheduleRefresh(query: query, fetcher: library.infoFetcher, recheckInstallation: previous != nil)
@@ -72,7 +74,7 @@
             }
         }
 
-        private func scheduleRefresh(query: AiringTimelineQuery, fetcher: InfoFetcher, recheckInstallation: Bool) {
+        private func scheduleRefresh(query: AiringTimelineQuery?, fetcher: InfoFetcher, recheckInstallation: Bool) {
             foregroundTask?.cancel()
             foregroundTask = Task {
                 try? await Task.sleep(for: .milliseconds(400))
@@ -80,10 +82,28 @@
                 if recheckInstallation {
                     guard await refreshInstallation() else { return }
                 }
-                guard hasInstalledWidget,
-                    let last = query.calendar.date(byAdding: .day, value: 7, to: query.today)
-                else { return }
+                guard hasInstalledWidget else { return }
+                guard let query else {
+                    publishAirtimesOff()
+                    return
+                }
+                guard let last = query.calendar.date(byAdding: .day, value: 7, to: query.today) else { return }
                 await AiringTimelineStore.shared.open(query: query, fetcher: fetcher, loadingDays: query.today...last)
+            }
+        }
+
+        /// Replaces the schedule with the widget's off state, so it shows no airings it can no longer update.
+        private func publishAirtimesOff() {
+            guard let files = WidgetSnapshotFiles.shared else { return }
+            let projection = Projection(
+                snapshot: .init(hasTrackedShows: false, rows: [], airtimesOff: true), sources: [])
+            guard projection != pending else { return }
+            task?.cancel()
+            pending = projection
+            task = Task(priority: .utility) {
+                await WidgetPublisher.shared.publish(.init(upNext: projection.snapshot), sources: [], files: files)
+                guard !Task.isCancelled else { return }
+                pending = nil
             }
         }
 

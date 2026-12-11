@@ -3196,6 +3196,22 @@
         }
       }
     },
+    "Broadcast Airtimes Are Off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送時刻はオフです"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播出时间已关闭"
+          }
+        }
+      }
+    },
     "Broadcast Policy" : {
       "shouldTranslate" : false
     },
@@ -16530,6 +16546,22 @@
         }
       }
     },
+    "Turn On" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにする"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启"
+          }
+        }
+      }
+    },
     "Turn on Apple Intelligence in system settings" : {
       "localizations" : {
         "ja" : {
@@ -16542,6 +16574,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在系统设置中打开Apple Intelligence"
+          }
+        }
+      }
+    },
+    "Turn on Broadcast Airtimes to see when episodes of your anime air." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「放送時刻」をオンにすると、アニメの放送時刻が表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启“播出时间”后，即可查看动画的播出时间。"
           }
         }
       }
