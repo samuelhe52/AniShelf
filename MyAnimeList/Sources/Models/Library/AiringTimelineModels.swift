@@ -318,6 +318,8 @@ struct AiringTimelineContent: Equatable {
     let days: [AiringTimelineDay]
     /// Every day from the first season start (at most `backDays` back) to the last known episode.
     let stripDays: [Date]
+    /// The strip also exists during a partial cache load. Only a record for each show confirms empty days.
+    var hasCompleteSchedule = true
 
     static func empty(today: Date) -> Self {
         Self(today: today, days: [], stripDays: [])
@@ -346,8 +348,12 @@ enum AiringTimelineBuilder {
         pendingTVMaze: Set<Int> = []
     ) -> AiringTimelineContent {
         var rows: [AiringTimelineRow] = []
+        var hasCompleteSchedule = true
         for (seriesID, entries) in query.entriesBySeries {
-            guard let record = records[seriesID] else { continue }
+            guard let record = records[seriesID] else {
+                hasCompleteSchedule = false
+                continue
+            }
             rows += self.rows(for: record, entries: entries, query: query, now: now).map { row in
                 var row = row
                 row.isTimePending = pendingTVMaze.contains(seriesID) && row.kind.exactTime == nil
@@ -380,7 +386,9 @@ enum AiringTimelineBuilder {
             stripDays.append(day)
             day = calendar.date(byAdding: .day, value: 1, to: day)!
         }
-        return AiringTimelineContent(today: query.today, days: days, stripDays: stripDays)
+        return AiringTimelineContent(
+            today: query.today, days: days, stripDays: stripDays, hasCompleteSchedule: hasCompleteSchedule
+        )
     }
 
     static func rows(

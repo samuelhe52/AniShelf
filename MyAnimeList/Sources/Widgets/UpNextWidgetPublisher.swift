@@ -24,7 +24,7 @@
         private var foregroundObservation: Task<Void, Never>?
         private var foregroundTask: Task<Void, Never>?
         private var isForeground = false
-        private var hasInstalledWidget = false
+        private var installedKinds = Set<WidgetSnapshotKind>()
 
         func setForeground(_ active: Bool, library: LibraryStore) {
             guard isForeground != active else { return }
@@ -32,7 +32,7 @@
             foregroundObservation?.cancel()
             foregroundTask?.cancel()
             // Home Screen edits can change the installed widgets before the app becomes active again.
-            updateInstallation(false)
+            updateInstallation([])
             guard active else { return }
             foregroundObservation = Task {
                 guard await refreshInstallation() else { return }
@@ -56,22 +56,20 @@
             let widgets = try? await WidgetCenter.shared.currentConfigurations()
             guard isForeground, !Task.isCancelled else { return false }
             guard let widgets else {
-                updateInstallation(false)
+                updateInstallation([])
                 return false
             }
             let installations = WidgetInstallations(widgets)
-            let installed = installations.kinds.contains(.upNext)
-            updateInstallation(installed)
+            updateInstallation(installations.scheduleKinds)
             await WidgetPublisher.shared.updateInstallations(installations)
-            return installed && isForeground && !Task.isCancelled
+            return !installedKinds.isEmpty && isForeground && !Task.isCancelled
         }
 
-        private func updateInstallation(_ installed: Bool) {
-            hasInstalledWidget = installed
-            if !installed {
-                task?.cancel()
-                pending = nil
-            }
+        private func updateInstallation(_ kinds: Set<WidgetSnapshotKind>) {
+            guard installedKinds != kinds else { return }
+            installedKinds = kinds
+            task?.cancel()
+            pending = nil
         }
 
         private func scheduleRefresh(query: AiringTimelineQuery?, fetcher: InfoFetcher, recheckInstallation: Bool) {
@@ -82,7 +80,7 @@
                 if recheckInstallation {
                     guard await refreshInstallation() else { return }
                 }
-                guard hasInstalledWidget else { return }
+                guard !installedKinds.isEmpty else { return }
                 guard let query else {
                     publishAirtimesOff()
                     return
@@ -108,8 +106,12 @@
         }
 
         func publish(content: AiringTimelineContent, query: AiringTimelineQuery, library: LibraryStore) {
-            guard hasInstalledWidget, let files = WidgetSnapshotFiles.shared else { return }
-            guard let projection = Self.project(content: content, query: query, entries: library.airingTimelineEntries)
+            guard !installedKinds.isEmpty, let files = WidgetSnapshotFiles.shared else { return }
+            guard
+                let projection = Self.project(
+                    content: content, query: query, entries: library.airingTimelineEntries,
+                    installedKinds: installedKinds
+                )
             else { return }
             guard projection != pending else { return }
             task?.cancel()
@@ -125,19 +127,48 @@
 
         static func project(
             content: AiringTimelineContent, query: AiringTimelineQuery, entries: [LibraryEntryIdentity: AnimeEntry],
-            now: Date = .now
+            installedKinds: Set<WidgetSnapshotKind> = [.upNext], now: Date = .now
         ) -> Projection? {
-            guard let end = query.calendar.date(byAdding: .day, value: 14, to: query.today) else { return nil }
+            let calendar = query.calendar
+            guard let limit = calendar.date(byAdding: .day, value: 14, to: query.today) else { return nil }
+            let window = query.today..<calendar.startOfDay(for: limit)
+            let rowLimit = installedKinds.contains(.upNext) ? 40 : 0
+            var days: [WeekAheadSchedule.Day] = []
+            if installedKinds.contains(.weekAhead), !query.candidates.isEmpty, content.hasCompleteSchedule {
+                for date in content.stripDays where window.contains(date) {
+                    days.append(.init(start: calendar.startOfDay(for: date)))
+                }
+            }
 
             var sources: Set<TMDbImage> = []
             var rows: [UpNextWidgetRow] = []
-            for day in content.days where day.date >= query.today && day.date < end {
+            for day in content.days where window.contains(day.date) {
+                if rows.count == rowLimit && days.isEmpty { break }
+                var index = days.firstIndex { $0.start == day.date }
                 for row in day.rows where !row.kind.isAired(at: now) {
-                    guard let entry = entries[row.entryID] else { continue }
+                    guard rows.count < rowLimit || index != nil else { break }
+                    guard let entry = entries[row.entryID] else {
+                        if let missing = index {
+                            days.remove(at: missing)
+                            index = nil
+                        }
+                        continue
+                    }
+                    func thumbnail() -> String? {
+                        guard let source = entry.posterImage(.posterThumbnail) else { return nil }
+                        sources.insert(source)
+                        return WidgetPosterSize.thumbnail.filename(for: source.url)
+                    }
+                    guard rows.count < rowLimit else {
+                        if let index { days[index].append(time: row.kind.exactTime, thumbnail: thumbnail) }
+                        continue
+                    }
                     let source = entry.posterImage(.posterThumbnail)
                     let backdrop = entry.backdropImage
                     if let source { sources.insert(source) }
                     if let backdrop { sources.insert(backdrop) }
+                    let filename = source.map { WidgetPosterSize.thumbnail.filename(for: $0.url) }
+                    if let index { days[index].append(time: row.kind.exactTime) { filename } }
                     rows.append(
                         UpNextWidgetRow(
                             episode: .init(
@@ -148,18 +179,18 @@
                             episodeTitle: row.episode?.meaningfulName,
                             day: query.calendar.dateComponents([.year, .month, .day], from: row.day),
                             airtime: row.kind.exactTime,
-                            thumbnail: source.map { WidgetPosterSize.thumbnail.filename(for: $0.url) },
+                            thumbnail: filename,
                             poster: source.map { WidgetPosterSize.poster.filename(for: $0.url) },
                             backdrop: backdrop.map { WidgetPosterSize.backdrop.filename(for: $0.url) }
                         )
                     )
-                    if rows.count == 40 { break }
                 }
-                if rows.count == 40 { break }
             }
 
+            let week = days.isEmpty ? nil : WeekAheadSchedule(timeZone: calendar.timeZone, days: days)
             return Projection(
-                snapshot: .init(hasTrackedShows: !query.candidates.isEmpty, rows: rows), sources: sources
+                snapshot: .init(hasTrackedShows: !query.candidates.isEmpty, rows: rows, weekAhead: week),
+                sources: sources
             )
         }
     }

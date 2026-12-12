@@ -229,8 +229,9 @@ struct WidgetSnapshotWriter {
 
     func removeSnapshots(except installedKinds: Set<WidgetSnapshotKind>) throws {
         let fileManager = FileManager.default
-        let obsolete = WidgetSnapshotKind.allCases.filter {
-            !installedKinds.contains($0) && fileManager.fileExists(atPath: files.snapshot($0).path)
+        let obsolete = WidgetSnapshotKind.allCases.filter { kind in
+            kind == kind.snapshotKind && !installedKinds.contains { $0.snapshotKind == kind }
+                && fileManager.fileExists(atPath: files.snapshot(kind).path)
         }
         guard !obsolete.isEmpty else { return }
         for kind in obsolete {

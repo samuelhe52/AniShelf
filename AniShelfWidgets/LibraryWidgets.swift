@@ -14,6 +14,7 @@ struct AniShelfWidgetBundle: WidgetBundle {
         UpNextWidget()
         ContinueWatchingWidget()
         FromYourShelfWidget()
+        WeekAheadWidget()
         OpenTimelineControl()
     }
 }

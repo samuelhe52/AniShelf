@@ -69,6 +69,22 @@
         }
       }
     },
+    "%lld ep." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld集"
+          }
+        }
+      }
+    },
     "A Forest of Lanterns" : {
       "localizations" : {
         "ja" : {
@@ -859,6 +875,22 @@
         }
       }
     },
+    "See how many episodes air each day over the next week." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日から7日間の放送予定を日ごとに確認できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看从今天起7天内每天播出的集数。"
+          }
+        }
+      }
+    },
     "See when the next episodes on your shelf air." : {
       "localizations" : {
         "ja" : {
@@ -1147,6 +1179,22 @@
         }
       }
     },
+    "Upcoming: %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送予定%lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待播%lld集"
+          }
+        }
+      }
+    },
     "Update in AniShelf" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1192,6 +1240,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在看"
+          }
+        }
+      }
+    },
+    "Week Ahead" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これからの7日間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来7天"
           }
         }
       }

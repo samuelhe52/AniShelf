@@ -7,6 +7,7 @@
 
 import DataProvider
 import Foundation
+import Synchronization
 import Testing
 
 @testable import MyAnimeList
@@ -48,6 +49,62 @@ struct UpNextWidgetTests {
         #expect(decoded.upcoming(at: localDay, calendar: reader) == [expected])
         #expect(decoded.entryDates(from: localDay, calendar: reader) == [localDay, nextDay])
         #expect(decoded.upcoming(at: nextDay, calendar: reader).isEmpty)
+    }
+
+    @Test func weekRollsPastSimultaneousAiringsAndEmptyDaysUntilCoverageExpires() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        func midnight(_ day: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: day)))
+        }
+        let now = try midnight(7)
+        let airing = now.addingTimeInterval(3_600)
+        var today = WeekAheadSchedule.Day(start: now)
+        today.append(time: airing) { "first" }
+        today.append(time: airing) { nil }
+        today.append(time: nil) { "untimed" }
+        today.append(time: nil) { "second" }
+        let tomorrow = try midnight(8)
+        let expiry = try midnight(11)
+        // March 8 is 23 hours long, March 9 is missing, and March 10 is known empty.
+        let schedule = WeekAheadSchedule(
+            timeZone: calendar.timeZone, days: [today, .init(start: tomorrow), .init(start: try midnight(10))]
+        )
+        let dates = try [now, airing, tomorrow, midnight(9), midnight(10), expiry]
+        #expect(schedule.entryDates(from: now, calendar: calendar) == dates)
+        let week = schedule.week(at: now, calendar: calendar)
+        #expect(week.map(\.count) == [4, 0, nil, 0, nil, nil, nil])
+        #expect(week.first?.thumbnails == ["first", nil, "untimed"])
+        let after = schedule.week(at: airing, calendar: calendar)
+        #expect(after.first?.count == 2)
+        #expect(after.first?.thumbnails == ["untimed", "second"])
+        #expect(schedule.week(at: tomorrow, calendar: calendar).map(\.count) == [0, nil, 0, nil, nil, nil, nil])
+        #expect(schedule.week(at: expiry, calendar: calendar).isEmpty)
+    }
+
+    @Test func weekMovesExactAiringsButNotUntimedRowsAndRejectsPartiallyCoveredLocalDays() throws {
+        var publisher = Calendar(identifier: .gregorian)
+        publisher.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        var reader = Calendar(identifier: .gregorian)
+        reader.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        func date(_ day: Int, in calendar: Calendar) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: day)))
+        }
+        let now = try date(8, in: reader)
+        let stamp = try date(9, in: publisher)
+        var day = WeekAheadSchedule.Day(start: stamp)
+        day.append(time: stamp) { "exact" }
+        day.append(time: nil) { "untimed" }
+        let schedule = WeekAheadSchedule(
+            timeZone: publisher.timeZone,
+            days: [.init(start: try date(8, in: publisher)), day, .init(start: try date(10, in: publisher))]
+        )
+        let week = schedule.week(at: now, calendar: reader)
+        #expect(week.map(\.count) == [1, 1, nil, nil, nil, nil, nil])
+        #expect(week[0].thumbnails == ["exact"])
+        #expect(week[1].thumbnails == ["untimed"])
+        let dates = try [now, stamp, date(9, in: reader), date(10, in: reader)]
+        #expect(schedule.entryDates(from: now, calendar: reader) == dates)
     }
 
     @Test func relevanceStartsAnHourBeforeAnExactAiringAndEndsAtAirtime() {
@@ -148,8 +205,15 @@ struct UpNextWidgetTests {
         episode.thumbnail = "thumbnail.jpg"
         episode.poster = "poster.jpg"
         episode.backdrop = "backdrop.jpg"
-        let snapshot = UpNextWidgetSnapshot(hasTrackedShows: true, rows: [episode])
-        let images = ["thumbnail.jpg": Data([1]), "poster.jpg": Data([2]), "backdrop.jpg": Data([3])]
+        var day = WeekAheadSchedule.Day(start: Calendar.current.startOfDay(for: .now))
+        day.append(time: nil) { episode.thumbnail }
+        day.append(time: nil) { "other.jpg" }
+        let snapshot = UpNextWidgetSnapshot(
+            hasTrackedShows: true, rows: [episode], weekAhead: .init(timeZone: .current, days: [day])
+        )
+        let images = [
+            "thumbnail.jpg": Data([1]), "poster.jpg": Data([2]), "backdrop.jpg": Data([3]), "other.jpg": Data([4])
+        ]
         func publish(_ snapshot: UpNextWidgetSnapshot, images: [String: Data] = [:]) throws -> Bool {
             let plan = try writer.plan(
                 .init(upNext: snapshot), installedShelfFilters: [], availableArtwork: Set(images.keys)
@@ -162,7 +226,11 @@ struct UpNextWidgetTests {
         #expect(try !publish(snapshot, images: images))
         episode.poster = nil
         episode.backdrop = nil
-        #expect(UpNextWidgetSnapshot.read(from: files)?.rows == [episode])
+        let published = try #require(UpNextWidgetSnapshot.read(from: files))
+        #expect(published.rows == [episode])
+        let stack = published.weekAhead?.week(at: day.start, calendar: .current).first
+        #expect(stack?.count == 2)
+        #expect(stack?.thumbnails == ["thumbnail.jpg", nil])
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path) == ["thumbnail.jpg"])
 
         let empty = UpNextWidgetSnapshot(hasTrackedShows: false, rows: [])
@@ -170,6 +238,10 @@ struct UpNextWidgetTests {
         #expect(UpNextWidgetSnapshot.read(from: files) == empty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path).isEmpty)
 
+        let legacy = #"{"version":1,"hasTrackedShows":true,"airtimesOff":false,"rows":[]}"#
+        try Data(legacy.utf8).write(to: files.snapshot(.upNext))
+        let old = try #require(UpNextWidgetSnapshot.read(from: files))
+        #expect(old.weekAhead == nil)
         try Data(#"{"version":2,"hasTrackedShows":true,"rows":[]}"#.utf8).write(to: files.snapshot(.upNext))
         #expect(UpNextWidgetSnapshot.read(from: files) == nil)
         try Data("broken".utf8).write(to: files.snapshot(.upNext))
@@ -216,6 +288,130 @@ struct UpNextWidgetTests {
             #expect(projection.snapshot.rows.map(\.backdrop) == firstBackdrops + [nil])
             #expect(Set(projection.sources.filter { $0.variant == .backdrop }) == Set(backdrops))
             #expect(projection.snapshot.rows.last?.poster != nil)
+        }
+
+        @MainActor @Test func weekCountsBeyondTheRowLimitAndLeavesIncompleteDaysUnknown() throws {
+            let entries = (1...45).map { id in
+                AnimeEntry(name: "Show \(id)", type: .series, posterPath: "/\(id).jpg", tmdbID: id)
+            }
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.libraryIdentity, $0) })
+            let query = AiringTimelineQuery(
+                candidates: Set(byID.keys), language: .english, fetcherID: ObjectIdentifier(UpNextWidgetPublisher.self),
+                now: now, timeZone: .gmt
+            )
+            let tomorrow = query.today.addingTimeInterval(86_400)
+            let partial = tomorrow.addingTimeInterval(86_400)
+            let rows = entries.enumerated().map { index, entry in
+                AiringTimelineRow(
+                    seriesID: index + 1, entryID: entry.libraryIdentity, day: index < 41 ? query.today : tomorrow,
+                    episode: nil, kind: .expected(nil)
+                )
+            }
+            let missing = AiringTimelineRow(
+                seriesID: 46, entryID: .init(entryType: .series, tmdbID: 46), day: partial, episode: nil,
+                kind: .expected(nil)
+            )
+            let content = AiringTimelineContent(
+                today: query.today,
+                days: [
+                    .init(date: query.today, rows: Array(rows.prefix(41))),
+                    .init(date: tomorrow, rows: Array(rows.suffix(4))), .init(date: partial, rows: [missing])
+                ],
+                stripDays: [query.today, tomorrow, partial, partial.addingTimeInterval(86_400)]
+            )
+            let projection = try #require(
+                UpNextWidgetPublisher.project(
+                    content: content, query: query, entries: byID, installedKinds: [.upNext, .weekAhead], now: now
+                )
+            )
+            #expect(projection.snapshot.rows.count == 40)
+            let schedule = try #require(projection.snapshot.weekAhead)
+            let week = schedule.week(at: now, calendar: query.calendar)
+            #expect(week.map(\.count) == [41, 4, nil, 0, nil, nil, nil])
+            let posters = try entries[41...43].map { try #require($0.posterImage(.posterThumbnail)) }
+            let filenames: [String?] = posters.map { WidgetPosterSize.thumbnail.filename(for: $0.url) }
+            #expect(week[1].thumbnails == filenames)
+            #expect(projection.sources.isSuperset(of: posters))
+            let hidden = try #require(entries[44].posterImage(.posterThumbnail))
+            #expect(!projection.sources.contains(hidden))
+        }
+
+        @MainActor @Test func weekDistinguishesAMissingRecordFromAKnownEmptySchedule() throws {
+            let entry = AnimeEntry(name: "Series", type: .series, tmdbID: 1)
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let query = AiringTimelineQuery(
+                candidates: [entry.libraryIdentity], language: .english,
+                fetcherID: ObjectIdentifier(UpNextWidgetPublisher.self), now: now, timeZone: .gmt
+            )
+            func project(_ records: [Int: AiringTimelineShowRecord]) throws -> UpNextWidgetSnapshot {
+                let content = AiringTimelineBuilder.content(records: records, query: query, now: now)
+                let projection = try #require(
+                    UpNextWidgetPublisher.project(
+                        content: content, query: query, entries: [entry.libraryIdentity: entry],
+                        installedKinds: [.weekAhead], now: now
+                    )
+                )
+                return projection.snapshot
+            }
+            #expect(try project([:]).weekAhead == nil)
+            let empty = AiringTimelineShowRecord(
+                seriesID: 1, fetchedAt: now,
+                details: .init(
+                    schedule: .init(firstAirDate: nil, nextEpisode: nil, lastEpisode: nil, seasonAirDates: [:]),
+                    externalIDs: .init(tvdbID: nil, imdbID: nil)
+                ),
+                seasonNumbers: [], episodes: []
+            )
+            let schedule = try #require(try project([1: empty]).weekAhead)
+            #expect(schedule.week(at: now, calendar: query.calendar).map(\.count) == [0, 0, 0, 0, 0, 0, 0])
+        }
+
+        @MainActor @Test func weekOnlyInstallationPublishesAndReloadsSharedScheduleWithOnlyThumbnails() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let files = WidgetSnapshotFiles(directory: directory)
+            let reloads = Mutex<[WidgetSnapshotKind]>([])
+            let publisher = WidgetPublisher(
+                prepareArtwork: { _, needed in .init(images: needed.mapValues { _ in Data([1]) }) },
+                reload: { kind in reloads.withLock { $0.append(kind) } }
+            )
+            let installation = WidgetInstallations(kinds: [.weekAhead])
+            await publisher.updateInstallations(installation, files: files)
+            let entry = AnimeEntry(
+                name: "Series", type: .series, posterPath: "/poster.jpg", backdropPath: "/backdrop.jpg", tmdbID: 1
+            )
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let query = AiringTimelineQuery(
+                candidates: [entry.libraryIdentity], language: .english,
+                fetcherID: ObjectIdentifier(UpNextWidgetPublisher.self), now: now, timeZone: .gmt
+            )
+            let row = AiringTimelineRow(
+                seriesID: 1, entryID: entry.libraryIdentity, day: query.today, episode: nil, kind: .expected(nil)
+            )
+            let content = AiringTimelineContent(
+                today: query.today, days: [.init(date: query.today, rows: [row])], stripDays: [query.today]
+            )
+            let projection = try #require(
+                UpNextWidgetPublisher.project(
+                    content: content, query: query, entries: [entry.libraryIdentity: entry],
+                    installedKinds: installation.scheduleKinds, now: now
+                )
+            )
+            await publisher.publish(.init(upNext: projection.snapshot), sources: projection.sources, files: files)
+            await publisher.updateInstallations(installation, files: files)
+            let published = try #require(UpNextWidgetSnapshot.read(from: files))
+            let poster = try #require(entry.posterImage(.posterThumbnail))
+            #expect(published.rows.isEmpty)
+            #expect(published.imageFilenames == [WidgetPosterSize.thumbnail.filename(for: poster.url)])
+            #expect(reloads.withLock { $0 } == [.weekAhead, .weekAhead])
+
+            await publisher.updateInstallations(.init(kinds: [.upNext, .weekAhead]), files: files)
+            await publisher.publish(.init(upNext: .init(hasTrackedShows: false, rows: [])), sources: [], files: files)
+            let recipients = reloads.withLock { Set($0.suffix(2)) }
+            #expect(recipients == [.upNext, .weekAhead])
+            await publisher.updateInstallations(.init(kinds: []), files: files)
+            #expect(UpNextWidgetSnapshot.read(from: files) == nil)
         }
 
         @MainActor @Test func oneWindowClaimsEachRouteWithFallbackForDisconnectedTarget() {

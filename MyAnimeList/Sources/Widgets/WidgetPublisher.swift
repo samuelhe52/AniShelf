@@ -57,6 +57,8 @@
         let kinds: Set<WidgetSnapshotKind>
         let shelfFilters: Set<ShelfWidgetFilter>
 
+        var scheduleKinds: Set<WidgetSnapshotKind> { kinds.intersection([.upNext, .weekAhead]) }
+
         init(kinds: Set<WidgetSnapshotKind>, shelfFilters: Set<ShelfWidgetFilter> = []) {
             self.kinds = kinds
             self.shelfFilters = shelfFilters
@@ -99,6 +101,7 @@
         private let reload: @Sendable (WidgetSnapshotKind) -> Void
         private let now: @Sendable () -> Date
         private var installedKinds = Set<WidgetSnapshotKind>()
+        private var scheduleKinds = Set<WidgetSnapshotKind>()
         private var installedShelfFilters = Set<ShelfWidgetFilter>()
         private var latestPublications: [WidgetSnapshotKind: UUID] = [:]
         private var writtenRevisions: [WidgetSnapshotKind: LibraryRevision] = [:]
@@ -121,7 +124,11 @@
                 writtenRevisions[.fromYourShelf] = nil
                 latestPublications[.fromYourShelf] = nil
             }
-            installedKinds = installations.kinds
+            // Both schedule configurations read UpNext.json. Track the actual recipients separately.
+            let schedule = installations.scheduleKinds
+            if scheduleKinds != schedule { latestPublications[.upNext] = nil }
+            scheduleKinds = schedule
+            installedKinds = Set(installations.kinds.lazy.map(\.snapshotKind))
             installedShelfFilters = installations.shelfFilters
             latestPublications = latestPublications.filter { installedKinds.contains($0.key) }
             writtenRevisions = writtenRevisions.filter { installedKinds.contains($0.key) }
@@ -130,6 +137,14 @@
                 try WidgetSnapshotWriter(files: files).removeSnapshots(except: installedKinds)
             } catch {
                 logger.error("Could not remove uninstalled widget data: \(error, privacy: .public)")
+            }
+        }
+
+        private func reloadReaders(of kind: WidgetSnapshotKind) {
+            if kind == .upNext {
+                scheduleKinds.forEach(reload)
+            } else {
+                reload(kind)
             }
         }
 
@@ -190,7 +205,7 @@
                 let residentPlan = try writer.plan(residentUpdates, installedShelfFilters: installedShelfFilters)
                 try writer.write(residentPlan) { kind in
                     if let library, residentUpdates.kinds.contains(kind) { writtenRevisions[kind] = library.revision }
-                    reload(kind)
+                    reloadReaders(of: kind)
                 }
                 if let library {
                     for kind in residentUpdates.kinds { writtenRevisions[kind] = library.revision }
@@ -241,7 +256,7 @@
                 let updatedPlan = try writer.plan(
                     currentUpdates, installedShelfFilters: installedShelfFilters, availableArtwork: Set(images.keys)
                 )
-                try writer.write(updatedPlan, images: images, onChange: reload)
+                try writer.write(updatedPlan, images: images, onChange: reloadReaders)
             } catch {
                 logger.error("Could not publish widget snapshots: \(error, privacy: .public)")
             }
