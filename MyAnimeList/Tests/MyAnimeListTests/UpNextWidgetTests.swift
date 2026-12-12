@@ -374,7 +374,7 @@ struct UpNextWidgetTests {
             #expect(projection.snapshot.rows.last?.poster != nil)
         }
 
-        @MainActor @Test func weekCountsBeyondTheRowLimitAndLeavesIncompleteDaysUnknown() throws {
+        @MainActor @Test func circularAndWeekCountBeyondTheRowLimitAndLeaveIncompleteDaysUnknown() throws {
             let entries = (1...45).map { id in
                 AnimeEntry(name: "Show \(id)", type: .series, posterPath: "/\(id).jpg", tmdbID: id)
             }
@@ -386,10 +386,14 @@ struct UpNextWidgetTests {
             )
             let tomorrow = query.today.addingTimeInterval(86_400)
             let partial = tomorrow.addingTimeInterval(86_400)
+            let airing = tomorrow.addingTimeInterval(3600)
             let rows = entries.enumerated().map { index, entry in
                 AiringTimelineRow(
                     seriesID: index + 1, entryID: entry.libraryIdentity, day: index < 41 ? query.today : tomorrow,
-                    episode: nil, kind: .expected(nil)
+                    episode: nil,
+                    kind: index < 41
+                        ? .expected(nil)
+                        : .exact(show: makeBroadcastTestShow(id: index + 1), airStamp: airing, dateAssessment: .agrees)
                 )
             }
             let missing = AiringTimelineRow(
@@ -419,6 +423,26 @@ struct UpNextWidgetTests {
             #expect(projection.sources.isSuperset(of: posters))
             let hidden = try #require(entries[44].posterImage(.posterThumbnail))
             #expect(!projection.sources.contains(hidden))
+
+            // The circular accessory can be the only installed widget. Its last airtime
+            // and the expiry of its last known zero both fall beyond the row timeline.
+            let upNext = try #require(
+                UpNextWidgetPublisher.project(content: content, query: query, entries: byID, now: now))
+            #expect(upNext.snapshot.rows == projection.snapshot.rows)
+            #expect(upNext.sources.count == 40)
+            let counts = try #require(upNext.snapshot.weekAhead)
+            let calendar = query.calendar
+            #expect(counts.week(at: now, calendar: calendar).map(\.count) == week.map(\.count))
+            #expect(counts.week(at: now, calendar: calendar).allSatisfy { $0.thumbnails.isEmpty })
+            #expect(counts.week(at: tomorrow, calendar: calendar).first?.count == 4)
+            #expect(counts.week(at: airing, calendar: calendar).first?.count == 0)
+            #expect(counts.week(at: partial, calendar: calendar).first?.count == nil)
+            let expiry = partial.addingTimeInterval(2 * 86_400)
+            #expect(counts.week(at: expiry, calendar: calendar).isEmpty)
+            #expect(
+                counts.entryDates(from: now, calendar: calendar) == [
+                    now, tomorrow, airing, partial, partial.addingTimeInterval(86_400), expiry
+                ])
         }
 
         @MainActor @Test func weekDistinguishesAMissingRecordFromAKnownEmptySchedule() throws {

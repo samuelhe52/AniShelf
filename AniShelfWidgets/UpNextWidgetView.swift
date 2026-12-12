@@ -16,7 +16,7 @@ struct UpNextWidgetView: View {
     let entry: UpNextEntry
 
     var body: some View {
-        let rows = entry.rows
+        let rows = family == .accessoryCircular ? [] : entry.rows
         Group {
             switch family {
             case .accessoryInline:
@@ -29,7 +29,7 @@ struct UpNextWidgetView: View {
             case .accessoryRectangular:
                 rectangular(rows.first)
             case .accessoryCircular:
-                circular(rows)
+                circular
             default:
                 UpNextHomeView(entry: entry, rows: rows)
             }
@@ -83,11 +83,11 @@ struct UpNextWidgetView: View {
         .privacySensitive(row != nil)
     }
 
-    private func circular(_ rows: [UpNextWidgetRow]) -> some View {
+    private var circular: some View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                if let count = entry.todayCount(in: rows) {
+                if let count = entry.weekAhead.first?.count {
                     Text(count, format: .number)
                         .font(.title2.weight(.semibold).monospacedDigit())
                         .accessibilityLabel("Episodes remaining today")

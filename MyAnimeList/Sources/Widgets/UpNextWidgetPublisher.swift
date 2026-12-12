@@ -133,8 +133,10 @@
             guard let limit = calendar.date(byAdding: .day, value: 14, to: query.today) else { return nil }
             let window = query.today..<calendar.startOfDay(for: limit)
             let rowLimit = installedKinds.contains(.upNext) ? 40 : 0
+            // Up Next's circular accessory needs coverage even without Week Ahead.
+            let needsThumbnails = installedKinds.contains(.weekAhead)
             var days: [WeekAheadSchedule.Day] = []
-            if installedKinds.contains(.weekAhead), !query.candidates.isEmpty, content.hasCompleteSchedule {
+            if !query.candidates.isEmpty, content.hasCompleteSchedule {
                 for date in content.stripDays where window.contains(date) {
                     days.append(.init(start: calendar.startOfDay(for: date)))
                 }
@@ -160,7 +162,10 @@
                         return WidgetPosterSize.thumbnail.filename(for: source.url)
                     }
                     guard rows.count < rowLimit else {
-                        if let index { days[index].append(time: row.kind.exactTime, thumbnail: thumbnail) }
+                        if let index {
+                            days[index].append(
+                                time: row.kind.exactTime, includeThumbnail: needsThumbnails, thumbnail: thumbnail)
+                        }
                         continue
                     }
                     let source = entry.posterImage(.posterThumbnail)
@@ -168,7 +173,9 @@
                     if let source { sources.insert(source) }
                     if let backdrop { sources.insert(backdrop) }
                     let filename = source.map { WidgetPosterSize.thumbnail.filename(for: $0.url) }
-                    if let index { days[index].append(time: row.kind.exactTime) { filename } }
+                    if let index {
+                        days[index].append(time: row.kind.exactTime, includeThumbnail: needsThumbnails) { filename }
+                    }
                     rows.append(
                         UpNextWidgetRow(
                             episode: .init(

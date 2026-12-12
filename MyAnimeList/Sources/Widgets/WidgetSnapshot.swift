@@ -109,7 +109,7 @@ struct UpNextWidgetSnapshot: WidgetSnapshot {
     /// Broadcast Airtimes is off in the app, which then looks up no airings.
     let airtimesOff: Bool
     private(set) var rows: [UpNextWidgetRow]
-    /// Absent in earlier snapshots and when only Up Next is installed.
+    /// Daily coverage for the circular count and Week Ahead, absent from some older snapshots.
     private(set) var weekAhead: WeekAheadSchedule?
 
     init(
@@ -188,7 +188,9 @@ struct WeekAheadDay: Sendable, Equatable {
 }
 
 struct WeekAheadSchedule: Codable, Sendable, Equatable {
-    /// Airings at the same instant leave the stack together. Only their first three posters can ever show.
+    /// Airings at the same instant leave the stack together.
+    ///
+    /// Only their first three posters can ever show.
     struct Group: Codable, Sendable, Equatable {
         let time: Date?
         var count = 0
@@ -200,11 +202,11 @@ struct WeekAheadSchedule: Codable, Sendable, Equatable {
         var groups: [Group] = []
 
         // Timeline rows are in airtime order, with date-only rows last.
-        mutating func append(time: Date?, thumbnail: () -> String?) {
+        mutating func append(time: Date?, includeThumbnail: Bool = true, thumbnail: () -> String?) {
             if groups.isEmpty || groups.last?.time != time { groups.append(Group(time: time)) }
             let index = groups.count - 1
             groups[index].count += 1
-            if groups[index].thumbnails.count < 3 { groups[index].thumbnails.append(thumbnail()) }
+            if includeThumbnail, groups[index].thumbnails.count < 3 { groups[index].thumbnails.append(thumbnail()) }
         }
 
         func remaining(at now: Date) -> WeekAheadDay {
@@ -221,7 +223,9 @@ struct WeekAheadSchedule: Codable, Sendable, Equatable {
     }
 
     let timeZone: TimeZone
-    /// Ordered, covered days only. An empty group list is a known zero; a missing day is unknown.
+    /// Ordered, covered days only.
+    ///
+    /// An empty group list means zero. A missing day is unknown.
     var days: [Day]
 
     mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {
@@ -235,8 +239,9 @@ struct WeekAheadSchedule: Codable, Sendable, Equatable {
         }
     }
 
-    /// Exact times travel, while untimed episodes keep their Gregorian date. A new local day is
-    /// known only if its civil date and every intersecting publisher day were covered.
+    /// Exact times travel, while untimed episodes keep their Gregorian date.
+    ///
+    /// A local day is known only if its civil date and every intersecting publisher day were covered.
     private func localDays(in calendar: Calendar) -> [Day] {
         guard timeZone != calendar.timeZone else { return days }
         var publisher = Calendar(identifier: .gregorian)

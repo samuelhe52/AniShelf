@@ -29,7 +29,7 @@ struct UpNextEntry: TimelineEntry {
     let snapshot: UpNextWidgetSnapshot?
     let calendar: Calendar
     var presentation: WidgetEntryPresentation = .live
-    var isWeekAhead = false
+    var usesCounts = false
 
     var weekAhead: [WeekAheadDay] {
         snapshot?.weekAhead?.week(at: date, calendar: calendar) ?? []
@@ -38,7 +38,7 @@ struct UpNextEntry: TimelineEntry {
     var rows: [UpNextWidgetRow] { snapshot?.upcoming(at: date, calendar: calendar) ?? [] }
 
     var relevance: TimelineEntryRelevance? {
-        guard !isWeekAhead, let duration = snapshot?.relevanceDuration(at: date, calendar: calendar) else { return nil }
+        guard !usesCounts, let duration = snapshot?.relevanceDuration(at: date, calendar: calendar) else { return nil }
         return TimelineEntryRelevance(score: 10, duration: duration)
     }
 
@@ -46,21 +46,15 @@ struct UpNextEntry: TimelineEntry {
         guard let snapshot else { return "Schedule unavailable" }
         guard !snapshot.airtimesOff else { return "Airtimes off" }
         guard snapshot.hasTrackedShows else { return "No tracked shows" }
-        return !isWeekAhead && snapshot.rows.isEmpty ? "No upcoming episodes" : "Schedule needs updating"
+        return !usesCounts && snapshot.rows.isEmpty ? "No upcoming episodes" : "Schedule needs updating"
     }
 
     var emptyRecovery: LocalizedStringResource {
         guard let snapshot else { return "Open AniShelf to update" }
         guard !snapshot.airtimesOff else { return "Turn on Broadcast Airtimes in AniShelf." }
         guard snapshot.hasTrackedShows else { return "Track a show to see its airings." }
-        return !isWeekAhead && snapshot.rows.isEmpty
+        return !usesCounts && snapshot.rows.isEmpty
             ? "Open Timeline to check the schedule." : "Open AniShelf to update"
-    }
-
-    func todayCount(in rows: [UpNextWidgetRow]) -> Int? {
-        guard let snapshot, snapshot.hasTrackedShows, snapshot.rows.isEmpty || !rows.isEmpty else { return nil }
-        let today = calendar.startOfDay(for: date)
-        return rows.prefix { displayDay(for: $0) == today }.count
     }
 
     func displayDay(for row: UpNextWidgetRow) -> Date {
@@ -78,44 +72,60 @@ struct UpNextProvider: TimelineProvider {
         return calendar
     }
 
+    private func usesCounts(in context: Context) -> Bool {
+        weekAhead || context.family == .accessoryCircular
+    }
+
     func placeholder(in context: Context) -> UpNextEntry {
         let now = Date.now
+        let counts = usesCounts(in: context)
         return UpNextEntry(
-            date: now, snapshot: sample(at: now), calendar: calendar, presentation: .placeholder, isWeekAhead: weekAhead
+            date: now, snapshot: sample(at: now, counts: counts), calendar: calendar, presentation: .placeholder,
+            usesCounts: counts
         )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (UpNextEntry) -> Void) {
         let now = Date.now
+        let counts = usesCounts(in: context)
         var snapshot = WidgetSnapshotFiles.shared.flatMap(UpNextWidgetSnapshot.read)
-        if context.isPreview, snapshot == nil || (weekAhead && snapshot?.weekAhead == nil) {
-            snapshot = sample(at: now)
+        if context.isPreview {
+            // A circular-only schedule has counts but no poster slots for the Week Ahead gallery card.
+            let countsOnly =
+                weekAhead
+                && snapshot?.weekAhead?.days.contains { day in
+                    day.groups.contains { $0.thumbnails.isEmpty }
+                } == true
+            if snapshot == nil || (counts && snapshot?.weekAhead == nil) || countsOnly {
+                snapshot = sample(at: now, counts: counts)
+            }
         }
         completion(
             UpNextEntry(
                 date: now, snapshot: snapshot,
-                calendar: calendar, presentation: context.isPreview ? .preview : .live, isWeekAhead: weekAhead
+                calendar: calendar, presentation: context.isPreview ? .preview : .live, usesCounts: counts
             )
         )
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<UpNextEntry>) -> Void) {
         let now = Date.now
+        let counts = usesCounts(in: context)
         let calendar = self.calendar
         let snapshot = WidgetSnapshotFiles.shared.flatMap(UpNextWidgetSnapshot.read)
         let dates =
-            weekAhead
+            counts
             ? snapshot?.weekAhead?.entryDates(from: now, calendar: calendar)
             : snapshot?.entryDates(from: now, calendar: calendar)
         let entries = (dates ?? [now]).map {
-            UpNextEntry(date: $0, snapshot: snapshot, calendar: calendar, isWeekAhead: weekAhead)
+            UpNextEntry(date: $0, snapshot: snapshot, calendar: calendar, usesCounts: counts)
         }
         completion(Timeline(entries: entries, policy: .never))
     }
 
-    private func sample(at now: Date) -> UpNextWidgetSnapshot {
+    private func sample(at now: Date, counts: Bool) -> UpNextWidgetSnapshot {
         let calendar = self.calendar
-        if weekAhead {
+        if counts {
             var start = calendar.startOfDay(for: now)
             var index = 0
             let artwork = WidgetSampleArtwork.allCases
