@@ -676,6 +676,15 @@ struct LibraryWidgetTests {
         #expect(pool.pick(at: start.addingTimeInterval(3_599)) == first)
         #expect(pool.pick(at: start.addingTimeInterval(3_600)) == second)
         #expect(pool.pick(at: start.addingTimeInterval(7_200)) == first)
+
+        // A custom interval counts from the page's first hour, so the page still opens on its first pick.
+        let paged = FromYourShelfSnapshot.Pool(filter: .all, picks: [first, second], firstHour: 5)
+        let pageStart = Date(timeIntervalSince1970: 5 * 3_600)
+        let sixHours: TimeInterval = 21_600
+        #expect(paged.pick(at: pageStart, every: sixHours) == first)
+        #expect(paged.pick(at: pageStart.addingTimeInterval(sixHours - 1), every: sixHours) == first)
+        #expect(paged.pick(at: pageStart.addingTimeInterval(sixHours), every: sixHours) == second)
+        #expect(paged.rotationDate(at: 1, every: sixHours) == pageStart.addingTimeInterval(sixHours))
     }
 
     @Test func libraryURLsRoundTrip() {

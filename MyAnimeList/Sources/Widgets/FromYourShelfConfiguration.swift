@@ -14,11 +14,13 @@
 
         @Parameter(title: "Category") var category: ShelfWidgetCategory?
         @Parameter(title: "Status", default: .all) var status: ShelfWidgetStatus
+        @Parameter(title: "Rotation", default: .hour) var rotation: ShelfWidgetRotation
 
         static var parameterSummary: some ParameterSummary {
             Summary {
                 \.$category
                 \.$status
+                \.$rotation
             }
         }
 
@@ -40,6 +42,36 @@
             .dropped: "Dropped",
             .favorites: "Favorites"
         ]
+    }
+
+    enum ShelfWidgetRotation: String, AppEnum {
+        case halfHour
+        case hour
+        case threeHours
+        case sixHours
+        case twelveHours
+        case day
+
+        static let typeDisplayRepresentation: TypeDisplayRepresentation = "Rotation"
+        static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
+            .halfHour: "Every 30 Minutes",
+            .hour: "Every Hour",
+            .threeHours: "Every 3 Hours",
+            .sixHours: "Every 6 Hours",
+            .twelveHours: "Every 12 Hours",
+            .day: "Every Day"
+        ]
+
+        var interval: TimeInterval {
+            switch self {
+            case .halfHour: 1_800
+            case .hour: 3_600
+            case .threeHours: 10_800
+            case .sixHours: 21_600
+            case .twelveHours: 43_200
+            case .day: 86_400
+            }
+        }
     }
 
     struct ShelfWidgetCategory: AppEntity {

@@ -198,10 +198,21 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
         // Persist the first failed attempt while this page is held, including across app launches.
         var rolloverRetryStartedAt: Date?
 
-        func pick(at date: Date) -> Pick? {
+        /// Rotation counts from the page's first hour, so a new page starts at its first pick.
+        func rotationIndex(at date: Date, every interval: TimeInterval) -> Int {
+            let start = Double(firstHour ?? 0) * FromYourShelfSnapshot.rotationInterval
+            return Int(floor((date.timeIntervalSince1970 - start) / interval))
+        }
+
+        func rotationDate(at index: Int, every interval: TimeInterval) -> Date {
+            let start = Double(firstHour ?? 0) * FromYourShelfSnapshot.rotationInterval
+            return Date(timeIntervalSince1970: start + Double(index) * interval)
+        }
+
+        func pick(at date: Date, every interval: TimeInterval = FromYourShelfSnapshot.rotationInterval) -> Pick? {
             guard !picks.isEmpty else { return nil }
-            let hour = FromYourShelfSnapshot.rotationHour(at: date)
-            return picks[FromYourShelfSnapshot.cyclicIndex(hour - (firstHour ?? 0), count: picks.count)]
+            let index = rotationIndex(at: date, every: interval)
+            return picks[FromYourShelfSnapshot.cyclicIndex(index, count: picks.count)]
         }
     }
 
