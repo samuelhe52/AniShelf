@@ -6,11 +6,61 @@
 //
 
 #if os(iOS)
-    import CryptoKit
     import DataProvider
     import OSLog
     import SwiftData
     import WidgetKit
+
+    /// Projects committed library data without passing models or their context between actors.
+    actor WidgetLibraryReader {
+        struct Input: Equatable, Sendable {
+            let revision: WidgetPublisher.LibraryRevision
+            let categories: [LibraryCategory]
+            let tracksProgress: Bool
+            let installed: Set<WidgetSnapshotKind>
+            let timeZone: TimeZone
+
+            @MainActor init(library: LibraryStore, installed: Set<WidgetSnapshotKind>) {
+                revision = .init(store: ObjectIdentifier(library), number: library.widgetDataRevision)
+                categories = library.categories
+                tracksProgress = library.tracksEpisodeProgress
+                self.installed = installed
+                timeZone = .current
+            }
+        }
+
+        struct Output: Sendable {
+            let watching: ContinueWatchingSnapshot
+            let sources: Set<TMDbImage>
+            let shelf: ShelfWidgetProjection
+        }
+
+        private var cached: (Input, Output)?
+
+        func read(_ input: Input, from container: ModelContainer) throws -> Output {
+            try Task.checkCancellation()
+            if let cached, cached.0 == input { return cached.1 }
+            cached = nil
+            let context = ModelContext(container)
+            context.autosaveEnabled = false
+            let entries = try LibraryRepository.visibleLibraryEntries(in: context)
+            let visible = Dictionary(grouping: entries, by: \.libraryIdentity).values.compactMap {
+                AnimeEntryDuplicateResolver.preferredEntry(from: $0)
+            }
+            try Task.checkCancellation()
+            let (watching, sources) = LibraryWidgetPublisher.continueWatching(
+                from: visible, tracksProgress: input.tracksProgress,
+                includesArtwork: input.installed.contains(.continueWatching)
+            )
+            let shelf = ShelfWidgetProjection(
+                entries: visible, categories: input.categories, releaseTimeZone: input.timeZone,
+                includesDetails: input.installed.contains(.fromYourShelf)
+            )
+            let result = Output(watching: watching, sources: sources, shelf: shelf)
+            if !input.installed.isEmpty { cached = (input, result) }
+            return result
+        }
+    }
 
     @MainActor
     final class LibraryWidgetPublisher {
@@ -27,7 +77,7 @@
         private let snapshotFiles: () -> WidgetSnapshotFiles?
         private let currentInstallations: () async throws -> WidgetInstallations
         private weak var library: LibraryStore?
-        private var installedKinds = Set<WidgetSnapshotKind>()
+        private let reader = WidgetLibraryReader()
         private var task: Task<Void, Never>?
         private var isForeground = false
 
@@ -49,7 +99,6 @@
                 guard self.library === library else { return }
                 isForeground = false
                 task?.cancel()
-                installedKinds = []
                 self.library = nil
             case .inactive:
                 isForeground = false
@@ -61,13 +110,8 @@
         }
 
         func libraryDidChange(_ library: LibraryStore) {
-            guard isForeground, self.library === library, !installedKinds.isEmpty else { return }
+            guard isForeground, self.library === library else { return }
             schedulePublish(library: library, debounce: true)
-        }
-
-        func progressTrackingDidChange(_ library: LibraryStore) {
-            guard installedKinds.contains(.continueWatching) else { return }
-            libraryDidChange(library)
         }
 
         func publishAfterSync(_ library: LibraryStore, allowsForeground: Bool = false) async {
@@ -90,60 +134,43 @@
             guard let installations = try? await currentInstallations(), !Task.isCancelled else {
                 return
             }
-            let libraryKinds = installations.kinds.intersection([.continueWatching, .fromYourShelf])
-            installedKinds = libraryKinds
+            let libraryKinds = Set(installations.kinds.map(\.snapshotKind)).intersection([
+                .continueWatching, .fromYourShelf
+            ])
             let files = snapshotFiles()
             await publisher.updateInstallations(installations, files: files)
-            guard !Task.isCancelled, !libraryKinds.isEmpty, let files else { return }
+            guard !Task.isCancelled, let files else { return }
 
-            let storeID = ObjectIdentifier(library)
-            if onlyIfUnpublished {
-                // A cancelled sync may have committed the import in an earlier pass.
-                let revision = WidgetPublisher.LibraryRevision(store: storeID, number: library.widgetDataRevision)
-                guard await publisher.hasUnpublishedLibraryRevision(revision), !Task.isCancelled else { return }
+            let container = library.dataProvider.sharedModelContainer
+            let input = WidgetLibraryReader.Input(library: library, installed: libraryKinds)
+            // Keep a small first-install snapshot. Without readers there is no artwork to retry.
+            let dataOnly = onlyIfUnpublished || libraryKinds.isEmpty
+            if dataOnly {
+                guard await publisher.hasUnpublishedLibraryRevision(input.revision, files: files), !Task.isCancelled
+                else { return }
             }
-            let revision = WidgetPublisher.LibraryRevision(store: storeID, number: library.widgetDataRevision)
             do {
-                // A background context can save changes to an already-registered entry or child.
-                // Project from committed state, including changes to progress made by sync.
-                let context = ModelContext(library.dataProvider.sharedModelContainer)
-                context.autosaveEnabled = false
-                let entries = try library.repository.visibleLibraryEntries(in: context)
-                let visible = Dictionary(grouping: entries, by: \.libraryIdentity).values.compactMap {
-                    AnimeEntryDuplicateResolver.preferredEntry(from: $0)
-                }
-
-                var snapshots = WidgetSnapshots()
-                var artwork = Set<TMDbImage>()
-                // A queued foreground save can reach this point after the scene resigned.
+                let projection = try await reader.read(input, from: container)
+                guard !Task.isCancelled, input == WidgetLibraryReader.Input(library: library, installed: libraryKinds)
+                else { return }
                 let canPrepareArtwork = preparesArtwork && isForeground
-                if libraryKinds.contains(.continueWatching) {
-                    let (snapshot, sources) = Self.continueWatching(
-                        from: visible, tracksProgress: library.tracksEpisodeProgress
-                    )
-                    snapshots.continueWatching = snapshot
-                    if canPrepareArtwork { artwork.formUnion(sources) }
-                }
-                let shelf: ShelfWidgetProjection? =
-                    if libraryKinds.contains(.fromYourShelf) {
-                        ShelfWidgetProjection(entries: visible, categories: library.categories)
-                    } else {
-                        nil
-                    }
                 await publisher.publish(
-                    snapshots, sources: artwork, files: files,
+                    .init(continueWatching: projection.watching), sources: canPrepareArtwork ? projection.sources : [],
+                    files: files,
                     library: .init(
-                        revision: revision, shelf: shelf, preparesArtwork: canPrepareArtwork,
-                        onlyIfUnpublished: onlyIfUnpublished
+                        revision: input.revision, shelf: projection.shelf, preparesArtwork: canPrepareArtwork,
+                        onlyIfUnpublished: dataOnly
                     )
                 )
+            } catch is CancellationError {
+                return
             } catch {
                 logger.error("Could not read library for widgets: \(error, privacy: .public)")
             }
         }
 
-        static func continueWatching(
-            from entries: [AnimeEntry], tracksProgress: Bool
+        nonisolated static func continueWatching(
+            from entries: [AnimeEntry], tracksProgress: Bool, includesArtwork: Bool = true
         ) -> (ContinueWatchingSnapshot, Set<TMDbImage>) {
             let watching = entries.filter { $0.watchStatus == .watching }.sorted {
                 let left = $0.trackingUpdatedAt ?? .distantPast
@@ -154,26 +181,29 @@
             }
             var sources: Set<TMDbImage> = []
             let rows = watching.prefix(6).enumerated().map { index, entry in
-                let source = entry.posterImage(.posterThumbnail)
+                let source = includesArtwork ? entry.posterImage(.posterThumbnail) : nil
+                let backdrop = includesArtwork && index == 0 ? entry.backdropImage : nil
                 if let source { sources.insert(source) }
+                if let backdrop { sources.insert(backdrop) }
                 return ContinueWatchingSnapshot.Row(
                     id: entry.libraryIdentity.rawID,
                     title: entry.displayName,
                     seasonNumber: entry.seasonNumber,
                     progress: tracksProgress ? progress(for: entry) : nil,
                     thumbnail: source.map { WidgetPosterSize.thumbnail.filename(for: $0.url) },
-                    poster: index == 0 ? source.map { WidgetPosterSize.poster.filename(for: $0.url) } : nil
+                    poster: index == 0 ? source.map { WidgetPosterSize.poster.filename(for: $0.url) } : nil,
+                    backdrop: backdrop.map { WidgetPosterSize.backdrop.filename(for: $0.url) }
                 )
             }
             return (ContinueWatchingSnapshot(rows: rows), sources)
         }
 
-        private static func currentProgress(for entry: AnimeEntry) -> AnimeEntryEpisodeProgressSummary? {
+        private nonisolated static func currentProgress(for entry: AnimeEntry) -> AnimeEntryEpisodeProgressSummary? {
             entry.latestEpisodeProgressSummary
                 ?? entry.episodeProgressSeasonOptions.first.map { entry.episodeProgressSummary(forSeason: $0) }
         }
 
-        private static func progress(for entry: AnimeEntry) -> ContinueWatchingSnapshot.Progress? {
+        private nonisolated static func progress(for entry: AnimeEntry) -> ContinueWatchingSnapshot.Progress? {
             guard let latest = currentProgress(for: entry) else { return nil }
             return .init(
                 seasonNumber: entry.seasonNumber == nil ? latest.seasonNumber : nil,
@@ -183,7 +213,9 @@
             )
         }
 
-        private static func unwatchedAirDays(for entry: AnimeEntry, progress: AnimeEntryEpisodeProgressSummary)
+        private nonisolated static func unwatchedAirDays(
+            for entry: AnimeEntry, progress: AnimeEntryEpisodeProgressSummary
+        )
             -> [DateComponents]?
         {
             guard let total = progress.episodeCount, progress.watchedThroughEpisode < total else { return nil }
@@ -213,96 +245,78 @@
 
     struct ShelfWidgetProjection: Sendable {
         private struct Candidate: Sendable {
-            let rank: Data
             let pick: FromYourShelfSnapshot.Pick
             let posterPath: String?
+            let backdropPath: String?
         }
 
         private let categories: [FromYourShelfSnapshot.Category]
-        private let ranked: [Candidate]
+        private let candidates: [Candidate]
 
-        @MainActor
-        init(entries: [AnimeEntry], categories: [LibraryCategory], releaseTimeZone: TimeZone = .autoupdatingCurrent) {
+        init(
+            entries: [AnimeEntry], categories: [LibraryCategory],
+            releaseTimeZone: TimeZone = .autoupdatingCurrent,
+            appLocalization: String = Bundle.main.preferredLocalizations.first ?? "en",
+            includesDetails: Bool = true
+        ) {
             let categoryIDs = Set(categories.map(\.id))
+            let languageCode = Locale.Language(identifier: appLocalization).languageCode?.identifier
+            let translationKey = languageCode.flatMap(Language.init(rawValue:))?.rawValueWithRegion ?? appLocalization
             // TMDb decodes date-only metadata at Gregorian midnight in the current time zone.
             var releaseCalendar = Calendar(identifier: .gregorian)
             releaseCalendar.timeZone = releaseTimeZone
             self.categories = categories.map { .init(id: $0.id, name: $0.name) }
-            ranked = entries.map { entry in
+            // The extension shuffles indices. Keep the input stable across fetches and saves.
+            candidates = entries.map { entry in
                 let id = entry.libraryIdentity.rawID
+                let memorable = entry.favorite || entry.entryScore?.value == 5
                 let pick = FromYourShelfSnapshot.Pick(
                     id: id, title: entry.displayName, seasonNumber: entry.seasonNumber,
                     status: Self.shelfStatus(entry.watchStatus),
                     favorite: entry.favorite, categoryIDs: categoryIDs.intersection(entry.categoryIDs).sorted(),
-                    releaseYear: entry.onAirDate.map { releaseCalendar.component(.year, from: $0) }
+                    releaseYear: entry.onAirDate.map { releaseCalendar.component(.year, from: $0) },
+                    synopsis: includesDetails
+                        ? Self.synopsis(from: entry.overviewTranslations[translationKey])
+                            ?? Self.synopsis(from: entry.overview) : nil,
+                    isMovie: entry.type == .movie,
+                    dateStarted: memorable ? entry.dateStarted : nil,
+                    dateFinished: memorable ? entry.dateFinished : nil
                 )
-                return Candidate(rank: Self.rank(id), pick: pick, posterPath: entry.selectedPosterPath)
-            }.sorted { $0.rank.lexicographicallyPrecedes($1.rank) }
+                return Candidate(
+                    pick: pick, posterPath: includesDetails ? entry.selectedPosterPath : nil,
+                    backdropPath: includesDetails ? entry.backdropPath : nil)
+            }.sorted { $0.pick.id < $1.pick.id }
+        }
+
+        private static func synopsis(from overview: String?) -> String? {
+            guard let text = overview?.split(whereSeparator: \.isWhitespace).joined(separator: " "), !text.isEmpty
+            else { return nil }
+            let limit = 400
+            let prefix = text.prefix(limit)
+            guard prefix.endIndex < text.endIndex else { return text }
+            return prefix.dropLast().trimmingCharacters(in: .whitespaces) + "…"
         }
 
         func snapshot(
-            filters: Set<ShelfWidgetFilter>, previous: FromYourShelfSnapshot?, now: Date, preparesArtwork: Bool
+            filters: Set<ShelfWidgetFilter>, rotationStart: Date, preparesArtwork: Bool
         ) -> (FromYourShelfSnapshot, Set<TMDbImage>) {
-            let hour = FromYourShelfSnapshot.rotationHour(at: now)
-            let pageSize = FromYourShelfSnapshot.poolLimit
-            let previousPools = previous?.pools ?? []
-            let ordered = filters.sorted {
-                if $0.categoryID != $1.categoryID { return ($0.categoryID ?? "") < ($1.categoryID ?? "") }
-                return $0.status.rawValue < $1.status.rawValue
-            }
             var sources: Set<TMDbImage> = []
-            let pools = ordered.map { filter in
-                let matches = ranked.filter { filter.includes($0.pick) }
-                let previousPool = previousPools.first { $0.filter == filter }
-                var start = 0
-                var firstHour: Int?
-                var pageStartID: String?
-                if matches.count > pageSize {
-                    // Use the actual last page, even if the app missed several daily rotations.
-                    firstHour = previousPool?.firstHour ?? hour
-                    pageStartID = previousPool?.pageStartID ?? previousPool?.picks.first?.id
-                    if let cursor = pageStartID {
-                        let rank = Self.rank(cursor)
-                        start = matches.firstIndex { !$0.rank.lexicographicallyPrecedes(rank) } ?? 0
-                    }
-                    if preparesArtwork, let previousHour = previousPool?.firstHour, hour - previousHour >= pageSize {
-                        start = (start + pageSize) % matches.count
-                        firstHour = hour
-                        pageStartID = matches[start].pick.id
-                    }
-                    pageStartID = pageStartID ?? matches[start].pick.id
+            let all = filters.contains(.all)
+            let picks = candidates.map { item in
+                var pick = item.pick
+                // Keep metadata for immediate filter edits, but only export art for installed selections.
+                guard all || filters.contains(where: { $0.includes(pick) }) else { return pick }
+                if let source = TMDbImage(path: item.backdropPath, variant: .backdrop) {
+                    if preparesArtwork { sources.insert(source) }
+                    pick.backdrop = WidgetPosterSize.backdrop.filename(for: source.url)
                 }
-                let window = (0..<min(matches.count, pageSize)).map { matches[(start + $0) % matches.count] }
-                let page: [Candidate]
-                if !preparesArtwork, let previousPool, firstHour != nil {
-                    // Keep still-matching titles and refill only seats vacated by library changes.
-                    let matchesByID = Dictionary(uniqueKeysWithValues: matches.map { ($0.pick.id, $0) })
-                    let retained = previousPool.picks.compactMap { matchesByID[$0.id] }
-                    let retainedIDs = Set(retained.map(\.pick.id))
-                    page =
-                        retained + window.filter { !retainedIDs.contains($0.pick.id) }.prefix(pageSize - retained.count)
-                } else {
-                    page = window
+                if let source = TMDbImage(path: item.posterPath, variant: .posterThumbnail) {
+                    if preparesArtwork { sources.insert(source) }
+                    pick.poster = WidgetPosterSize.poster.filename(for: source.url)
                 }
-                let picks = page.map { item in
-                    var pick = item.pick
-                    if let source = TMDbImage(path: item.posterPath, variant: .posterThumbnail) {
-                        if preparesArtwork { sources.insert(source) }
-                        pick.poster = WidgetPosterSize.poster.filename(for: source.url)
-                    }
-                    return pick
-                }
-                return FromYourShelfSnapshot.Pool(
-                    filter: filter, picks: picks, firstHour: firstHour, pageStartID: pageStartID,
-                    rolloverRetryStartedAt: firstHour == previousPool?.firstHour
-                        ? previousPool?.rolloverRetryStartedAt : nil
-                )
+                return pick
             }
-            return (FromYourShelfSnapshot(categories: categories, pools: pools), sources)
-        }
-
-        private static func rank(_ id: String) -> Data {
-            Data(SHA256.hash(data: Data(id.utf8)))
+            return (FromYourShelfSnapshot(categories: categories, picks: picks, rotationStart: rotationStart), sources)
         }
 
         private static func shelfStatus(_ status: AnimeEntry.WatchStatus) -> ShelfWidgetStatus {

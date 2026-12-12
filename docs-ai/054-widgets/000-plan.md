@@ -58,8 +58,11 @@ Slices, each its own PR, merged before the next starts:
 - The app stores raw values (dates, numbers, titles in the library's display language),
   not formatted strings. The widget formats dates when it draws, so text such as
   "in 2 hours" stays current.
-- The writer only writes when the encoded payload changed, and reloads only the widget
-  kinds whose data changed (`reloadTimelines(ofKind:)`).
+- Keep library metadata available before installation. Include schedule metadata when
+  Timeline produces it. New image work and widget-driven schedule requests require
+  installed readers.
+- The writer only writes when the encoded payload changes. If installation discovery
+  finishes after a write, notify the newly discovered readers of that change too.
 
 ### Images
 
@@ -68,17 +71,19 @@ Slices, each its own PR, merged before the next starts:
   download otherwise). Output: downsampled to the size the widget draws (thumbnail about
   240 px long edge, single-item poster about 540 px), encoded compactly (HEIC or JPEG at
   about 0.7), stored in the App Group under a stable hash of the source URL.
-- After each publish, the writer deletes every image no current snapshot references, and
-  holds the folder under a hard cap of 5 MB. Measured on 2026-12-06: a 360×540 poster
+- The writer deletes images no current snapshot references. The 5 MB budget covers
+  schedule and progress widgets; shelf artwork scales with the installed selections
+  ([010](010-full-shelf.md)). Measured on 2026-12-06: a 360×540 poster
   re-encoded as HEIC is 33–55 KB; a 160×240 JPEG is 17–24 KB.
 
 ### Up Next freshness (no background refresh)
 
 - The timeline's data stays in `AiringTimelineStore` and its disk cache (052.002). The
-  app publishes Up Next whenever the store's content changes, whether the Timeline page
-  or the widget refresh caused it.
+  app publishes Up Next whenever the store produces usable content, whether the Timeline
+  page or the widget refresh caused it. On activation publish cached data immediately
+  after discovering an installed schedule widget. Debounce later query edits only.
 - Widget-gated foreground refresh (Samuel's choice): when the app becomes active and
-  `WidgetCenter` reports an installed Up Next widget, the app opens the store with the
+  `WidgetCenter` reports Up Next or Week Ahead installed, the app opens the store with the
   library's query without showing the page. The store's existing freshness rules apply
   (12 hours for records with an upcoming date, 7 days otherwise). TVMaze times load for
   today through the next 7 days, as if those days were in view. Without an installed
@@ -101,12 +106,16 @@ Slices, each its own PR, merged before the next starts:
     ("Tonight 23:00", weekday and time, or the date for an expected row) with a relative
     countdown when less than a day away.
   - Medium: the next three rows, with a time column as in Timeline.
-  - Large: about six rows grouped under day headers (Today, Tomorrow, weekday).
+  - Large: up to six rows with dates in the time column and rules between days.
+- Week Ahead (medium) and the circular Up Next accessory share daily counts taken
+  before the 40-row limit. A covered day can show zero until midnight. Missing or
+  expired coverage shows a dash. Both widgets open Timeline.
 - Empty states: no tracked airing shows; nothing in the known range; no data yet.
 
 ### Rendering
 
-- Text never sits on top of an image; the widget uses the system container background.
+- Full-color artwork can carry labels over a scrim. Give prose a softer background.
+  In tinted and clear modes keep text separate from the image.
 - Images use `widgetAccentedRenderingMode(.accentedDesaturated)` (Samuel's default, to
   be judged on device), so tinted and clear-glass Home Screens recolor them with the
   rest of the widget.
@@ -135,11 +144,10 @@ Slices, each its own PR, merged before the next starts:
 - Continue Watching: watching entries by latest `trackingUpdatedAt`, with progress
   ("EP 8 / 12"). It shows a "behind" count only where stored episode air dates make it
   certain. Small one show, medium three, large six; Lock Screen rectangular one.
-- From Your Shelf: `AppIntentConfiguration` with a category (the app's term) and a
-  status filter (all, plan to watch, watching, watched, dropped, favorites). The app
-  picks about 24 titles for each installed configuration (read through `WidgetCenter`),
-  plus a default pool for configurations it has not seen yet, and prepares their images.
-  A new pick every hour. Tap opens the entry.
+- From Your Shelf and Three Picks share the full library index and export artwork for
+  the union of their selections. Each widget filters by category, watch status, entry
+  type and favorites. Rotation is hourly by default. Each title opens its own entry.
+  From Your Shelf can show watch anniversaries ([010](010-full-shelf.md)).
 - Published on library save, debounced, only when the widgets' payload changed. This
   includes saves applied by sync.
 
@@ -167,14 +175,14 @@ category and status filter).
 
 | Choice | Reason and alternative |
 | --- | --- |
-| Snapshot, not the SwiftData store in the App Group | Samuel's choice after review. Moving the store needs a crash-safe one-way migration, breaks downgrades, risks 0xdead10cc on background writes, lets a new widget meet an unmigrated store after updates, and still leaves the airing rows and images as snapshots. Text data is small (well under 100 KB); images dominate either way. |
+| Snapshot, not the SwiftData store in the App Group | Samuel's choice after review. Moving the store needs a crash-safe one-way migration, breaks downgrades, risks 0xdead10cc on background writes, lets a new widget meet an unmigrated store after updates, and still leaves the airing rows and images as snapshots. Text data scales with the library. Images dominate storage. |
 | Widget-gated foreground refresh, no background refresh | Without it Up Next updates only when Timeline opens. Background refresh was ruled out. |
 | Timeline built from airtimes | The widget stays correct between app launches; the fork's 30-minute single entry left aired episodes on screen. |
 | Images produced by the app, budgeted and swept | The extension stays offline and within memory; disk stays small. The fork cached 48 full-size images. |
 | Episodes leave at airtime | Samuel's choice. Keeping today's aired episodes would pair with a mark-watched action later. |
 | Same shows as Timeline, no widget setting | Samuel's choice; one rule for both surfaces. |
 | `accentedDesaturated` images | Samuel's default; judged on device. Full color was the alternative. |
-| Pre-picked pools for the random widget | The widget never needs the whole library. |
+| Full shelf export | Replaces daily pages, which skipped or repeated titles at different rotation speeds. |
 | Tap switches to Timeline and opens the card | Episode cards belong to the Timeline style on iOS (052.006). The fallback is the entry detail. |
 | Mac, iPad Week, pinned show deferred | This run verifies on the iPhone simulator only; pinned show needs 019. |
 
@@ -192,3 +200,11 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-07: slice 4 landed (follow-ups, +1, Timeline control); its follow-ups move into slice 5 — see [005-interactions.md](005-interactions.md)
 - Updated 2026-12-07: slice 5 landed (design review and refinement, slice 4's carry-overs); action log written — see [006-design.md](006-design.md) and [001-action.md](001-action.md)
 - Updated 2026-12-07: "+1" removed from Continue Watching (Open Timeline control kept); cancelled-sync failure record fixed — see [007-remove-plus-one.md](007-remove-plus-one.md)
+- Updated 2026-12-12: artwork and rotation for single-entry widgets — see [008-single-entry-polish.md](008-single-entry-polish.md)
+- Updated 2026-12-12: list and synopsis changes, Week Ahead and Three Picks — see [009-week-and-picks.md](009-week-and-picks.md)
+- Updated 2026-12-12: replaced the shelf pages and shared image cap, separated Three Picks and added memories and subject-aware crops — see [010-full-shelf.md](010-full-shelf.md)
+- Updated 2026-12-12: preserve groups in each widget frame and isolate synchronous Vision requests — see [011-artwork-framing.md](011-artwork-framing.md)
+- Updated 2026-12-12: score visible artwork windows while preserving groups and allowing for bottom captions — see [012-attention-windows.md](012-attention-windows.md)
+- Updated 2026-12-12: share schedule coverage with the circular accessory and limit decoded artwork retention during shelf export — see [013-counts-and-cache.md](013-counts-and-cache.md)
+- Updated 2026-12-12: prepare library metadata off the main actor, retain it before installation and publish cached schedules on short visits — see [014-first-install.md](014-first-install.md)
+- Updated 2026-12-13: retain cached rows and require fresh schedules for widget counts — see [015-schedule-freshness.md](015-schedule-freshness.md)

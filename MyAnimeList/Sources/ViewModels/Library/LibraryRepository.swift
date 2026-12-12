@@ -27,9 +27,11 @@ final class LibraryRepository {
     }
 
     func visibleLibraryEntries(in context: ModelContext? = nil) throws -> [AnimeEntry] {
-        let predicate = #Predicate<AnimeEntry> { $0.onDisplay }
-        if let context { return try context.fetch(FetchDescriptor(predicate: predicate)) }
-        return try dataProvider.getAllModels(ofType: AnimeEntry.self, predicate: predicate)
+        try Self.visibleLibraryEntries(in: context ?? dataProvider.sharedModelContainer.mainContext)
+    }
+
+    nonisolated static func visibleLibraryEntries(in context: ModelContext) throws -> [AnimeEntry] {
+        try context.fetch(FetchDescriptor(predicate: #Predicate<AnimeEntry> { $0.onDisplay }))
     }
 
     func newEntry(_ entry: AnimeEntry) throws {

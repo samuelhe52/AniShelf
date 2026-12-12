@@ -11,9 +11,11 @@ import WidgetKit
 @main
 struct AniShelfWidgetBundle: WidgetBundle {
     var body: some Widget {
+        FromYourShelfWidget()
+        ThreePicksWidget()
+        WeekAheadWidget()
         UpNextWidget()
         ContinueWatchingWidget()
-        FromYourShelfWidget()
         OpenTimelineControl()
     }
 }
@@ -40,6 +42,7 @@ struct ContinueWatchingWidget: Widget {
         .configurationDisplayName("Continue Watching")
         .description("See your progress on the shows you’re watching.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -110,74 +113,86 @@ struct FromYourShelfWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(
             kind: FromYourShelfSnapshot.kind.rawValue,
-            intent: FromYourShelfConfiguration.self, provider: FromYourShelfProvider()
+            intent: FromYourShelfConfiguration.self, provider: FromYourShelfProvider<FromYourShelfConfiguration>()
         ) { entry in
-            FromYourShelfView(entry: entry)
+            FromYourShelfView(entry: entry, title: "From Your Shelf")
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("From Your Shelf")
-        .description("Rediscover a show or movie from your library every hour.")
+        .description("Rediscover a show or movie from your library.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+struct ThreePicksWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(
+            kind: WidgetSnapshotKind.threePicks.rawValue,
+            intent: ThreePicksConfiguration.self, provider: FromYourShelfProvider<ThreePicksConfiguration>()
+        ) { entry in
+            FromYourShelfView(entry: entry, title: "Three Picks")
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Three Picks")
+        .description("Rediscover three shows or movies from your library.")
+        .supportedFamilies([.systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
 struct FromYourShelfEntry: TimelineEntry {
     let date: Date
-    let pool: FromYourShelfSnapshot.Pool?
+    let selection: ShelfSelection?
     var presentation: WidgetEntryPresentation = .live
-
-    var pick: FromYourShelfSnapshot.Pick? { pool?.pick(at: date) }
 }
 
-fileprivate struct FromYourShelfProvider: AppIntentTimelineProvider {
+fileprivate struct FromYourShelfProvider<Intent: ShelfWidgetConfiguration>: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> FromYourShelfEntry {
-        FromYourShelfEntry(date: .now, pool: sample, presentation: .placeholder)
+        FromYourShelfEntry(date: .now, selection: sample, presentation: .placeholder)
     }
 
-    func snapshot(for configuration: FromYourShelfConfiguration, in context: Context) async -> FromYourShelfEntry {
-        let snapshot = self.snapshot
-        return FromYourShelfEntry(
-            date: .now,
-            pool: snapshot?.pool(for: configuration.filter) ?? (snapshot == nil && context.isPreview ? sample : nil),
-            presentation: context.isPreview ? .preview : .live
-        )
-    }
-
-    func timeline(for configuration: FromYourShelfConfiguration, in context: Context) async -> Timeline<
-        FromYourShelfEntry
-    > {
+    func snapshot(for configuration: Intent, in context: Context) async -> FromYourShelfEntry {
         let now = Date.now
-        let pool = snapshot?.pool(for: configuration.filter)
-        let current = FromYourShelfEntry(date: now, pool: pool)
-        guard let pool, pool.picks.count > 1 else {
-            return Timeline(entries: [current], policy: .never)
+        if context.isPreview { return FromYourShelfEntry(date: now, selection: sample, presentation: .preview) }
+        var shelf = shelf(for: configuration)
+        return FromYourShelfEntry(date: now, selection: shelf?.selection(at: now))
+    }
+
+    func timeline(for configuration: Intent, in context: Context) async -> Timeline<FromYourShelfEntry> {
+        let now = Date.now
+        guard var shelf = shelf(for: configuration) else {
+            return Timeline(entries: [FromYourShelfEntry(date: now, selection: nil)], policy: .never)
         }
 
-        let interval = FromYourShelfSnapshot.rotationInterval
-        let hour = floor(now.timeIntervalSince1970 / interval)
-        let upcoming = (1..<24).map { offset in
-            FromYourShelfEntry(date: Date(timeIntervalSince1970: (hour + Double(offset)) * interval), pool: pool)
+        var entries = [FromYourShelfEntry(date: now, selection: shelf.selection(at: now))]
+        guard shelf.rotates else { return Timeline(entries: entries, policy: .never) }
+
+        let horizon = now.addingTimeInterval(86_400)
+        var date = shelf.nextDate(after: now)
+        while date < horizon && entries.count < 24 {
+            entries.append(FromYourShelfEntry(date: date, selection: shelf.selection(at: date)))
+            date = shelf.nextDate(after: date)
         }
-        return Timeline(
-            entries: [current] + upcoming,
-            policy: .after(Date(timeIntervalSince1970: (hour + 24) * interval))
+        return Timeline(entries: entries, policy: .after(date))
+    }
+
+    private func shelf(for configuration: Intent) -> ShelfRotation? {
+        guard let snapshot = WidgetSnapshotFiles.shared.flatMap(FromYourShelfSnapshot.read) else { return nil }
+        return ShelfRotation(
+            picks: snapshot.picks(for: configuration.filter), interval: configuration.rotation.interval,
+            threePicks: Intent.threePicks, showMemories: configuration.showMemories, start: snapshot.rotationStart
         )
     }
 
-    private var snapshot: FromYourShelfSnapshot? {
-        WidgetSnapshotFiles.shared.flatMap(FromYourShelfSnapshot.read)
-    }
-
-    private var sample: FromYourShelfSnapshot.Pool {
-        let artwork = WidgetSampleArtwork.lighthouse
-        return .init(
-            filter: .all,
-            picks: [
-                .init(
-                    id: artwork.rawValue, title: artwork.title, status: .watched, favorite: false,
-                    categoryIDs: [], poster: artwork.rawValue
-                )
-            ]
-        )
+    private var sample: ShelfSelection {
+        let scenes = Intent.threePicks ? WidgetSampleArtwork.allCases : [.lighthouse]
+        let picks = scenes.map { artwork in
+            FromYourShelfSnapshot.Pick(
+                id: artwork.rawValue, title: artwork.title, status: .watched, favorite: false,
+                categoryIDs: [], poster: artwork.rawValue
+            )
+        }
+        return ShelfSelection(picks: picks, memory: nil)
     }
 }

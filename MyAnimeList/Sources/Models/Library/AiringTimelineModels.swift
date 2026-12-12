@@ -318,6 +318,8 @@ struct AiringTimelineContent: Equatable {
     let days: [AiringTimelineDay]
     /// Every day from the first season start (at most `backDays` back) to the last known episode.
     let stripDays: [Date]
+    /// Cached rows can still appear while widget counts wait for fresh records for every show.
+    var hasCompleteSchedule = true
 
     static func empty(today: Date) -> Self {
         Self(today: today, days: [], stripDays: [])
@@ -346,8 +348,16 @@ enum AiringTimelineBuilder {
         pendingTVMaze: Set<Int> = []
     ) -> AiringTimelineContent {
         var rows: [AiringTimelineRow] = []
+        var hasCompleteSchedule = true
+        let today = query.calendarToday
         for (seriesID, entries) in query.entriesBySeries {
-            guard let record = records[seriesID] else { continue }
+            guard let record = records[seriesID] else {
+                hasCompleteSchedule = false
+                continue
+            }
+            if record.tmdbNeedsRefetch(now: now, today: today) {
+                hasCompleteSchedule = false
+            }
             rows += self.rows(for: record, entries: entries, query: query, now: now).map { row in
                 var row = row
                 row.isTimePending = pendingTVMaze.contains(seriesID) && row.kind.exactTime == nil
@@ -378,9 +388,13 @@ enum AiringTimelineBuilder {
         var day = first
         while day <= last {
             stripDays.append(day)
-            day = calendar.date(byAdding: .day, value: 1, to: day)!
+            // A day starting at 01:00 after a skipped midnight can still end at midnight.
+            guard let next = calendar.dateInterval(of: .day, for: day)?.end, next > day else { break }
+            day = next
         }
-        return AiringTimelineContent(today: query.today, days: days, stripDays: stripDays)
+        return AiringTimelineContent(
+            today: query.today, days: days, stripDays: stripDays, hasCompleteSchedule: hasCompleteSchedule
+        )
     }
 
     static func rows(

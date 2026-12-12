@@ -7,384 +7,266 @@
 
 import DataProvider
 import Foundation
+import Kingfisher
+import SwiftData
 import Synchronization
 import Testing
 
 @testable import MyAnimeList
 
 struct LibraryWidgetTests {
-    @Test func removingAnUninstalledKindReclaimsBudgetAndKeepsSharedImages() throws {
+    @Test func backdropReferencesRoundTripAndMissingBackdropsLeavePosterFallbacks() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let files = WidgetSnapshotFiles(directory: directory)
-        let writer = WidgetSnapshotWriter(files: files, imageBudget: 12, imageCharge: { _ in 6 })
-        let now = Date.now
-        let episode = UpNextWidgetRow(
+        let writer = WidgetSnapshotWriter(files: files)
+        let row = UpNextWidgetRow(
             episode: .init(entryID: "series:1", seriesID: 1, seasonNumber: 1, episodeNumber: 1),
-            title: "One", episodeTitle: nil, day: .init(), airtime: now, thumbnail: "a.jpg", poster: nil
+            title: "One", episodeTitle: nil, day: .init(), airtime: nil, poster: "poster.jpg", backdrop: "backdrop.jpg"
         )
-        let watching = ContinueWatchingSnapshot(rows: [
-            .init(id: "series:1", title: "One", thumbnail: "a.jpg", poster: "b.jpg")
-        ])
-        let shelf = FromYourShelfSnapshot(
-            categories: [],
-            pools: [
-                .init(filter: .all, picks: [pick("two", poster: "c.jpg")])
-            ])
-        let image = Data(repeating: 0, count: 6)
+        let watching = ContinueWatchingSnapshot.Row(
+            id: "series:1", title: "One", poster: "poster.jpg", backdrop: "backdrop.jpg"
+        )
+        var shelfPick = pick("series:1", poster: "poster.jpg")
+        shelfPick.backdrop = "backdrop.jpg"
+        shelfPick.synopsis = "A short overview."
+        let snapshots = WidgetSnapshots(
+            upNext: .init(hasTrackedShows: true, rows: [row]),
+            continueWatching: .init(rows: [watching]),
+            shelf: .init(categories: [], picks: [shelfPick])
+        )
+        let images = ["poster.jpg": Data([1]), "backdrop.jpg": Data([2])]
 
-        let upNext = UpNextWidgetSnapshot(hasTrackedShows: true, rows: [episode])
-        _ = try publish(
-            .init(upNext: upNext, continueWatching: watching), using: writer,
-            images: [
-                "a.jpg": image, "b.jpg": image
-            ])
-        #expect(try publish(.init(shelf: shelf), using: writer, images: ["c.jpg": image]) == [.fromYourShelf])
-        #expect(try publish(.init(shelf: shelf), using: writer, images: ["c.jpg": image]).isEmpty)
-        #expect(FromYourShelfSnapshot.read(from: files)?.pool(for: .all)?.picks.first?.poster == nil)
+        let plan = try writer.plan(snapshots, availableArtwork: Set(images.keys))
+        #expect(plan.artworkToPrepare == ["poster.jpg": .poster, "backdrop.jpg": .backdrop])
+        try writer.write(plan, images: images)
+        #expect(UpNextWidgetSnapshot.read(from: files)?.rows == [row])
+        #expect(ContinueWatchingSnapshot.read(from: files)?.rows == [watching])
+        shelfPick.poster = nil
+        #expect(FromYourShelfSnapshot.read(from: files)?.picks == [shelfPick])
 
-        try writer.removeSnapshots(except: [.upNext, .fromYourShelf])
-        #expect(!FileManager.default.fileExists(atPath: files.snapshot(.continueWatching).path))
-        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == ["a.jpg"])
-        #expect(try publish(.init(shelf: shelf), using: writer, images: ["c.jpg": image]) == [.fromYourShelf])
-        #expect(FromYourShelfSnapshot.read(from: files)?.pool(for: .all)?.picks.first?.poster == "c.jpg")
-        #expect(UpNextWidgetSnapshot.read(from: files)?.rows == [episode])
-        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == ["a.jpg", "c.jpg"])
+        try FileManager.default.removeItem(at: files.image("backdrop.jpg"))
+        try writer.write(writer.plan(snapshots))
+        let fallback = WidgetSnapshots(reading: files)
+        #expect(fallback.imageFilenames == ["poster.jpg"])
+        #expect(fallback.upNext?.rows.first?.backdrop == nil)
+        #expect(fallback.continueWatching?.rows.first?.backdrop == nil)
+        #expect(fallback.shelf?.picks.first?.backdrop == nil)
+        #expect(fallback.shelf?.picks.first?.poster == "poster.jpg")
+        #expect(fallback.shelf?.picks.first?.synopsis == shelfPick.synopsis)
     }
 
-    @Test func priorityWidgetArtComesOutOfTheBudgetBeforeShelfShares() throws {
+    @Test func shelfStorageIsIndependentOfOtherWidgetsAndSharedArtSurvivesRemoval() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let files = WidgetSnapshotFiles(directory: directory)
-        let writer = WidgetSnapshotWriter(files: files, imageBudget: 20, imageCharge: { _ in 4 })
-        let image = Data(repeating: 0, count: 4)
-        let favorites = ShelfWidgetFilter(categoryID: nil, status: .favorites)
-        let filters: Set<ShelfWidgetFilter> = [.all, favorites]
-        let shelf = FromYourShelfSnapshot(
-            categories: [],
-            pools: [
-                .init(filter: .all, picks: [pick("a", poster: "a.jpg"), pick("b", poster: "b.jpg")]),
-                .init(
-                    filter: favorites,
-                    picks: [
-                        pick("c", favorite: true, poster: "c.jpg"), pick("shared", favorite: true, poster: "shared.jpg")
-                    ])
-            ])
-        let shelfImages = Dictionary(uniqueKeysWithValues: shelf.imageFilenames.map { ($0, image) })
-        let upNext = UpNextWidgetSnapshot(
-            hasTrackedShows: true,
-            rows: [
-                .init(
-                    episode: .init(entryID: "series:1", seriesID: 1, seasonNumber: 1, episodeNumber: 1),
-                    title: "Up Next", episodeTitle: nil, day: .init(), airtime: .now,
-                    thumbnail: "next.jpg", poster: "shared.jpg"
-                )
-            ])
-        let watching = ContinueWatchingSnapshot(rows: [.init(id: "series:2", title: "Watching", poster: "watching.jpg")]
+        let writer = WidgetSnapshotWriter(files: files, imageBudget: 6, imageCharge: { _ in 6 })
+        var first = pick("one", poster: "unused.jpg")
+        first.backdrop = "scene.jpg"
+        let updates = WidgetSnapshots(
+            continueWatching: .init(rows: [.init(id: "two", title: "Two", poster: "shared.jpg")]),
+            shelf: .init(categories: [], picks: [first, pick("two", poster: "shared.jpg")])
         )
-        _ = try publish(.init(shelf: shelf), using: writer, filters: filters, images: shelfImages)
-        #expect(FromYourShelfSnapshot.read(from: files) == shelf)
-
-        let changes = try publish(
-            .init(upNext: upNext, continueWatching: watching), using: writer, filters: filters,
-            images: ["next.jpg": image, "watching.jpg": image]
-        )
-        #expect(changes == [.upNext, .continueWatching, .fromYourShelf])
-        #expect(try publish(.init(shelf: shelf), using: writer, filters: filters, images: shelfImages).isEmpty)
-        #expect(UpNextWidgetSnapshot.read(from: files) == upNext)
-        #expect(ContinueWatchingSnapshot.read(from: files) == watching)
-
-        let trimmedShelf = try #require(FromYourShelfSnapshot.read(from: files))
-        #expect(trimmedShelf.pools.map { $0.picks.map(\.id) } == [["a", "b"], ["c", "shared"]])
-        #expect(trimmedShelf.imageFilenames == ["a.jpg", "c.jpg"])
-        let resident = try FileManager.default.contentsOfDirectory(atPath: files.images.path)
-        #expect(Set(resident) == ["a.jpg", "c.jpg", "shared.jpg", "next.jpg", "watching.jpg"])
-        #expect(try resident.reduce(0) { try $0 + Data(contentsOf: files.image($1)).count } == writer.imageBudget)
-    }
-
-    @Test func newShelfPoolGetsAnEqualShareFromAnAlreadyFullPool() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let files = WidgetSnapshotFiles(directory: directory)
-        let writer = WidgetSnapshotWriter(files: files, imageBudget: 16, imageCharge: { _ in 4 })
-        let image = Data(repeating: 0, count: 4)
-        let all = FromYourShelfSnapshot.Pool(
-            filter: .all, picks: ["a", "b", "c", "d"].map { pick($0, poster: "\($0).jpg") }
-        )
-        let favorites = ShelfWidgetFilter(categoryID: nil, status: .favorites)
-        let new = FromYourShelfSnapshot.Pool(
-            filter: favorites, picks: ["e", "f", "g"].map { pick($0, favorite: true, poster: "\($0).jpg") }
-        )
-        let original = FromYourShelfSnapshot(categories: [], pools: [all])
-        let images = Dictionary(uniqueKeysWithValues: original.imageFilenames.map { ($0, image) })
-        _ = try publish(.init(shelf: original), using: writer, images: images)
-        #expect(FromYourShelfSnapshot.read(from: files) == original)
-
-        let updated = FromYourShelfSnapshot(categories: [], pools: [all, new])
-        let plan = try writer.plan(
-            .init(shelf: updated), installedShelfFilters: [.all, favorites], availableArtwork: updated.imageFilenames
-        )
-        #expect(Set(plan.artworkToPrepare.keys) == ["e.jpg", "f.jpg"])
-        try writer.write(plan, images: plan.artworkToPrepare.mapValues { _ in image })
-        let snapshots = try #require(FromYourShelfSnapshot.read(from: files))
-        #expect(snapshots.pool(for: .all)?.picks.compactMap(\.poster) == ["a.jpg", "b.jpg"])
-        #expect(snapshots.pool(for: favorites)?.picks.compactMap(\.poster) == ["e.jpg", "f.jpg"])
-        #expect(
-            Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == [
-                "a.jpg", "b.jpg", "e.jpg", "f.jpg"
-            ])
-    }
-
-    @Test func budgetRejectedPostersStayOutOfPreparationOnRepeatedPublishes() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let files = WidgetSnapshotFiles(directory: directory)
-        let writer = WidgetSnapshotWriter(files: files, imageBudget: 8, imageCharge: { _ in 4 })
-        let shelf = FromYourShelfSnapshot(
-            categories: [],
-            pools: [
-                .init(filter: .all, picks: ["a", "b", "c"].map { pick($0, poster: "\($0).jpg") })
-            ])
-        let updates = WidgetSnapshots(shelf: shelf)
-        let initial = try writer.plan(updates, installedShelfFilters: [.all], availableArtwork: shelf.imageFilenames)
-        #expect(Set(initial.artworkToPrepare.keys) == ["a.jpg", "b.jpg"])
-        // A small encoded file is charged the same as a new file in the next planning pass.
-        try writer.write(initial, images: initial.artworkToPrepare.mapValues { _ in Data([0]) })
-        let repeated = try writer.plan(updates, installedShelfFilters: [.all], availableArtwork: shelf.imageFilenames)
-        #expect(repeated.artworkToPrepare.isEmpty)
-        #expect(repeated.snapshots.shelf?.imageFilenames == ["a.jpg", "b.jpg"])
-    }
-
-    @Test func residentShelfPostersSurviveUntilPriorityArtworkIsReady() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let files = WidgetSnapshotFiles(directory: directory)
-        let writer = WidgetSnapshotWriter(files: files, imageBudget: 8, imageCharge: { _ in 4 })
-        let image = Data(repeating: 0, count: 4)
-        let shelf = FromYourShelfSnapshot(
-            categories: [],
-            pools: [.init(filter: .all, picks: [pick("a", poster: "a.jpg"), pick("b", poster: "b.jpg")])]
-        )
-        _ = try publish(.init(shelf: shelf), using: writer, images: ["a.jpg": image, "b.jpg": image])
-
-        let watching = ContinueWatchingSnapshot(rows: [.init(id: "c", title: "C", poster: "c.jpg")])
-        let updates = WidgetSnapshots(continueWatching: watching)
-        try writer.write(writer.plan(updates, installedShelfFilters: [.all]))
-        let pending = try writer.plan(updates, installedShelfFilters: [.all], availableArtwork: ["c.jpg"])
-        #expect(Set(pending.artworkToPrepare.keys) == ["c.jpg"])
-        #expect(FromYourShelfSnapshot.read(from: files)?.imageFilenames == ["a.jpg", "b.jpg"])
-        #expect(FileManager.default.fileExists(atPath: files.image("b.jpg").path))
-
-        _ = try publish(updates, using: writer, images: ["c.jpg": image])
-        #expect(FromYourShelfSnapshot.read(from: files)?.imageFilenames == ["a.jpg"])
-        #expect(ContinueWatchingSnapshot.read(from: files)?.imageFilenames == ["c.jpg"])
-        #expect(!FileManager.default.fileExists(atPath: files.image("b.jpg").path))
+        let plan = try writer.plan(updates, availableArtwork: updates.imageFilenames)
+        #expect(plan.artworkToPrepare == ["scene.jpg": .backdrop, "shared.jpg": .poster])
+        try writer.write(plan, images: plan.artworkToPrepare.mapValues { _ in Data(repeating: 1, count: 6) })
+        #expect(try writer.plan(updates, availableArtwork: updates.imageFilenames).artworkToPrepare.isEmpty)
+        try writer.removeArtwork(except: [.threePicks, .continueWatching])
+        #expect(FromYourShelfSnapshot.read(from: files)?.imageFilenames == ["shared.jpg", "scene.jpg"])
+        try writer.removeArtwork(except: [.continueWatching])
+        let retained = try #require(FromYourShelfSnapshot.read(from: files))
+        #expect(retained.picks.map(\.id) == ["one", "two"])
+        #expect(retained.imageFilenames.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path) == ["shared.jpg"])
     }
 
     #if os(iOS)
-        @MainActor @Test(arguments: [48, 71])
-        func shelfPublishesSuccessiveBoundedWindowsEvenWhenLaunchesSkipDays(count: Int) throws {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let files = WidgetSnapshotFiles(directory: directory)
-            let writer = WidgetSnapshotWriter(files: files)
-            let entries = (1...count).map { AnimeEntry(name: "Title \($0)", type: .movie, tmdbID: $0) }
-            let projection = ShelfWidgetProjection(entries: entries, categories: [])
-            let interval = FromYourShelfSnapshot.rotationInterval
-            let limit = FromYourShelfSnapshot.poolLimit
-            var shown = Set<String>()
-            for page in 0..<((count + limit - 1) / limit) {
-                let start = Date(timeIntervalSince1970: Double(page * 48 + 4) * interval)
-                let (snapshot, _) = projection.snapshot(
-                    filters: [.all], previous: FromYourShelfSnapshot.read(from: files), now: start,
-                    preparesArtwork: true
-                )
-                _ = try publish(.init(shelf: snapshot), using: writer, images: [:])
-                let pool = try #require(snapshot.pool(for: .all))
-                #expect(pool.picks.count == limit)
-                #expect(pool.pageStartID == pool.picks.first?.id)
-                for hour in 0..<limit {
-                    let date = start.addingTimeInterval(Double(hour) * interval)
-                    #expect(pool.pick(at: date)?.id == pool.picks[hour].id)
-                }
-                shown.formUnion(pool.picks.map(\.id))
+        @MainActor @Test func libraryMetadataPrecedesInstallationAndArtworkRetriesUseCommittedData() async throws {
+            let name = UUID().uuidString
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            let defaults = try #require(UserDefaults(suiteName: name))
+            defer {
+                defaults.removePersistentDomain(forName: name)
+                try? FileManager.default.removeItem(at: directory)
             }
-            #expect(shown == Set(entries.map { $0.libraryIdentity.rawID }))
-        }
-
-        @MainActor @Test func dataOnlyShelfPublishKeepsThePageAndArtUntilForegroundRollover() throws {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let files = WidgetSnapshotFiles(directory: directory)
-            let writer = WidgetSnapshotWriter(files: files)
-            let entries = (1...48).map { id in
-                AnimeEntry(name: "Title \(id)", type: .movie, posterPath: "/\(id).jpg", tmdbID: id)
-            }
-            let initial = ShelfWidgetProjection(entries: entries, categories: [])
-            let initialDate = Date(timeIntervalSince1970: 0)
-            let laterDate = initialDate.addingTimeInterval(48 * FromYourShelfSnapshot.rotationInterval)
-            let (first, _) = initial.snapshot(filters: [.all], previous: nil, now: initialDate, preparesArtwork: true)
-            let images = Dictionary(uniqueKeysWithValues: first.imageFilenames.map { ($0, Data([0])) })
-            #expect(images.count == FromYourShelfSnapshot.poolLimit)
-            _ = try publish(.init(shelf: first), using: writer, images: images)
-
-            let firstPool = try #require(first.pool(for: .all))
-            let edited = try #require(entries.first { $0.libraryIdentity.rawID == firstPool.pageStartID })
-            edited.name = "Updated title"
-            let updated = ShelfWidgetProjection(entries: entries, categories: [])
-            let (background, sources) = updated.snapshot(
-                filters: [.all], previous: FromYourShelfSnapshot.read(from: files), now: laterDate,
-                preparesArtwork: false
+            let provider = DataProvider(url: directory.appendingPathComponent("library.store"))
+            let entry = AnimeEntry(name: "Saved", type: .series, posterPath: "/one.jpg", tmdbID: 1)
+            entry.watchStatus = .watching
+            entry.overview = "Synopsis"
+            let context = provider.sharedModelContainer.mainContext
+            context.autosaveEnabled = false
+            context.insert(entry)
+            try context.save()
+            let store = LibraryStore(
+                dataProvider: provider, dirtyQueueStore: .init(url: directory.appendingPathComponent("queue.json")),
+                preferences: LibraryPreferences(defaults: defaults), hasTMDbAPIKey: { false }, allowsCloudSync: false
             )
-            #expect(sources.isEmpty)
-            _ = try publish(.init(shelf: background), using: writer, images: [:])
-            let committed = try #require(FromYourShelfSnapshot.read(from: files))
-            let backgroundPool = try #require(committed.pool(for: .all))
-            #expect(backgroundPool.pageStartID == firstPool.pageStartID)
-            #expect(backgroundPool.firstHour == firstPool.firstHour)
-            #expect(backgroundPool.picks.map(\.id) == firstPool.picks.map(\.id))
-            #expect(backgroundPool.picks.first?.title == "Updated title")
-            #expect(committed.imageFilenames == first.imageFilenames)
-            #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == first.imageFilenames)
-
-            let (foreground, _) = updated.snapshot(
-                filters: [.all], previous: committed, now: laterDate, preparesArtwork: true
-            )
-            let nextPool = try #require(foreground.pool(for: .all))
-            #expect(Set(nextPool.picks.map(\.id)).isDisjoint(with: firstPool.picks.map(\.id)))
-            #expect(nextPool.firstHour == FromYourShelfSnapshot.rotationHour(at: laterDate))
-        }
-
-        @MainActor @Test func shelfRolloverKeepsItsIllustratedPageUntilAllAdmittedPostersAreReady() async throws {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let files = WidgetSnapshotFiles(directory: directory)
-            let writer = WidgetSnapshotWriter(files: files)
-            let entries = (1...48).map { id in
-                AnimeEntry(name: "Title \(id)", type: .movie, posterPath: "/\(id).jpg", tmdbID: id)
-            }
-            let projection = ShelfWidgetProjection(entries: entries, categories: [])
-            let (first, _) = projection.snapshot(
-                filters: [.all], previous: nil, now: Date(timeIntervalSince1970: 0), preparesArtwork: true
-            )
-            let posters = first.imageFilenames
-            let image = Data([0])
-            #expect(posters.count == FromYourShelfSnapshot.poolLimit)
-            _ = try publish(
-                .init(shelf: first), using: writer,
-                images: Dictionary(uniqueKeysWithValues: posters.map { ($0, image) }))
-
-            let attempts = Mutex(0)
-            let rollover = Date(timeIntervalSince1970: 48 * 3_600 + 3_599)
-            let clock = Mutex(rollover)
+            entry.name = "Unsaved"
+            let files = WidgetSnapshotFiles(directory: directory.appendingPathComponent("Widgets"))
+            let requests = Mutex(0)
             let publisher = WidgetPublisher(
                 prepareArtwork: { _, needed in
-                    #expect(
-                        FromYourShelfSnapshot.read(from: files)?.pool(for: .all)?.picks == first.pool(for: .all)?.picks)
-                    #expect(posters.allSatisfy { FileManager.default.fileExists(atPath: files.image($0).path) })
-                    let attempt = attempts.withLock { count in
+                    let pass = requests.withLock { count in
                         count += 1
                         return count
                     }
-                    switch attempt {
-                    case 1: return .init()  // Offline.
-                    case 2:
-                        return .init(
-                            images: Dictionary(uniqueKeysWithValues: needed.keys.dropFirst().map { ($0, image) }))
-                    default:
-                        clock.withLock { $0 = rollover.addingTimeInterval(2) }
-                        return .init(images: needed.mapValues { _ in image })
-                    }
-                }, reload: { _ in }, now: { clock.withLock { $0 } }
-            )
-            await publisher.updateInstallations(.init(kinds: [.fromYourShelf], shelfFilters: [.all]), files: files)
-            let library = WidgetPublisher.LibraryPublication(
-                revision: .init(store: ObjectIdentifier(entries[0]), number: 1),
-                shelf: projection, preparesArtwork: true, onlyIfUnpublished: false
-            )
-            for _ in 0..<2 {
-                await publisher.publish(.init(), sources: [], files: files, library: library)
-                let kept = try #require(FromYourShelfSnapshot.read(from: files)?.pool(for: .all))
-                #expect(kept.picks == first.pool(for: .all)?.picks)
-                #expect(kept.pageStartID == first.pool(for: .all)?.pageStartID)
-                #expect(kept.rolloverRetryStartedAt != nil)
-                #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == posters)
+                    return pass == 1 ? [:] : needed.mapValues { _ in Data([1]) }
+                }, reload: { _ in })
+            var installed = WidgetInstallations(kinds: [])
+            let widgets = LibraryWidgetPublisher(
+                publisher: publisher, snapshotFiles: { files }, currentInstallations: { installed })
+            defer { widgets.setActivity(.unavailable, library: store) }
+            widgets.setActivity(.active, library: store)
+            try await waitForSyncTestCondition("initial metadata") {
+                FromYourShelfSnapshot.read(from: files) != nil
             }
-            await publisher.publish(.init(), sources: [], files: files, library: library)
-            let next = try #require(FromYourShelfSnapshot.read(from: files))
-            let firstIDs = try #require(first.pool(for: .all)).picks.map(\.id)
-            let nextIDs = try #require(next.pool(for: .all)).picks.map(\.id)
-            #expect(Set(nextIDs).isDisjoint(with: firstIDs))
-            #expect(next.imageFilenames.count == FromYourShelfSnapshot.poolLimit)
-            #expect(next.pool(for: .all)?.rolloverRetryStartedAt == nil)
-            let publishedPool = try #require(next.pool(for: .all))
-            let publicationDate = clock.withLock { $0 }
-            #expect(publishedPool.firstHour == FromYourShelfSnapshot.rotationHour(at: publicationDate))
-            #expect(publishedPool.pick(at: publicationDate)?.id == nextIDs.first)
-            #expect(publishedPool.pick(at: publicationDate.addingTimeInterval(3_600))?.id == nextIDs.dropFirst().first)
-            #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == next.imageFilenames)
+            let initial = try #require(FromYourShelfSnapshot.read(from: files))
+            #expect(initial.picks.first?.title == "Saved")
+            #expect(initial.picks.first?.synopsis == nil)
+            #expect(initial.imageFilenames.isEmpty)
+            #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.title == "Saved")
+            #expect(requests.withLock { $0 } == 0)
+            #expect(context.hasChanges)
+
+            installed = .init(kinds: [.threePicks], shelfFilters: [.all])
+            widgets.setActivity(.active, library: store)
+            try await waitForSyncTestCondition("first artwork attempt") { requests.withLock { $0 } == 1 }
+            widgets.setActivity(.active, library: store)
+            try await waitForSyncTestCondition("retry artwork without a library edit") {
+                FromYourShelfSnapshot.read(from: files)?.imageFilenames.count == 1
+            }
+            let full = try #require(FromYourShelfSnapshot.read(from: files))
+            #expect(full.picks.first?.synopsis == "Synopsis")
+            #expect(full.rotationStart == initial.rotationStart)
+            #expect(ContinueWatchingSnapshot.read(from: files)?.imageFilenames.isEmpty == true)
+            #expect(requests.withLock { $0 } == 2)
+            try context.save()
+            widgets.libraryDidChange(store)
+            try await waitForSyncTestCondition("new revision visible to the reader") {
+                FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "Unsaved"
+            }
+            #expect(requests.withLock { $0 } == 2)
         }
 
-        @MainActor @Test(arguments: [true, false])
-        func shelfRolloverAdvancesWithMissingArtwork(permanentFailure: Bool) async throws {
+        @Test func shelfReadsFromDiskWithoutDisplacingAppImages() async throws {
+            let cache = ImageCache(name: "WidgetTests-\(UUID())")
+            defer { cache.clearDiskCache() }
+            let manager = KingfisherManager(downloader: .default, cache: cache)
+            let source = try #require(TMDbImage(path: "/widget.jpg", variant: .backdrop))
+            try await cache.storeToDisk(
+                TestImageData.jpeg, forKey: source.url.cacheKey,
+                processorIdentifier: source.processor.identifier, expiration: .days(1))
+
+            let options = WidgetPublisher.imageOptions(for: source) + [.onlyFromCache]
+            let cold = try await manager.retrieveImage(with: source.url, options: options)
+            #expect(cold.cacheType == .disk)
+            #expect(cache.memoryStorageCacheCost == 0)
+
+            // An ordinary app read promotes the same file. The widget can still reuse that hit.
+            _ = try await manager.retrieveImage(
+                with: source.url, options: [.processor(source.processor), .onlyFromCache])
+            let warm = try await manager.retrieveImage(with: source.url, options: options)
+            #expect(warm.cacheType == .memory)
+            #expect(cache.memoryStorageCacheCost > 0)
+        }
+
+        @MainActor @Test func threePicksAloneExportsAllMatchingArtAndReusesItAcrossLaunches() async throws {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
             let files = WidgetSnapshotFiles(directory: directory)
-            let writer = WidgetSnapshotWriter(files: files)
-            let entries = (1...48).map { id in
-                AnimeEntry(name: "Title \(id)", type: .movie, posterPath: "/\(id).jpg", tmdbID: id)
+            let entries = (1...72).map { id in
+                AnimeEntry(name: "Title \(id)", type: id == 72 ? .series : .movie, posterPath: "/\(id).jpg", tmdbID: id)
             }
-            let projection = ShelfWidgetProjection(entries: entries, categories: [])
-            let start = Date(timeIntervalSince1970: 0)
-            let (first, _) = projection.snapshot(filters: [.all], previous: nil, now: start, preparesArtwork: true)
-            let firstPool = try #require(first.pool(for: .all))
-            let image = Data([0])
-            _ = try publish(
-                .init(shelf: first), using: writer,
-                images: Dictionary(uniqueKeysWithValues: first.imageFilenames.map { ($0, image) }))
-
-            let rollover = start.addingTimeInterval(48 * 3600)
-            let clock = Mutex(rollover)
-            let prepare: WidgetPublisher.ArtworkPreparation = { _, needed in
-                guard let missing = needed.keys.min() else { return .init() }
-                return .init(
-                    images: needed.filter { $0.key != missing }.mapValues { _ in image },
-                    permanentlyUnavailable: permanentFailure ? [missing] : []
-                )
-            }
-            let installations = WidgetInstallations(kinds: [.fromYourShelf], shelfFilters: [.all])
-            let library = WidgetPublisher.LibraryPublication(
-                revision: .init(store: ObjectIdentifier(entries[0]), number: 1),
-                shelf: projection, preparesArtwork: true, onlyIfUnpublished: false
+            let movies = ShelfWidgetFilter(categoryID: nil, status: .all, entryType: .movies)
+            let requests = Mutex<[String]>([])
+            let reloads = Mutex<[WidgetSnapshotKind]>([])
+            let publisher = WidgetPublisher(
+                prepareArtwork: { _, needed in
+                    requests.withLock { $0.append(contentsOf: needed.keys) }
+                    return needed.mapValues { _ in Data([1]) }
+                },
+                reload: { kind in reloads.withLock { $0.append(kind) } }
             )
-            let publisher = WidgetPublisher(prepareArtwork: prepare, reload: { _ in }, now: { clock.withLock { $0 } })
-            await publisher.updateInstallations(installations, files: files)
-            await publisher.publish(.init(), sources: [], files: files, library: library)
-
-            if !permanentFailure {
-                let kept = try #require(FromYourShelfSnapshot.read(from: files)?.pool(for: .all))
-                #expect(kept.picks == firstPool.picks)
-                #expect(kept.pageStartID == firstPool.pageStartID)
-                #expect(kept.rolloverRetryStartedAt == rollover)
-                #expect(
-                    Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == first.imageFilenames)
-
-                // A restarted publisher uses the deadline persisted on the illustrated page.
-                clock.withLock { $0 = rollover.addingTimeInterval(6 * 3600) }
-                let restarted = WidgetPublisher(
-                    prepareArtwork: prepare, reload: { _ in }, now: { clock.withLock { $0 } }
-                )
-                await restarted.updateInstallations(installations, files: files)
-                await restarted.publish(.init(), sources: [], files: files, library: library)
+            let store = ObjectIdentifier(entries[0])
+            func publish(_ revision: Int, art: Bool) async {
+                await publisher.publish(
+                    .init(), sources: [], files: files,
+                    library: .init(
+                        revision: .init(store: store, number: revision),
+                        shelf: ShelfWidgetProjection(entries: entries, categories: []),
+                        preparesArtwork: art, onlyIfUnpublished: false
+                    ))
             }
+            await publisher.updateInstallations(.init(kinds: [.threePicks], shelfFilters: [movies]), files: files)
+            await publish(1, art: true)
+            let first = try #require(FromYourShelfSnapshot.read(from: files))
+            #expect(first.picks.count == 72)
+            #expect(first.picks(for: movies).compactMap(\.poster).count == 71)
+            #expect(first.picks.first { !$0.isMovie }?.poster == nil)
+            #expect(reloads.withLock { Set($0) } == [.threePicks])
+            entries[0].name = "Updated"
+            await publish(2, art: false)
+            let updated = try #require(FromYourShelfSnapshot.read(from: files))
+            #expect(updated.picks.contains { $0.title == "Updated" })
+            #expect(updated.imageFilenames == first.imageFilenames)
+            await publish(2, art: true)
+            #expect(requests.withLock { $0.count } == 71)
+            #expect(FromYourShelfSnapshot.read(from: files)?.rotationStart == first.rotationStart)
 
-            let next = try #require(FromYourShelfSnapshot.read(from: files))
-            let nextPool = try #require(next.pool(for: .all))
-            #expect(nextPool.pageStartID != firstPool.pageStartID)
-            #expect(Set(nextPool.picks.map(\.id)).isDisjoint(with: firstPool.picks.map(\.id)))
-            #expect(nextPool.rolloverRetryStartedAt == nil)
-            #expect(next.imageFilenames.count == FromYourShelfSnapshot.poolLimit - 1)
-            #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == next.imageFilenames)
+            let series = ShelfWidgetFilter(categoryID: nil, status: .all, entryType: .series)
+            reloads.withLock { $0.removeAll() }
+            await publisher.updateInstallations(
+                .init(kinds: [.threePicks, .fromYourShelf], shelfFilters: [series]), files: files
+            )
+            #expect(reloads.withLock { $0 } == [.fromYourShelf])
+            await publish(2, art: true)
+            let last = try #require(FromYourShelfSnapshot.read(from: files))
+            #expect(last.picks(for: series).compactMap(\.poster).count == 1)
+            #expect(last.imageFilenames.isDisjoint(with: first.imageFilenames))
+            #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == last.imageFilenames)
+            #expect(reloads.withLock { Set($0.suffix(2)) } == [.threePicks, .fromYourShelf])
+        }
+
+        @MainActor @Test func failedBackdropFallsBackToPosterWithoutDroppingOtherTitles() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let files = WidgetSnapshotFiles(directory: directory)
+            let film = AnimeEntry(
+                name: "Film", type: .movie, posterPath: "/poster.jpg", backdropPath: "/missing.jpg", tmdbID: 1)
+            let other = AnimeEntry(name: "Other", type: .movie, tmdbID: 2)
+            let publisher = WidgetPublisher(
+                prepareArtwork: { _, needed in
+                    needed.filter { $0.value == .poster }.mapValues { _ in Data([1]) }
+                }, reload: { _ in })
+            await publisher.updateInstallations(.init(kinds: [.fromYourShelf], shelfFilters: [.all]), files: files)
+            await publisher.publish(
+                .init(), sources: [], files: files,
+                library: .init(
+                    revision: .init(store: ObjectIdentifier(film), number: 1),
+                    shelf: ShelfWidgetProjection(entries: [film, other], categories: []),
+                    preparesArtwork: true, onlyIfUnpublished: false
+                ))
+            let picks = try #require(FromYourShelfSnapshot.read(from: files)?.picks)
+            #expect(picks.map(\.title) == ["Film", "Other"])
+            #expect(picks.first?.backdrop == nil)
+            #expect(picks.first?.poster != nil)
+        }
+
+        @MainActor @Test func onlyFavoritesAndFiveStarEntriesPublishWatchMemories() {
+            let entries = (1...3).map { AnimeEntry(name: "\($0)", type: .movie, tmdbID: $0) }
+            let day = Date(timeIntervalSince1970: 1_700_000_000)
+            for entry in entries {
+                entry.dateStarted = day
+                entry.dateFinished = day
+            }
+            entries[0].favorite = true
+            entries[1].setEntryScore(EntryScore(halves: 10))
+            entries[2].setEntryScore(EntryScore(halves: 9))
+            let (snapshot, _) = ShelfWidgetProjection(entries: entries, categories: []).snapshot(
+                filters: [.all], rotationStart: day, preparesArtwork: false
+            )
+            #expect(snapshot.picks.compactMap(\.dateStarted) == [day, day])
+            #expect(snapshot.picks.filter { $0.dateFinished != nil }.map(\.title) == ["1", "2"])
         }
 
         @MainActor @Test func shelfUsesLocalReleaseYearAtMidnightOnJanuaryFirst() throws {
@@ -396,9 +278,9 @@ struct LibraryWidgetTests {
             let projection = ShelfWidgetProjection(entries: [entry], categories: [], releaseTimeZone: timeZone)
 
             let (snapshot, _) = projection.snapshot(
-                filters: [.all], previous: nil, now: releaseDate, preparesArtwork: false
+                filters: [.all], rotationStart: releaseDate, preparesArtwork: false
             )
-            #expect(snapshot.pool(for: .all)?.picks.first?.releaseYear == 2026)
+            #expect(snapshot.picks.first?.releaseYear == 2026)
         }
 
         @MainActor @Test func newerContinueWatchingRevisionWinsAndLeavesShelfWritable() async throws {
@@ -439,7 +321,7 @@ struct LibraryWidgetTests {
                 )
             )
             #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.progress?.watched == 1)
-            #expect(FromYourShelfSnapshot.read(from: files)?.pool(for: .all)?.picks.first?.title == "Old title")
+            #expect(FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "Old title")
 
             // The completion fallback still has to publish the shelf for revision 2.
             await publisher.publish(
@@ -450,7 +332,7 @@ struct LibraryWidgetTests {
                 )
             )
             #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.progress?.watched == 1)
-            #expect(FromYourShelfSnapshot.read(from: files)?.pool(for: .all)?.picks.first?.title == "New title")
+            #expect(FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "New title")
         }
 
         @MainActor @Test func trackingPreferenceOmitsProgressAndAirDaysWithoutDroppingTheTitle() throws {
@@ -506,6 +388,67 @@ struct LibraryWidgetTests {
             #expect(series.latestEpisodeProgressSummary?.watchedThroughEpisode == 4)
         }
 
+        @MainActor @Test func publisherPreparesBackdropsForWatchingSpotlightAndEveryShelfPick() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let files = WidgetSnapshotFiles(directory: directory)
+            let longSynopsis = String(repeating: "旅", count: 410)
+            let entries = (1...2).map { id in
+                let entry = AnimeEntry(
+                    name: "Show \(id)", overview: "  Original\n synopsis  ",
+                    overviewTranslations: ["ja-JP": "別の紹介", "zh-CN": id == 1 ? "  \(longSynopsis)  " : " \n "],
+                    type: .series, posterPath: "/poster-\(id).jpg",
+                    backdropPath: "/backdrop-\(id).jpg", tmdbID: id
+                )
+                entry.watchStatus = .watching
+                return entry
+            }
+            let (watching, sources) = LibraryWidgetPublisher.continueWatching(from: entries, tracksProgress: false)
+            let lead = try #require(watching.rows.first)
+            let other = try #require(watching.rows.last)
+            let backdrops = try entries.map { try #require($0.backdropImage) }
+            let expected = Dictionary(
+                uniqueKeysWithValues: zip(entries, backdrops).map { entry, source in
+                    (entry.libraryIdentity.rawID, WidgetPosterSize.backdrop.filename(for: source.url))
+                })
+            #expect(lead.backdrop == expected[lead.id])
+            #expect(other.thumbnail != nil)
+            #expect(other.backdrop == nil)
+            #expect(sources.filter { $0.variant == .backdrop }.count == 1)
+
+            let publisher = WidgetPublisher(
+                prepareArtwork: { sources, requested in
+                    #expect(Set(sources.filter { $0.variant == .backdrop }) == Set(backdrops))
+                    #expect(Set(requested.filter { $0.value == .backdrop }.keys) == Set(expected.values))
+                    return requested.mapValues { _ in Data([1]) }
+                },
+                reload: { _ in }
+            )
+            await publisher.updateInstallations(
+                .init(kinds: [.continueWatching, .fromYourShelf], shelfFilters: [.all]), files: files
+            )
+            await publisher.publish(
+                .init(continueWatching: watching), sources: sources, files: files,
+                library: .init(
+                    revision: .init(store: ObjectIdentifier(entries[0]), number: 1),
+                    shelf: ShelfWidgetProjection(entries: entries, categories: [], appLocalization: "zh-Hans"),
+                    preparesArtwork: true, onlyIfUnpublished: false
+                )
+            )
+            let published = WidgetSnapshots(reading: files)
+            #expect(published.continueWatching?.rows.first?.backdrop == expected[lead.id])
+            let picks = try #require(published.shelf?.picks)
+            #expect(picks.count == expected.count)
+            for pick in picks {
+                #expect(pick.backdrop == expected[pick.id])
+            }
+            #expect(
+                picks.first { $0.id == entries[0].libraryIdentity.rawID }?.synopsis
+                    == String(longSynopsis.prefix(399)) + "…")
+            #expect(picks.first { $0.id == entries[1].libraryIdentity.rawID }?.synopsis == "Original synopsis")
+            #expect(expected.values.allSatisfy { FileManager.default.fileExists(atPath: files.image($0).path) })
+        }
+
     #endif
 
     @Test func behindChangesAtLocalDayBoundariesWithoutRepublishing() throws {
@@ -531,33 +474,104 @@ struct LibraryWidgetTests {
         #expect(scheduled.map { progress.behindCount(at: $0, calendar: calendar) } == [1, nil, 4, nil, 5])
     }
 
-    @Test func unseenFiltersUseOnlyMatchingFallbackPicks() {
-        let blueFavorites = ShelfWidgetFilter(categoryID: "blue", status: .favorites)
-        let blueWatched = ShelfWidgetFilter(categoryID: "blue", status: .watched)
-        let blue = pick("blue", categories: ["blue"], favorite: true)
+    @Test func shelfFiltersIntersectWithoutWideningTheSelection() {
+        var movie = pick("movie", categories: ["blue"], favorite: true)
+        movie.isMovie = true
         let snapshot = FromYourShelfSnapshot(
             categories: [.init(id: "blue", name: "Blue")],
-            pools: [
-                .init(
-                    filter: .all, picks: [blue, pick("red", favorite: true), pick("otherBlue", categories: ["blue"])]),
-                .init(filter: blueWatched, picks: [])
+            picks: [
+                movie, pick("series", categories: ["blue"], favorite: true), pick("red", favorite: true),
+                pick("notFavorite", categories: ["blue"])
             ])
-
-        #expect(snapshot.pool(for: blueFavorites)?.picks == [blue])
-        #expect(snapshot.pool(for: blueWatched)?.picks == [])
-        #expect(snapshot.pool(for: .init(categoryID: nil, status: .dropped)) == nil)
-        #expect(snapshot.pool(for: .init(categoryID: "deleted", status: .favorites))?.picks == [])
+        let filter = ShelfWidgetFilter(categoryID: "blue", status: .watching, entryType: .series, favoritesOnly: true)
+        #expect(snapshot.picks(for: filter).map(\.id) == ["series"])
+        #expect(snapshot.picks(for: .init(categoryID: nil, status: .all, entryType: .movies)) == [movie])
+        #expect(snapshot.picks(for: .init(categoryID: "blue", status: .watched)).isEmpty)
+        #expect(snapshot.picks(for: .init(categoryID: "deleted", status: .all)).isEmpty)
     }
 
-    @Test func shelfChangesAtTheHourWithoutRepeatingUntilThePoolCycles() {
-        let first = pick("first")
-        let second = pick("second")
-        let pool = FromYourShelfSnapshot.Pool(filter: .all, picks: [first, second])
-        let start = Date(timeIntervalSince1970: 0)
-        #expect(pool.pick(at: start) == first)
-        #expect(pool.pick(at: start.addingTimeInterval(3_599)) == first)
-        #expect(pool.pick(at: start.addingTimeInterval(3_600)) == second)
-        #expect(pool.pick(at: start.addingTimeInterval(7_200)) == first)
+    @Test(arguments: [300, 900, 1800, 3600, 10800, 21600, 43200, 86400], [2, 48])
+    func shelfCoversEveryTitleAtEveryRateAcrossTimelineReloads(seconds: Int, count: Int) throws {
+        let picks = (1...count).map { pick(String($0)) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let start = try #require(calendar.date(from: .init(year: 2026, month: 3, day: 1, hour: 7)))
+        func makeRotation() -> ShelfRotation {
+            ShelfRotation(
+                picks: picks, interval: Double(seconds), threePicks: false, showMemories: false, calendar: calendar,
+                start: start)
+        }
+        var rotation = makeRotation()
+        var date = start
+        var ids: [String] = []
+        for _ in 0..<(2 * count) {
+            let result = rotation.selection(at: date)
+            var reloaded = makeRotation()
+            #expect(reloaded.selection(at: date).picks == result.picks)
+            ids.append(try #require(result.picks.first).id)
+            let next = rotation.nextDate(after: date)
+            if seconds < 86400 {
+                #expect(next.timeIntervalSince(date) == Double(seconds))
+            } else {
+                #expect(next == calendar.dateInterval(of: .day, for: date)?.end)
+            }
+            #expect(rotation.selection(at: next.addingTimeInterval(-1)).picks == result.picks)
+            date = next
+        }
+        #expect(Set(ids.prefix(count)).count == count)
+        #expect(Set(ids.suffix(count)).count == count)
+        #expect(ids[count - 1] != ids[count])
+        if count > 2 { #expect(Array(ids.prefix(count)) != Array(ids.suffix(count))) }
+    }
+
+    @Test(arguments: [0, 1, 2, 3, 4, 5, 6, 7, 71])
+    func threePicksNeverDuplicatesAStripOrSkipsAPartialPass(count: Int) {
+        let picks = (0..<count).map { pick(String($0)) }
+        var rotation = ShelfRotation(picks: picks, interval: 300, threePicks: true, showMemories: true)
+        var ids: [String] = []
+        for slot in 0..<max(count * 2, 2) {
+            let date = Date(timeIntervalSince1970: Double(slot * 300))
+            let group = rotation.selection(at: date).picks.map(\.id)
+            #expect(group.count == min(count, 3))
+            #expect(Set(group).count == group.count)
+            ids.append(contentsOf: group)
+        }
+        if count > 0 {
+            for i in stride(from: 0, to: ids.count, by: count) {
+                #expect(Set(ids[i..<(i + count)]).count == count)
+            }
+        }
+        if count == 2 || count == 3 { #expect(ids.first != ids[count]) }
+    }
+
+    @Test func memoriesRespectLocalAnniversariesPreferFinishesAndReturnToRotation() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        func date(_ year: Int, _ hour: Int, day: Int = 12) throws -> Date {
+            try #require(calendar.date(from: .init(year: year, month: 12, day: day, hour: hour)))
+        }
+        var started = pick("started", favorite: true)
+        var finished = pick("finished", favorite: true)
+        started.dateStarted = try date(2025, 1)
+        finished.dateFinished = try date(2023, 23)
+        func make(_ picks: [FromYourShelfSnapshot.Pick], enabled: Bool = true, three: Bool = false) -> ShelfRotation {
+            ShelfRotation(picks: picks, interval: 86400, threePicks: three, showMemories: enabled, calendar: calendar)
+        }
+        var rotation = make([started, finished])
+        let morning = try date(2026, 9)
+        #expect(try rotation.nextDate(after: date(2026, 8)) == morning)
+        #expect(rotation.selection(at: morning).memory == .finished(years: 3))
+        #expect(rotation.selection(at: morning).picks == [finished])
+        #expect(try rotation.nextDate(after: morning) == date(2026, 10))
+        #expect(try rotation.selection(at: date(2026, 10)).memory == nil)
+        #expect(try rotation.selection(at: date(2026, 18, day: 13)).memory == nil)
+        var alone = make([started])
+        #expect(alone.selection(at: morning).memory == .started(years: 1))
+        #expect(try alone.selection(at: date(2025, 9)).memory == nil)
+        var disabled = make([started], enabled: false)
+        var strips = make([started, finished], three: true)
+        #expect(disabled.selection(at: morning).memory == nil)
+        #expect(strips.selection(at: morning).memory == nil)
     }
 
     @Test func libraryURLsRoundTrip() {
@@ -566,18 +580,6 @@ struct LibraryWidgetTests {
         }
         #expect(WidgetRoute(url: URL(string: "anishelf://library?entry=")!) == nil)
         #expect(WidgetRoute(url: URL(string: "anishelf://library?unknown=1")!) == nil)
-    }
-
-    private func publish(
-        _ snapshots: WidgetSnapshots, using writer: WidgetSnapshotWriter, filters: Set<ShelfWidgetFilter> = [.all],
-        images: [String: Data]
-    ) throws -> Set<WidgetSnapshotKind> {
-        let plan = try writer.plan(
-            snapshots, installedShelfFilters: filters, availableArtwork: Set(images.keys)
-        )
-        var changed = Set<WidgetSnapshotKind>()
-        try writer.write(plan, images: images) { changed.insert($0) }
-        return changed
     }
 
     private func pick(

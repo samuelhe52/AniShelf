@@ -125,7 +125,7 @@ extension LibrarySyncCoordinatorTests {
             )
             await widgets.publishAfterSync(store)
             let original = try #require(FromYourShelfSnapshot.read(from: files))
-            #expect(original.pool(for: .all)?.picks.map(\.id) == [local.libraryIdentity.rawID])
+            #expect(original.picks.map(\.id) == [local.libraryIdentity.rawID])
 
             let tokens = CloudLibrarySyncChangeTokenStore(userDefaults: defaults)
             let client = CloudLibrarySyncClient()
@@ -168,7 +168,7 @@ extension LibrarySyncCoordinatorTests {
             #expect(await publisher.hasUnpublishedLibraryRevision(unpublished))
             #expect(await coordinator.syncResult(trigger: .localChange) == .success)
             #expect(store.widgetDataRevision == revision)
-            let updated = FromYourShelfSnapshot.read(from: files)?.pool(for: .all)
+            let updated = FromYourShelfSnapshot.read(from: files)
             #expect(updated?.picks.contains { $0.id == importedID.rawID } == true)
             #expect(await !publisher.hasUnpublishedLibraryRevision(unpublished))
         }

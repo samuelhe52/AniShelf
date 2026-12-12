@@ -6,11 +6,22 @@
 //
 
 import Foundation
+import ImageIO
 
 enum WidgetSnapshotKind: String, CaseIterable {
     case upNext = "UpNext"
+    case weekAhead = "WeekAhead"
     case continueWatching = "ContinueWatching"
     case fromYourShelf = "FromYourShelf"
+    case threePicks = "ThreePicks"
+
+    var snapshotKind: Self {
+        switch self {
+        case .weekAhead: .upNext
+        case .threePicks: .fromYourShelf
+        default: self
+        }
+    }
 }
 
 struct WidgetSnapshotFiles: Sendable {
@@ -25,7 +36,7 @@ struct WidgetSnapshotFiles: Sendable {
     var images: URL { directory.appendingPathComponent("Images", isDirectory: true) }
 
     func snapshot(_ kind: WidgetSnapshotKind) -> URL {
-        directory.appendingPathComponent("\(kind.rawValue).json")
+        directory.appendingPathComponent("\(kind.snapshotKind.rawValue).json")
     }
 
     func image(_ filename: String) -> URL {
@@ -36,11 +47,12 @@ struct WidgetSnapshotFiles: Sendable {
 enum WidgetPosterSize: Int, CaseIterable, Sendable {
     case thumbnail = 240
     case poster = 540
+    case backdrop = 960
 
     var byteLimit: Int {
         switch self {
         case .thumbnail: 24_000
-        case .poster: 72_000
+        case .poster, .backdrop: 72_000
         }
     }
 }
@@ -74,6 +86,21 @@ extension WidgetSnapshot {
     }
 }
 
+extension WidgetArtworkFocus {
+    static func read(from source: CGImageSource) -> Self? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+            let comment = exif[kCGImagePropertyExifUserComment] as? String,
+            let focus = try? JSONDecoder().decode(Self.self, from: Data(comment.utf8)),
+            focus.group != nil || focus.attention != nil
+        else { return nil }
+        if let group = focus.group {
+            guard !group.isEmpty, CGRect(x: 0, y: 0, width: 1, height: 1).contains(group) else { return nil }
+        }
+        return focus
+    }
+}
+
 struct UpNextWidgetSnapshot: WidgetSnapshot {
     static let kind = WidgetSnapshotKind.upNext
     private static let relevanceLeadTime: TimeInterval = 3_600
@@ -82,18 +109,28 @@ struct UpNextWidgetSnapshot: WidgetSnapshot {
     /// Broadcast Airtimes is off in the app, which then looks up no airings.
     let airtimesOff: Bool
     private(set) var rows: [UpNextWidgetRow]
+    /// Daily coverage for the circular count and Week Ahead, absent from some older snapshots.
+    private(set) var weekAhead: WeekAheadSchedule?
 
-    init(hasTrackedShows: Bool, rows: [UpNextWidgetRow], airtimesOff: Bool = false) {
+    init(
+        hasTrackedShows: Bool, rows: [UpNextWidgetRow], airtimesOff: Bool = false,
+        weekAhead: WeekAheadSchedule? = nil
+    ) {
         version = Self.currentVersion
         self.hasTrackedShows = hasTrackedShows
         self.airtimesOff = airtimesOff
         self.rows = rows
+        self.weekAhead = weekAhead
     }
 
     mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {
         for index in rows.indices {
             rows[index].thumbnail = try transform(rows[index].thumbnail, .thumbnail)
             rows[index].poster = try transform(rows[index].poster, .poster)
+        }
+        try weekAhead?.mapImages(transform)
+        for index in rows.indices {
+            rows[index].backdrop = try transform(rows[index].backdrop, .backdrop)
         }
     }
 
@@ -129,11 +166,135 @@ struct UpNextWidgetSnapshot: WidgetSnapshot {
                 if relevanceStart > now { dates.insert(relevanceStart) }
             }
         }
+        dates.insertDayBoundaries(from: now, through: last, calendar: calendar)
+        return dates.sorted()
+    }
+}
+
+extension Set where Element == Date {
+    fileprivate mutating func insertDayBoundaries(from now: Date, through last: Date, calendar: Calendar) {
         var day = now
         while let boundary = calendar.dateInterval(of: .day, for: day)?.end, boundary > day, boundary <= last {
-            dates.insert(boundary)
+            insert(boundary)
             day = boundary
         }
+    }
+}
+
+struct WeekAheadDay: Sendable, Equatable {
+    let date: Date
+    let count: Int?
+    let thumbnails: [String?]
+}
+
+struct WeekAheadSchedule: Codable, Sendable, Equatable {
+    /// Airings at the same instant leave the stack together.
+    ///
+    /// Only their first three posters can ever show.
+    struct Group: Codable, Sendable, Equatable {
+        let time: Date?
+        var count = 0
+        var thumbnails: [String?] = []
+    }
+
+    struct Day: Codable, Sendable, Equatable {
+        let start: Date
+        var groups: [Group] = []
+
+        // Timeline rows are in airtime order, with date-only rows last.
+        mutating func append(time: Date?, includeThumbnail: Bool = true, thumbnail: () -> String?) {
+            if groups.isEmpty || groups.last?.time != time { groups.append(Group(time: time)) }
+            let index = groups.count - 1
+            groups[index].count += 1
+            if includeThumbnail, groups[index].thumbnails.count < 3 { groups[index].thumbnails.append(thumbnail()) }
+        }
+
+        func remaining(at now: Date) -> WeekAheadDay {
+            var count = 0
+            var thumbnails: [String?] = []
+            for group in groups where group.time.map({ $0 > now }) ?? true {
+                count += group.count
+                if thumbnails.count < 3 {
+                    thumbnails.append(contentsOf: group.thumbnails.prefix(3 - thumbnails.count))
+                }
+            }
+            return WeekAheadDay(date: start, count: count, thumbnails: thumbnails)
+        }
+    }
+
+    let timeZone: TimeZone
+    /// Ordered, covered days only.
+    ///
+    /// An empty group list means zero. A missing day is unknown.
+    var days: [Day]
+
+    mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {
+        for day in days.indices {
+            for group in days[day].groups.indices {
+                for slot in days[day].groups[group].thumbnails.indices {
+                    let filename = days[day].groups[group].thumbnails[slot]
+                    days[day].groups[group].thumbnails[slot] = try transform(filename, .thumbnail)
+                }
+            }
+        }
+    }
+
+    /// Exact times travel, while untimed episodes keep their Gregorian date.
+    ///
+    /// A local day is known only if its civil date and every intersecting publisher day were covered.
+    private func localDays(in calendar: Calendar) -> [Day] {
+        guard timeZone != calendar.timeZone else { return days }
+        var publisher = Calendar(identifier: .gregorian)
+        publisher.timeZone = timeZone
+        return days.compactMap { day in
+            let components = publisher.dateComponents([.year, .month, .day], from: day.start)
+            guard let date = calendar.date(from: components),
+                let interval = calendar.dateInterval(of: .day, for: date)
+            else { return nil }
+            var local = Day(start: interval.start)
+            var start = publisher.startOfDay(for: interval.start)
+            while start < interval.end {
+                guard let source = days.first(where: { $0.start == start }),
+                    let end = publisher.dateInterval(of: .day, for: start)?.end
+                else { return nil }
+                for group in source.groups {
+                    if let time = group.time, time >= interval.start, time < interval.end {
+                        local.groups.append(group)
+                    }
+                }
+                start = end
+            }
+            if let untimed = day.groups.last, untimed.time == nil { local.groups.append(untimed) }
+            return local
+        }
+    }
+
+    func week(at now: Date, calendar: Calendar) -> [WeekAheadDay] {
+        let days = localDays(in: calendar)
+        var start = calendar.startOfDay(for: now)
+        guard let last = days.last, last.start >= start else { return [] }
+        var result: [WeekAheadDay] = []
+        for _ in 0..<7 {
+            let day = days.first { $0.start == start }
+            result.append(day?.remaining(at: now) ?? WeekAheadDay(date: start, count: nil, thumbnails: []))
+            guard let next = calendar.dateInterval(of: .day, for: start)?.end else { break }
+            start = next
+        }
+        return result
+    }
+
+    func entryDates(from now: Date, calendar: Calendar) -> [Date] {
+        let days = localDays(in: calendar)
+        guard let last = days.last, let expiry = calendar.dateInterval(of: .day, for: last.start)?.end,
+            expiry > now
+        else { return [now] }
+        var dates: Set<Date> = [now]
+        for day in days {
+            for group in day.groups {
+                if let time = group.time, time > now { dates.insert(time) }
+            }
+        }
+        dates.insertDayBoundaries(from: now, through: expiry, calendar: calendar)
         return dates.sorted()
     }
 }
@@ -147,6 +308,7 @@ struct UpNextWidgetRow: Codable, Sendable, Equatable, Identifiable {
     let airtime: Date?
     var thumbnail: String?
     var poster: String?
+    var backdrop: String?
 
     var id: WidgetRoute.Episode { episode }
 

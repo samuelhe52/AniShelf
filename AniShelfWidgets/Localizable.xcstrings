@@ -37,6 +37,22 @@
         }
       }
     },
+    "%lld / %lld ep." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld集"
+          }
+        }
+      }
+    },
     "%lld behind" : {
       "localizations" : {
         "ja" : {
@@ -49,6 +65,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "落后%lld集"
+          }
+        }
+      }
+    },
+    "%lld ep." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld集"
           }
         }
       }
@@ -81,6 +113,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播出时间已关闭"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
           }
         }
       }
@@ -181,22 +229,6 @@
         }
       }
     },
-    "Edit Widget to change filters" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「ウィジェットを編集」で条件を変更"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在「编辑小组件」中更改筛选条件"
-          }
-        }
-      }
-    },
     "EP %lld" : {
       "localizations" : {
         "ja" : {
@@ -225,6 +257,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第%1$lld集／共%2$lld集"
+          }
+        }
+      }
+    },
+    "Edit Widget to change filters" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ウィジェットを編集」で条件を変更"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「编辑小组件」中更改筛选条件"
+          }
+        }
+      }
+    },
+    "Entry Type" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "項目タイプ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动画类型"
           }
         }
       }
@@ -277,18 +341,146 @@
         }
       }
     },
-    "Favorites" : {
+    "Every 12 Hours" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "お気に入り"
+            "value" : "12時間ごと"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收藏"
+            "value" : "每12小时"
+          }
+        }
+      }
+    },
+    "Every 15 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每15分钟"
+          }
+        }
+      }
+    },
+    "Every 3 Hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3時間ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每3小时"
+          }
+        }
+      }
+    },
+    "Every 30 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每30分钟"
+          }
+        }
+      }
+    },
+    "Every 5 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每5分钟"
+          }
+        }
+      }
+    },
+    "Every 6 Hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6時間ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每6小时"
+          }
+        }
+      }
+    },
+    "Every Day" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毎日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天"
+          }
+        }
+      }
+    },
+    "Every Hour" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1時間ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每小时"
+          }
+        }
+      }
+    },
+    "Favorites Only" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りのみ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅限收藏"
           }
         }
       }
@@ -321,6 +513,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "资料库不可用"
+          }
+        }
+      }
+    },
+    "Movies" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映画"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电影"
           }
         }
       }
@@ -603,18 +811,50 @@
         }
       }
     },
-    "Rediscover a show or movie from your library every hour." : {
+    "Rediscover a show or movie from your library." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ライブラリの作品を1時間ごとに表示します。"
+            "value" : "ライブラリの作品をランダムに表示します。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每小时从收藏库中挑选一部作品。"
+            "value" : "从收藏库中随机挑选一部作品。"
+          }
+        }
+      }
+    },
+    "Rediscover three shows or movies from your library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリから3作品をランダムに表示します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从收藏库中随机挑选三部作品。"
+          }
+        }
+      }
+    },
+    "Rotation" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り替え間隔"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换频率"
           }
         }
       }
@@ -715,6 +955,22 @@
         }
       }
     },
+    "See how many episodes air each day over the next week." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日から7日間の放送予定を日ごとに確認できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看从今天起7天内每天播出的集数。"
+          }
+        }
+      }
+    },
     "See when the next episodes on your shelf air." : {
       "localizations" : {
         "ja" : {
@@ -747,6 +1003,22 @@
         }
       }
     },
+    "Series" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シリーズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动画系列"
+          }
+        }
+      }
+    },
     "Set a show to Watching." : {
       "localizations" : {
         "ja" : {
@@ -775,6 +1047,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收藏不可用"
+          }
+        }
+      }
+    },
+    "Show Memories" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "思い出を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示回忆"
           }
         }
       }
@@ -823,6 +1111,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "玻璃灯塔"
+          }
+        }
+      }
+    },
+    "Three Picks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3作品"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三部作品"
           }
         }
       }
@@ -971,6 +1275,22 @@
         }
       }
     },
+    "Upcoming: %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送予定%lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待播%lld集"
+          }
+        }
+      }
+    },
     "Update in AniShelf" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1016,6 +1336,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在看"
+          }
+        }
+      }
+    },
+    "Week Ahead" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これからの7日間"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未来7天"
+          }
+        }
+      }
+    },
+    "You finished this %lld years ago today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You finished this %lld year ago today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You finished this %lld years ago today"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前の今日、見終えました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前的今天，你看完了这部作品"
+          }
+        }
+      }
+    },
+    "You started this %lld years ago today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You started this %lld year ago today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You started this %lld years ago today"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前の今日、見始めました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前的今天，你开始看这部作品"
           }
         }
       }

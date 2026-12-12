@@ -21,19 +21,11 @@ struct WidgetSnapshots: Sendable {
         self.shelf = shelf
     }
 
-    init(reading files: WidgetSnapshotFiles) {
+    init(reading files: WidgetSnapshotFiles, updates: Self = .init()) {
         self.init(
-            upNext: UpNextWidgetSnapshot.read(from: files),
-            continueWatching: ContinueWatchingSnapshot.read(from: files),
-            shelf: FromYourShelfSnapshot.read(from: files)
-        )
-    }
-
-    func merging(_ updates: Self) -> Self {
-        Self(
-            upNext: updates.upNext ?? upNext,
-            continueWatching: updates.continueWatching ?? continueWatching,
-            shelf: updates.shelf ?? shelf
+            upNext: updates.upNext ?? UpNextWidgetSnapshot.read(from: files),
+            continueWatching: updates.continueWatching ?? ContinueWatchingSnapshot.read(from: files),
+            shelf: updates.shelf ?? FromYourShelfSnapshot.read(from: files)
         )
     }
 
@@ -80,87 +72,62 @@ struct WidgetSnapshotWriter {
     struct Plan {
         let snapshots: WidgetSnapshots
         let artworkToPrepare: [String: WidgetPosterSize]
-
-        func unreadyShelfPages(
-            _ rollovers: Set<ShelfWidgetFilter>, replacing current: FromYourShelfSnapshot?,
-            with next: FromYourShelfSnapshot, images: [String: Data], permanentlyUnavailable: Set<String>
-        ) -> Set<ShelfWidgetFilter> {
-            rollovers.filter { filter in
-                let admitted = snapshots.shelf?.pools.first { $0.filter == filter }?.picks.compactMap(\.poster) ?? []
-                if admitted.contains(where: {
-                    artworkToPrepare[$0] != nil && images[$0] == nil && !permanentlyUnavailable.contains($0)
-                }) {
-                    return true
-                }
-                // A tight budget may admit no replacement artwork. Keep an illustrated page
-                // if the proposed page has posters that could be prepared on a later publish.
-                return admitted.isEmpty
-                    && (current?.pools.first { $0.filter == filter }?.picks.contains { $0.poster != nil } == true)
-                    && (next.pools.first { $0.filter == filter }?.picks.compactMap(\.poster).contains {
-                        !permanentlyUnavailable.contains($0)
-                    } == true)
-            }
-        }
     }
 
     func plan(
-        _ updates: WidgetSnapshots, installedShelfFilters: Set<ShelfWidgetFilter>, availableArtwork: Set<String> = []
+        _ updates: WidgetSnapshots, availableArtwork: Set<String> = []
     ) throws -> Plan {
-        var snapshots = WidgetSnapshots(reading: files).merging(updates)
-        let resident = try imageSizes()
+        var snapshots = WidgetSnapshots(reading: files, updates: updates)
+        let resident = try imageNames()
         var admitted = Set<String>()
         var missing: [String: WidgetPosterSize] = [:]
         var remaining = imageBudget
 
         func admit(
             _ filename: String?, size: WidgetPosterSize, within budget: inout Int, charged: inout Set<String>
-        ) -> String? {
-            guard let filename, resident[filename] != nil || availableArtwork.contains(filename) else { return nil }
+        ) throws -> String? {
+            guard let filename else { return nil }
+            let cached = resident.contains(filename)
+            guard cached || availableArtwork.contains(filename) else { return nil }
             if charged.contains(filename) { return filename }
             // Charge the same ceiling for new and cached artwork. Older files above the ceiling
             // count at their actual size, so they can stay without exceeding the physical cap.
-            let cost = max(imageCharge(size), resident[filename] ?? 0)
+            var cost = imageCharge(size)
+            if cached {
+                let sizeOnDisk = try files.image(filename).resourceValues(forKeys: [.fileSizeKey]).fileSize
+                cost = max(cost, sizeOnDisk ?? 0)
+            }
             guard cost <= budget else { return nil }
             budget -= cost
             charged.insert(filename)
-            if resident[filename] == nil { missing[filename] = size }
+            if !cached { missing[filename] = size }
             return filename
         }
 
-        snapshots.upNext?.mapImages { admit($0, size: $1, within: &remaining, charged: &admitted) }
-        snapshots.continueWatching?.mapImages { admit($0, size: $1, within: &remaining, charged: &admitted) }
-
-        if let shelf = snapshots.shelf {
-            let poolCount = installedShelfFilters.count
-            let share = poolCount == 0 ? 0 : remaining / poolCount
-            var pools = shelf.pools.map { pool in
-                guard installedShelfFilters.contains(pool.filter) else { return pool }
-                var pool = pool
-                var budget = share
-                var charged = Set<String>()
-                for index in pool.picks.indices {
-                    pool.picks[index].poster = admit(
-                        pool.picks[index].poster, size: .poster, within: &budget, charged: &charged)
-                }
-                admitted.formUnion(charged)
-                return pool
+        // Admit the thumbnails and poster fallbacks before optional landscape artwork.
+        for backdrops in [false, true] {
+            func admitPriority(_ filename: String?, size: WidgetPosterSize) throws -> String? {
+                guard (size == .backdrop) == backdrops else { return filename }
+                return try admit(filename, size: size, within: &remaining, charged: &admitted)
             }
-            // A fallback pool can reuse admitted images without taking a share from installed filters.
-            for index in pools.indices where !installedShelfFilters.contains(pools[index].filter) {
-                for pick in pools[index].picks.indices {
-                    if let filename = pools[index].picks[pick].poster, !admitted.contains(filename) {
-                        pools[index].picks[pick].poster = nil
-                    }
-                }
-            }
-            snapshots.shelf = FromYourShelfSnapshot(categories: shelf.categories, pools: pools)
+            try snapshots.upNext?.mapImages(admitPriority)
+            try snapshots.continueWatching?.mapImages(admitPriority)
         }
 
+        // The shelf exports one image per matching title, independently of the
+        // schedule/progress budget. A failed or unavailable backdrop falls back to a poster.
+        snapshots.shelf?.selectArtwork { filename, size in
+            if resident.contains(filename) { return true }
+            guard availableArtwork.contains(filename) else { return false }
+            missing[filename] = size
+            return true
+        }
         return Plan(snapshots: snapshots, artworkToPrepare: missing)
     }
 
-    /// Retire obsolete references before freeing space, then add the approved artwork before
-    /// publishing any snapshot that refers to it. Both phases use atomic snapshot replacement.
+    /// Atomically replace each snapshot when its artwork is available.
+    ///
+    /// Retire obsolete references before deleting files, then write new images before publishing their names.
     func write(
         _ plan: Plan, images: [String: Data] = [:], onChange: (WidgetSnapshotKind) -> Void = { _ in }
     ) throws {
@@ -169,12 +136,16 @@ struct WidgetSnapshotWriter {
         var changed = Set<WidgetSnapshotKind>()
         defer { changed.forEach(onChange) }
 
-        let resident = Set(try imageSizes().keys).intersection(plan.snapshots.imageFilenames)
-        let available = plan.snapshots.keepingImages(resident)
-        try save(available, changed: &changed)
-        try sweep(keeping: resident)
+        let current = try imageNames()
+        var written = current.intersection(plan.snapshots.imageFilenames)
+        let addingImages = !images.isEmpty && !plan.artworkToPrepare.isEmpty
+        // A batch that only adds artwork needs just one snapshot replacement.
+        if !addingImages || written.count < current.count {
+            try save(plan.snapshots.keepingImages(written), changed: &changed)
+            try removeImages(current.subtracting(written))
+        }
+        guard addingImages else { return }
 
-        var written = resident
         do {
             for (filename, size) in plan.artworkToPrepare {
                 guard let data = images[filename], data.count <= imageCharge(size), !written.contains(filename) else {
@@ -185,7 +156,7 @@ struct WidgetSnapshotWriter {
             }
             try save(plan.snapshots.keepingImages(written), changed: &changed)
         } catch {
-            try? sweep(keeping: WidgetSnapshots(reading: files).imageFilenames)
+            try? removeImages(imageNames().subtracting(WidgetSnapshots(reading: files).imageFilenames))
             throw error
         }
     }
@@ -206,34 +177,27 @@ struct WidgetSnapshotWriter {
         try save(snapshots.shelf)
     }
 
-    func removeSnapshots(except installedKinds: Set<WidgetSnapshotKind>) throws {
-        let fileManager = FileManager.default
-        let obsolete = WidgetSnapshotKind.allCases.filter {
-            !installedKinds.contains($0) && fileManager.fileExists(atPath: files.snapshot($0).path)
-        }
-        guard !obsolete.isEmpty else { return }
-        for kind in obsolete {
-            try fileManager.removeItem(at: files.snapshot(kind))
-        }
-        try sweep(keeping: WidgetSnapshots(reading: files).imageFilenames)
+    /// A removed widget releases its artwork, but a later installation can still read its metadata.
+    func removeArtwork(except installedKinds: Set<WidgetSnapshotKind>) throws {
+        let installed = Set(installedKinds.map(\.snapshotKind))
+        let snapshots = WidgetSnapshots(reading: files)
+        let retired = snapshots.keepingKinds(snapshots.kinds.subtracting(installed))
+        guard !retired.imageFilenames.isEmpty else { return }
+        var changed = Set<WidgetSnapshotKind>()
+        try save(retired.keepingImages([]), changed: &changed)
+        try removeImages(imageNames().subtracting(snapshots.keepingKinds(installed).imageFilenames))
     }
 
-    private func imageSizes() throws -> [String: Int] {
-        let keys: [URLResourceKey] = [.fileSizeKey]
-        return try imageFiles(prefetching: keys).reduce(into: [:]) { sizes, url in
-            sizes[url.lastPathComponent] = try url.resourceValues(forKeys: Set(keys)).fileSize ?? 0
-        }
-    }
-
-    private func sweep(keeping filenames: Set<String>) throws {
-        for url in try imageFiles() where !filenames.contains(url.lastPathComponent) {
-            try FileManager.default.removeItem(at: url)
-        }
-    }
-
-    private func imageFiles(prefetching keys: [URLResourceKey] = []) throws -> [URL] {
+    // Only budgeted artwork needs file sizes. The shelf can contain thousands of files.
+    private func imageNames() throws -> Set<String> {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: files.images.path) else { return [] }
-        return try fileManager.contentsOfDirectory(at: files.images, includingPropertiesForKeys: keys)
+        return Set(try fileManager.contentsOfDirectory(atPath: files.images.path))
+    }
+
+    private func removeImages(_ names: Set<String>) throws {
+        for name in names {
+            try FileManager.default.removeItem(at: files.image(name))
+        }
     }
 }

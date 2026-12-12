@@ -34,14 +34,31 @@ Claude Code orchestrated.
 
 - Slice 4 also took slice 3's follow-ups that affect ordinary use; slice 5 (design review)
   was added by Samuel during the run.
-- Up Next large fits whole day groups to its height rather than a fixed six rows.
+- Up Next large originally fit whole day groups. [009](009-week-and-picks.md) moves
+  the dates into the rows so the last visible day can be partial.
+- [010](010-full-shelf.md) replaces the original daily shelf pages with full exports.
+  Three Picks now has a separate gallery entry and shares the shelf snapshot.
+- [011](011-artwork-framing.md) adds group bounds and attention to exported artwork.
+  Each widget chooses its crop after measuring the frame.
+- [012](012-attention-windows.md) keeps group protection and scores the visible
+  attention in each candidate crop, with a preference for space above captions.
+- [013](013-counts-and-cache.md) resolves both circular count follow-ups from
+  [003](003-lock-screen.md) and keeps shelf export from filling the app's memory cache.
+- [014](014-first-install.md) retains metadata for first installation and moves library
+  reads to a separate actor. Widget-driven requests and artwork remain installation-gated.
+
+## Device validation
+
+On 2026-12-12 Samuel confirmed that the whole-card dissolve in `3acb549a` works
+when the shelf rotates on a physical iPhone. The iOS 27.2 simulator showed the
+new entry without animating the transition.
 
 ## Open questions
 
 - The signed `make build` and Xcode Cloud fail until the provisioning profiles include
   the App Group for `com.samuelhe.MyAnimeList` and `com.samuelhe.MyAnimeList.Widgets`.
-- Verified only on the iPhone simulator: Mac (build only), iPad layouts and
-  multi-window routing, physical devices, live CloudKit delivery, StandBy night mode,
-  Smart Stack promotion, privacy redaction and iOS 26 (code only).
+- Remaining coverage includes iPad layouts and multi-window routing, live CloudKit
+  delivery, StandBy night mode, Smart Stack promotion and privacy redaction.
+  The Mac app was built only. iOS 26 was reviewed in code only.
 - `accentedDesaturated` images still need Samuel's on-device judgment ([006](006-design.md)).
 - Deferred review findings are listed in each slice record's Follow-ups.

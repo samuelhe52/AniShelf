@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import ImageIO
 import SwiftUI
 import WidgetKit
 
@@ -33,6 +34,7 @@ struct WidgetHeading: View {
             Text(title)
         } icon: {
             Image(systemName: icon)
+                .foregroundStyle(.blue)
                 .widgetAccentable()
         }
         .font(.caption.weight(.semibold))
@@ -69,11 +71,33 @@ struct WidgetEmptyState: View {
     }
 }
 
+extension EnvironmentValues {
+    /// How many lines a small widget's title may take under an artwork band.
+    @Entry var widgetBandTitleLines = 1
+    @Entry var widgetHasArtworkScrim = false
+}
+
+extension EdgeInsets {
+    /// A medium list sits 4 pt closer to the top and bottom edges. The heading's and the
+    /// last row's line boxes already add that space, and it lets three rows keep a clear
+    /// gap under the heading.
+    func forList(in family: WidgetFamily) -> EdgeInsets {
+        guard family == .systemMedium else { return self }
+        return EdgeInsets(top: top - 4, leading: leading, bottom: bottom - 4, trailing: trailing)
+    }
+}
+
 struct WidgetSecondaryTextStyle: ViewModifier {
     @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.widgetHasArtworkScrim) private var hasArtworkScrim
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content.foregroundStyle(renderingMode == .fullColor ? .secondary : .primary)
+        if hasArtworkScrim {
+            content.foregroundStyle(.white.opacity(0.82))
+        } else {
+            content.foregroundStyle(renderingMode == .fullColor ? .secondary : .primary)
+        }
     }
 }
 
@@ -83,39 +107,225 @@ extension View {
     }
 }
 
-struct WidgetPoster: View {
+struct WidgetArtwork: View {
+    enum RoundedCorners {
+        case all
+        case trailing
+        case none
+    }
+
     let filename: String?
     let width: CGFloat
     let height: CGFloat
     var isHero = false
+    var hasBottomCaption = false
+    var roundedCorners: RoundedCorners = .all
+    var fallbackFilename: String?
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
-        let image = redaction.contains(.placeholder) ? nil : filename.flatMap(Self.image)
+        let artwork =
+            redaction.contains(.placeholder)
+            ? nil : filename.flatMap(image) ?? fallbackFilename.flatMap(image)
         let radius = min(16, max(4, min(width, height) * 0.11))
         Color.secondary.opacity(redaction.contains(.placeholder) ? 0.20 : 0.12)
             .frame(width: width, height: height)
             .overlay {
-                if let image {
-                    Image(uiImage: image)
+                if let artwork {
+                    Image(uiImage: artwork.image)
                         .resizable()
                         .widgetAccentedRenderingMode(.accentedDesaturated)
                         .scaledToFill()
+                        .offset(artwork.offset)
                 } else if !redaction.contains(.placeholder) {
                     Image(systemName: "film")
                         .font(isHero ? .title3 : .caption2)
                         .foregroundStyle(.secondary)
                 }
             }
-            .clipShape(.rect(cornerRadius: radius))
+            .clipShape(
+                .rect(
+                    topLeadingRadius: roundedCorners == .all ? radius : 0,
+                    bottomLeadingRadius: roundedCorners == .all ? radius : 0,
+                    bottomTrailingRadius: roundedCorners == .none ? 0 : radius,
+                    topTrailingRadius: roundedCorners == .all || roundedCorners == .trailing ? radius : 0
+                )
+            )
             .accessibilityHidden(true)
     }
 
-    private static func image(named name: String) -> UIImage? {
+    private func image(named name: String) -> (image: UIImage, offset: CGSize)? {
         if let sample = WidgetSampleArtwork(rawValue: name) {
-            return sample.image
+            return (sample.image, .zero)
         }
-        return WidgetSnapshotFiles.shared.flatMap { UIImage(contentsOfFile: $0.image(name).path) }
+        guard let url = WidgetSnapshotFiles.shared?.image(name),
+            let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            let bitmap = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        let image = UIImage(cgImage: bitmap)
+        let focus = isHero ? WidgetArtworkFocus.read(from: source) : nil
+        return (
+            image,
+            focus?.offset(for: image.size, in: CGSize(width: width, height: height), hasBottomCaption: hasBottomCaption)
+                ?? .zero
+        )
+    }
+}
+
+struct WidgetArtworkBand<Details: View>: View {
+    let filename: String?
+    var fallbackFilename: String?
+    var flexibleHeight = false
+    @ViewBuilder var details: Details
+    @Environment(\.widgetContentMargins) private var margins
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        // Only put text over artwork on the full-color Home Screen.
+        let extendsArtwork = !flexibleHeight && renderingMode == .fullColor && showsContainerBackground
+        GeometryReader { bounds in
+            if extendsArtwork {
+                let fullBleed = family == .systemSmall
+                WidgetArtworkLayout(maxTextHeight: fullBleed ? nil : bounds.size.height * 0.40 - 10) {
+                    GeometryReader { unobscured in
+                        if fullBleed {
+                            fullBleedArtwork(size: bounds.size, textTop: unobscured.size.height)
+                        } else {
+                            extendedArtwork(size: bounds.size, textTop: unobscured.size.height)
+                        }
+                    }
+                    extendedDetails(fullBleed: fullBleed)
+                }
+            } else {
+                let bandHeight = bounds.size.height * 0.55
+                VStack(alignment: .leading, spacing: flexibleHeight ? 5 : 0) {
+                    artwork
+                        .frame(
+                            minHeight: flexibleHeight ? 100 : bandHeight, maxHeight: flexibleHeight ? nil : bandHeight
+                        )
+                    details
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(
+                            EdgeInsets(
+                                top: flexibleHeight ? 0 : margins.top, leading: margins.leading,
+                                bottom: margins.bottom, trailing: margins.trailing
+                            )
+                        )
+                        .layoutPriority(1)
+                }
+            }
+        }
+    }
+
+    private func fullBleedArtwork(size: CGSize, textTop: CGFloat) -> some View {
+        let textStart = textTop / max(size.height, 1)
+        return WidgetArtwork(
+            filename: filename, width: size.width, height: size.height, isHero: true, hasBottomCaption: true,
+            roundedCorners: .none,
+            fallbackFilename: fallbackFilename
+        )
+        .overlay {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: max(0, textStart - 0.36)),
+                    .init(color: .black.opacity(0.22), location: max(0, textStart - 0.20)),
+                    .init(color: .black.opacity(0.70), location: textStart),
+                    .init(color: .black.opacity(0.90), location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func extendedDetails(fullBleed: Bool) -> some View {
+        details
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(
+                EdgeInsets(
+                    top: 0, leading: margins.leading,
+                    bottom: fullBleed ? max(0, margins.bottom - 3) : margins.bottom, trailing: margins.trailing
+                )
+            )
+            .environment(\.colorScheme, .dark)
+            .environment(\.widgetBandTitleLines, fullBleed ? 2 : 1)
+            .environment(\.widgetHasArtworkScrim, fullBleed)
+    }
+
+    /// WidgetKit can't render `backgroundExtensionEffect()`, so this draws the same idea:
+    /// a blurred mirror of the band continues under the text, and the sharp band fades into it.
+    private func extendedArtwork(size: CGSize, textTop: CGFloat) -> some View {
+        // Crossfade around the first line, even when there is no synopsis.
+        let textStart = textTop / max(size.height, 1)
+        let bandHeight = min(size.height, textTop + size.height * 0.05)
+        let band = WidgetArtwork(
+            filename: filename, width: size.width, height: bandHeight, isHero: true, roundedCorners: .none,
+            fallbackFilename: fallbackFilename
+        )
+        // Blur a quarter-size copy: a full-size blur exceeds what a large widget can render.
+        let scale: CGFloat = 0.25
+        let smallBand = WidgetArtwork(
+            filename: filename, width: size.width * scale, height: bandHeight * scale, isHero: true,
+            roundedCorners: .none, fallbackFilename: fallbackFilename
+        )
+        return ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                smallBand
+                smallBand.scaleEffect(x: 1, y: -1)
+            }
+            .frame(width: size.width * scale, height: size.height * scale, alignment: .top)
+            .clipped()
+            .blur(radius: 30 * scale, opaque: true)
+            .scaleEffect(1 / scale, anchor: .topLeading)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            band
+                .mask {
+                    LinearGradient(
+                        stops: [.init(color: .black, location: 0.87), .init(color: .clear, location: 1)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                }
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: max(0, textStart - 0.25)),
+                    .init(color: .black.opacity(0.2), location: max(0, textStart - 0.15)),
+                    .init(color: .black.opacity(0.69), location: textStart),
+                    .init(color: .black.opacity(0.84), location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        }
+        .frame(width: size.width, height: size.height)
+        .accessibilityHidden(true)
+    }
+
+    private var artwork: some View {
+        GeometryReader { artwork in
+            WidgetArtwork(
+                filename: filename, width: artwork.size.width, height: artwork.size.height, isHero: true,
+                roundedCorners: .none, fallbackFilename: fallbackFilename
+            )
+        }
+    }
+}
+
+/// Give the artwork the height above the actual caption, not its full line budget.
+fileprivate struct WidgetArtworkLayout: Layout {
+    let maxTextHeight: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let textProposal = ProposedViewSize(width: bounds.width, height: maxTextHeight)
+        let textHeight = subviews[1].sizeThatFits(textProposal).height
+        let textTop = max(0, bounds.height - textHeight)
+        subviews[0].place(
+            at: bounds.origin, anchor: .topLeading, proposal: .init(width: bounds.width, height: textTop))
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: textProposal)
     }
 }
 
@@ -129,5 +339,54 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// Stacks rows at their ideal heights. When the rows fill the space and another row
+/// would not fit, it spreads the leftover height between them (up to `maxExtraSpacing`
+/// per gap) and centers the rest, instead of leaving a gap at the bottom. A short list
+/// stays top-aligned.
+struct WidgetRowStack: Layout {
+    var spacing: CGFloat
+    var maxExtraSpacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let heights = idealHeights(subviews, width: proposal.width)
+        let natural = naturalHeight(heights)
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        if let available = proposal.height, fills(available, natural: natural, heights: heights) {
+            return CGSize(width: width, height: available)
+        }
+        return CGSize(width: width, height: natural)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let heights = idealHeights(subviews, width: bounds.width)
+        let natural = naturalHeight(heights)
+        let fillsSpace = fills(bounds.height, natural: natural, heights: heights)
+        let leftover = fillsSpace ? bounds.height - natural : 0
+        let extra = fillsSpace ? min(maxExtraSpacing, leftover / CGFloat(subviews.count - 1)) : 0
+        var y = bounds.minY + (leftover - extra * CGFloat(max(0, subviews.count - 1))) / 2
+        for (subview, height) in zip(subviews, heights) {
+            subview.place(
+                at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                proposal: ProposedViewSize(width: bounds.width, height: height)
+            )
+            y += height + spacing + extra
+        }
+    }
+
+    private func idealHeights(_ subviews: Subviews, width: CGFloat?) -> [CGFloat] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+    }
+
+    private func naturalHeight(_ heights: [CGFloat]) -> CGFloat {
+        heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1))
+    }
+
+    private func fills(_ available: CGFloat, natural: CGFloat, heights: [CGFloat]) -> Bool {
+        guard heights.count > 1, available.isFinite, available > natural else { return false }
+        let averageRow = heights.reduce(0, +) / CGFloat(heights.count)
+        return available - natural < averageRow + spacing
     }
 }
