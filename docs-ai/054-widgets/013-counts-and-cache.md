@@ -35,5 +35,5 @@ memory cache. Decoded images could outlive their batch.
   1.67 seconds after. Repeat publication took 0.60 and 0.11 seconds respectively,
   with no new image requests. These are single runs.
 - On the simulator's 147-title library, relaunching restored one missing backdrop
-  byte-for-byte and left the other 165 image files untouched. Physical iPhone
-  rendering and memory pressure remain unverified.
+  byte-for-byte and left the other 165 image files untouched. The circular count
+  and memory pressure under a large export still need physical iPhone validation.

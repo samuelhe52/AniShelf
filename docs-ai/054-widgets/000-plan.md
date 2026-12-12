@@ -58,8 +58,11 @@ Slices, each its own PR, merged before the next starts:
 - The app stores raw values (dates, numbers, titles in the library's display language),
   not formatted strings. The widget formats dates when it draws, so text such as
   "in 2 hours" stays current.
-- The writer only writes when the encoded payload changed, and reloads only the widget
-  kinds whose data changed (`reloadTimelines(ofKind:)`).
+- Keep library metadata available before installation. Include schedule metadata when
+  Timeline produces it. New image work and widget-driven schedule requests require
+  installed readers.
+- The writer only writes when the encoded payload changes. If installation discovery
+  finishes after a write, notify the newly discovered readers of that change too.
 
 ### Images
 
@@ -76,8 +79,9 @@ Slices, each its own PR, merged before the next starts:
 ### Up Next freshness (no background refresh)
 
 - The timeline's data stays in `AiringTimelineStore` and its disk cache (052.002). The
-  app publishes Up Next whenever the store's content changes, whether the Timeline page
-  or the widget refresh caused it.
+  app publishes Up Next whenever the store produces usable content, whether the Timeline
+  page or the widget refresh caused it. On activation publish cached data immediately
+  after discovering an installed schedule widget. Debounce later query edits only.
 - Widget-gated foreground refresh (Samuel's choice): when the app becomes active and
   `WidgetCenter` reports Up Next or Week Ahead installed, the app opens the store with the
   library's query without showing the page. The store's existing freshness rules apply
@@ -171,7 +175,7 @@ category and status filter).
 
 | Choice | Reason and alternative |
 | --- | --- |
-| Snapshot, not the SwiftData store in the App Group | Samuel's choice after review. Moving the store needs a crash-safe one-way migration, breaks downgrades, risks 0xdead10cc on background writes, lets a new widget meet an unmigrated store after updates, and still leaves the airing rows and images as snapshots. Text data is small (well under 100 KB); images dominate either way. |
+| Snapshot, not the SwiftData store in the App Group | Samuel's choice after review. Moving the store needs a crash-safe one-way migration, breaks downgrades, risks 0xdead10cc on background writes, lets a new widget meet an unmigrated store after updates, and still leaves the airing rows and images as snapshots. Text data scales with the library. Images dominate storage. |
 | Widget-gated foreground refresh, no background refresh | Without it Up Next updates only when Timeline opens. Background refresh was ruled out. |
 | Timeline built from airtimes | The widget stays correct between app launches; the fork's 30-minute single entry left aired episodes on screen. |
 | Images produced by the app, budgeted and swept | The extension stays offline and within memory; disk stays small. The fork cached 48 full-size images. |
@@ -202,3 +206,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-12: preserve groups in each widget frame and isolate synchronous Vision requests — see [011-artwork-framing.md](011-artwork-framing.md)
 - Updated 2026-12-12: score visible artwork windows while preserving groups and allowing for bottom captions — see [012-attention-windows.md](012-attention-windows.md)
 - Updated 2026-12-12: share schedule coverage with the circular accessory and limit decoded artwork retention during shelf export — see [013-counts-and-cache.md](013-counts-and-cache.md)
+- Updated 2026-12-12: prepare library metadata off the main actor, retain it before installation and publish cached schedules on short visits — see [014-first-install.md](014-first-install.md)
