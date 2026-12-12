@@ -207,3 +207,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-12: score visible artwork windows while preserving groups and allowing for bottom captions — see [012-attention-windows.md](012-attention-windows.md)
 - Updated 2026-12-12: share schedule coverage with the circular accessory and limit decoded artwork retention during shelf export — see [013-counts-and-cache.md](013-counts-and-cache.md)
 - Updated 2026-12-12: prepare library metadata off the main actor, retain it before installation and publish cached schedules on short visits — see [014-first-install.md](014-first-install.md)
+- Updated 2026-12-13: retain cached rows and require fresh schedules for widget counts — see [015-schedule-freshness.md](015-schedule-freshness.md)

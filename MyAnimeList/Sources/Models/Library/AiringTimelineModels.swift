@@ -318,7 +318,7 @@ struct AiringTimelineContent: Equatable {
     let days: [AiringTimelineDay]
     /// Every day from the first season start (at most `backDays` back) to the last known episode.
     let stripDays: [Date]
-    /// The strip also exists during a partial cache load. Only a record for each show confirms empty days.
+    /// Cached rows can still appear while widget counts wait for fresh records for every show.
     var hasCompleteSchedule = true
 
     static func empty(today: Date) -> Self {
@@ -349,10 +349,14 @@ enum AiringTimelineBuilder {
     ) -> AiringTimelineContent {
         var rows: [AiringTimelineRow] = []
         var hasCompleteSchedule = true
+        let today = query.calendarToday
         for (seriesID, entries) in query.entriesBySeries {
             guard let record = records[seriesID] else {
                 hasCompleteSchedule = false
                 continue
+            }
+            if record.tmdbNeedsRefetch(now: now, today: today) {
+                hasCompleteSchedule = false
             }
             rows += self.rows(for: record, entries: entries, query: query, now: now).map { row in
                 var row = row

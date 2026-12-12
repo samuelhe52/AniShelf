@@ -451,7 +451,7 @@ struct UpNextWidgetTests {
                 ])
         }
 
-        @MainActor @Test func weekDistinguishesAMissingRecordFromAKnownEmptySchedule() throws {
+        @MainActor @Test func weekRequiresFreshRecordsForCountsButKeepsCachedRows() throws {
             let entry = AnimeEntry(name: "Series", type: .series, tmdbID: 1)
             // Santiago skips midnight on September 5. September 10 must still have a known count.
             var calendar = Calendar(identifier: .gregorian)
@@ -473,16 +473,25 @@ struct UpNextWidgetTests {
                 return projection.snapshot
             }
             #expect(try project([:]).weekAhead == nil)
-            let empty = AiringTimelineShowRecord(
-                seriesID: 1, fetchedAt: now,
-                details: .init(
-                    schedule: .init(firstAirDate: nil, nextEpisode: nil, lastEpisode: nil, seasonAirDates: [:]),
-                    externalIDs: .init(tvdbID: nil, imdbID: nil)
-                ),
-                seasonNumbers: [], episodes: []
-            )
-            let schedule = try #require(try project([1: empty]).weekAhead)
+            func record(age: TimeInterval, next: TMDbNextEpisodeSchedule? = nil) -> AiringTimelineShowRecord {
+                AiringTimelineShowRecord(
+                    seriesID: 1, fetchedAt: now.addingTimeInterval(-age),
+                    details: .init(
+                        schedule: .init(firstAirDate: nil, nextEpisode: next, seasonAirDates: [:]),
+                        externalIDs: .init(tvdbID: nil, imdbID: nil)
+                    ),
+                    seasonNumbers: next.map { [$0.seasonNumber] } ?? [], episodes: next.map { [$0] } ?? []
+                )
+            }
+            let closedLimit = AiringTimelinePolicy.closedRecordMaxAge
+            let schedule = try #require(try project([1: record(age: closedLimit)]).weekAhead)
             #expect(schedule.week(at: now, calendar: query.calendar).map(\.count) == [0, 0, 0, 0, 0, 0, 0])
+            #expect(try project([1: record(age: closedLimit + 1)]).weekAhead == nil)
+
+            let next = TMDbNextEpisodeSchedule(seasonNumber: 1, airDate: query.calendarToday, episodeNumber: 5)
+            let stale = try project([1: record(age: AiringTimelinePolicy.openRecordMaxAge + 1, next: next)])
+            #expect(stale.rows.map(\.title) == ["Series"])
+            #expect(stale.weekAhead == nil)
         }
 
         @MainActor @Test(arguments: [true, false])
