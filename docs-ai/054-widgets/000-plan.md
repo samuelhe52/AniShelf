@@ -39,8 +39,8 @@ Slices, each its own PR, merged before the next starts:
 
 ### Non-goals
 
-- Mac widgets, the iPad extra-large Week layout, and a pinned-show widget (needs the
-  unmerged 019 App Intents branch). Deferred, not rejected.
+- Extra-large layouts and a pinned-show widget (needs the unmerged 019 App Intents
+  branch). Deferred, not rejected.
 - Background refresh for widgets. Samuel ruled it out.
 - A shared SwiftData store in the App Group (see Alternatives).
 - Live Activities and a stats widget.
@@ -49,10 +49,9 @@ Slices, each its own PR, merged before the next starts:
 
 ### Data: a snapshot in the App Group
 
-- App Group `group.com.samuelhe.MyAnimeList` on the iOS app and the new widget extension
-  (`com.samuelhe.MyAnimeList.Widgets`, iOS only, embedded like
-  `AiringNotificationContent` with an iOS platform filter). Lab and the Mac app do not
-  get the group.
+- The app and `com.samuelhe.MyAnimeList.Widgets` share a local App Group container:
+  `group.com.samuelhe.MyAnimeList` on iOS, a team-prefixed group on macOS.
+  Lab has neither the group nor the extension.
 - One small versioned JSON file per data kind (Up Next in slice 1, library widgets in
   slice 3). The widget treats a missing, unreadable, or newer-version file as "no data".
 - The app stores raw values (dates, numbers, titles in the library's display language),
@@ -184,7 +183,7 @@ category and status filter).
 | `accentedDesaturated` images | Samuel's default; judged on device. Full color was the alternative. |
 | Full shelf export | Replaces daily pages, which skipped or repeated titles at different rotation speeds. |
 | Tap switches to Timeline and opens the card | Episode cards belong to the Timeline style on iOS (052.006). The fallback is the entry detail. |
-| Mac, iPad Week, pinned show deferred | This run verifies on the iPhone simulator only; pinned show needs 019. |
+| One extension for iOS and native Mac | Share the layouts and offline data rules. Mac clicks use the window's inspector. Extra-large layouts remain deferred. |
 
 ## Validation
 
@@ -208,3 +207,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-12: share schedule coverage with the circular accessory and limit decoded artwork retention during shelf export — see [013-counts-and-cache.md](013-counts-and-cache.md)
 - Updated 2026-12-12: prepare library metadata off the main actor, retain it before installation and publish cached schedules on short visits — see [014-first-install.md](014-first-install.md)
 - Updated 2026-12-13: retain cached rows and require fresh schedules for widget counts — see [015-schedule-freshness.md](015-schedule-freshness.md)
+- Updated 2026-12-13: extend the five existing widgets to native Mac, replacing the iOS-only target and App Group decision — see [016-native-mac.md](016-native-mac.md)

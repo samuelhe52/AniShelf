@@ -16,10 +16,14 @@ struct UpNextWidget: Widget {
         }
         .configurationDisplayName("Up Next")
         .description("See when the next episodes on your shelf air.")
-        .supportedFamilies([
-            .systemSmall, .systemMedium, .systemLarge,
-            .accessoryRectangular, .accessoryInline, .accessoryCircular
-        ])
+        #if os(iOS)
+            .supportedFamilies([
+                .systemSmall, .systemMedium, .systemLarge,
+                .accessoryRectangular, .accessoryInline, .accessoryCircular
+            ])
+        #else
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        #endif
         .contentMarginsDisabled()
     }
 }
@@ -73,7 +77,11 @@ struct UpNextProvider: TimelineProvider {
     }
 
     private func usesCounts(in context: Context) -> Bool {
-        weekAhead || context.family == .accessoryCircular
+        #if os(iOS)
+            weekAhead || context.family == .accessoryCircular
+        #else
+            weekAhead
+        #endif
     }
 
     func placeholder(in context: Context) -> UpNextEntry {

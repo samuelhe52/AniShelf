@@ -23,7 +23,7 @@
 		9F6A869F30BEB30B00DA5FFC /* ScreenSaverArtworkAnalysis in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = 9F6A86A030BEB30B00DA5FFC /* ScreenSaverArtworkAnalysis */; };
 		9FC4E0422F00000000000005 /* AniShelf.saver in Embed Screen Saver */ = {isa = PBXBuildFile; fileRef = 9FC4E0422F00000000000006 /* AniShelf.saver */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9FA17E520000000000000001 /* AiringNotificationContent.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000002 /* AiringNotificationContent.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		9FA17E530000000000000001 /* AniShelfWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000002 /* AniShelfWidgets.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		9FA17E530000000000000001 /* AniShelfWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000002 /* AniShelfWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9FA17E520000000000000003 /* AiringReminderCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000004 /* AiringReminderCard.swift */; };
 		9FA17E520000000000000020 /* EpisodeProgressDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */; };
 		9FA17E520000000000000011 /* UserNotificationsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000012 /* UserNotificationsUI.framework */; };
@@ -175,6 +175,7 @@
 				Tests/MyAnimeListTests/LibrarySyncRecorderBehaviorTests.swift,
 				Tests/MyAnimeListTests/LibraryWidgetTests.swift,
 				Tests/MyAnimeListTests/MacLibrarySelectionTests.swift,
+				Tests/MyAnimeListTests/MacWidgetRouteTests.swift,
 				Tests/MyAnimeListTests/MyAnimeListTestSupport.swift,
 				Tests/MyAnimeListTests/ScreenSaverPublisherTests.swift,
 				Tests/MyAnimeListTests/SearchAddCategoryTests.swift,
@@ -256,6 +257,7 @@
 				Tests/MyAnimeListTests/LibrarySyncRecorderBehaviorTests.swift,
 				Tests/MyAnimeListTests/LibraryWidgetTests.swift,
 				Tests/MyAnimeListTests/MacLibrarySelectionTests.swift,
+				Tests/MyAnimeListTests/MacWidgetRouteTests.swift,
 				Tests/MyAnimeListTests/MyAnimeListTestSupport.swift,
 				Tests/MyAnimeListTests/ScreenSaverPublisherTests.swift,
 				Tests/MyAnimeListTests/SearchAddCategoryTests.swift,
@@ -300,6 +302,7 @@
 			membershipExceptions = (
 				Info.plist,
 				AniShelfWidgets.entitlements,
+				"AniShelfWidgets-macOS.entitlements",
 			);
 			target = 9FA17E530000000000000006 /* AniShelfWidgets */;
 		};
@@ -787,7 +790,6 @@
 		};
 		9FA17E53000000000000000A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			platformFilters = (ios, );
 			target = 9FA17E530000000000000006 /* AniShelfWidgets */;
 			targetProxy = 9FA17E530000000000000005 /* PBXContainerItemProxy */;
 		};
@@ -830,6 +832,8 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				ANISHELF_WIDGET_GROUP = group.com.samuelhe.MyAnimeList;
+				"ANISHELF_WIDGET_GROUP[sdk=macosx*]" = "$(DEVELOPMENT_TEAM).com.samuelhe.MyAnimeList";
 				DEVELOPMENT_TEAM = LB52UWA223;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -899,6 +903,8 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ANISHELF_WIDGET_GROUP = group.com.samuelhe.MyAnimeList;
+				"ANISHELF_WIDGET_GROUP[sdk=macosx*]" = "$(DEVELOPMENT_TEAM).com.samuelhe.MyAnimeList";
 				DEVELOPMENT_TEAM = LB52UWA223;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -957,6 +963,7 @@
 				PRODUCT_MODULE_NAME = MyAnimeList;
 				PRODUCT_NAME = AniShelf;
 				REGISTER_APP_GROUPS = YES;
+				"REGISTER_APP_GROUPS[sdk=macosx*]" = NO;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "$(inherited) @executable_path/../Frameworks";
@@ -1001,6 +1008,7 @@
 				PRODUCT_MODULE_NAME = MyAnimeList;
 				PRODUCT_NAME = AniShelf;
 				REGISTER_APP_GROUPS = YES;
+				"REGISTER_APP_GROUPS[sdk=macosx*]" = NO;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "$(inherited) @executable_path/../Frameworks";
@@ -1164,15 +1172,18 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = AniShelfWidgets/AniShelfWidgets.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "AniShelfWidgets/AniShelfWidgets-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 768QBKMWKW;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AniShelfWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AniShelf;
+				"REGISTER_APP_GROUPS[sdk=macosx*]" = NO;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.samuelhe.MyAnimeList.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
@@ -1205,15 +1216,18 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = AniShelfWidgets/AniShelfWidgets.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "AniShelfWidgets/AniShelfWidgets-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 768QBKMWKW;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AniShelfWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = AniShelf;
+				"REGISTER_APP_GROUPS[sdk=macosx*]" = NO;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.samuelhe.MyAnimeList.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;

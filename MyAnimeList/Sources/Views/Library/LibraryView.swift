@@ -6,7 +6,6 @@
 //
 
 import DataProvider
-import Observation
 import SwiftUI
 
 #if !os(macOS)
@@ -21,9 +20,7 @@ import SwiftUI
         @Environment(LibraryBrowseScope.self) var scope
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
-        @Environment(\.windowSceneIdentifier) private var windowSceneIdentifier
         @State private var widgetRequest: WidgetRouteCoordinator.Request?
-        private let widgetRoutes = WidgetRouteCoordinator.shared
         @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
         @Environment(AppReviewPromptController.self) var appReview
 
@@ -101,11 +98,7 @@ import SwiftUI
                     openDetails(entry)
                 }
             )
-            .onChange(of: widgetRoutes.pending, initial: true) { claimWidgetRoute() }
-            .onChange(of: windowSceneIdentifier) { claimWidgetRoute() }
-            .onChange(of: AppWindowCoordinator.shared.registeredWindowIDs) {
-                Task { @MainActor in claimWidgetRoute() }
-            }
+            .modifier(WidgetRouteHandler(open: openWidgetRoute))
             .task(id: widgetRequest?.token) { [widgetRequest] in
                 guard let widgetRequest, case .episode(let episode) = widgetRequest.route else { return }
                 await openWidgetEpisode(episode, requestToken: widgetRequest.token)
@@ -569,11 +562,7 @@ import SwiftUI
                 || interaction.actions.workflowPresentation != nil
         }
 
-        private func claimWidgetRoute() {
-            guard
-                let request = widgetRoutes.claim(
-                    for: windowSceneIdentifier, isSceneConnected: WindowScenes.canReceiveRoute)
-            else { return }
+        private func openWidgetRoute(_ request: WidgetRouteCoordinator.Request) {
             browse.isSearching = false
             showProfileSettings = false
             showCategoryManager = false
@@ -596,21 +585,9 @@ import SwiftUI
 
         private func openWidgetEpisode(_ episode: WidgetRoute.Episode, requestToken: UUID) async {
             guard !Task.isCancelled, widgetRequest?.token == requestToken else { return }
-            let timeline = AiringTimelineStore.shared
-            if episode.row(in: timeline.content) == nil {
-                let query = store.airingTimelineQuery(entries: store.airingTimelineEntries)
-                await timeline.open(query: query, fetcher: store.infoFetcher)
-                guard !Task.isCancelled, widgetRequest?.token == requestToken else { return }
-                // The page or foreground refresh can already own the requests this open skipped.
-                let waitingForRow = Observations {
-                    episode.row(in: timeline.content) == nil && timeline.isRefreshing
-                }
-                for await waiting in waitingForRow where !waiting {
-                    break
-                }
-            }
+            let row = await episode.resolve(in: store)
             guard !Task.isCancelled, widgetRequest?.token == requestToken, libraryViewStyle == .airing else { return }
-            if let row = episode.row(in: timeline.content) {
+            if let row {
                 presentTimelineEpisode(row.id)
             } else if let entry = store.repository.existingEntry(identityRawID: episode.entryID) {
                 presentEntryDetails(entry)

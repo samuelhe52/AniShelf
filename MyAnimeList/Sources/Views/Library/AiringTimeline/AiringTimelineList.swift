@@ -362,9 +362,15 @@ fileprivate struct AiringTimelineSchedule: View {
                 guard hasContent, !isPlaced else { return }
                 withAnimation(.easeInOut(duration: 0.3)) { isPlaced = true }
             }
-            .onChange(of: scrollRequest) { _, request in
+            // A widget can select an episode before the schedule has its first layout.
+            .onChange(of: !isPlaced && scrollRequest?.episode != nil ? nil : scrollRequest) { _, request in
                 guard isPlaced, let request else { return }
-                if request.date < start {
+                if let episode = request.episode {
+                    if request.date < start { shownFrom = request.date }
+                    followsScroll = false
+                    focus.day = request.date
+                    position.scrollTo(id: AiringTimelineListItem.ID.episode(episode), anchor: .center)
+                } else if request.date < start {
                     showHistory(scrollingTo: request.date)
                 } else {
                     scroll(to: request.date)

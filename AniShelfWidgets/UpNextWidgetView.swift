@@ -10,26 +10,30 @@ import WidgetKit
 
 struct UpNextWidgetView: View {
     @Environment(\.widgetFamily) private var family
-    @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var textSize
+    #if os(iOS)
+        @Environment(\.locale) private var locale
+        @Environment(\.dynamicTypeSize) private var textSize
+    #endif
     @Environment(\.widgetContentMargins) private var margins
     let entry: UpNextEntry
 
     var body: some View {
-        let rows = family == .accessoryCircular ? [] : entry.rows
+        let rows = entry.usesCounts ? [] : entry.rows
         Group {
             switch family {
-            case .accessoryInline:
-                if let row = rows.first {
-                    Text("\(accessoryTime(for: row)) · \(row.title)")
-                        .privacySensitive()
-                } else {
-                    Text(entry.emptyMessage)
-                }
-            case .accessoryRectangular:
-                rectangular(rows.first)
-            case .accessoryCircular:
-                circular
+            #if os(iOS)
+                case .accessoryInline:
+                    if let row = rows.first {
+                        Text("\(accessoryTime(for: row)) · \(row.title)")
+                            .privacySensitive()
+                    } else {
+                        Text(entry.emptyMessage)
+                    }
+                case .accessoryRectangular:
+                    rectangular(rows.first)
+                case .accessoryCircular:
+                    circular
+            #endif
             default:
                 UpNextHomeView(entry: entry, rows: rows)
             }
@@ -43,74 +47,76 @@ struct UpNextWidgetView: View {
 
     private func route(to first: UpNextWidgetRow?) -> WidgetRoute {
         switch family {
-        case .systemSmall, .accessoryInline, .accessoryRectangular:
-            return first.map { .episode($0.episode) } ?? .timeline
-        default:
+        case .systemMedium, .systemLarge:
             return .timeline
+        default:
+            return first.map { .episode($0.episode) } ?? .timeline
         }
     }
 
-    private func rectangular(_ row: UpNextWidgetRow?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let row {
-                Text(verbatim: row.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(textSize.isAccessibilitySize ? 1 : 2)
-                    .minimumScaleFactor(textSize.isAccessibilitySize ? 0.75 : 1)
-                    .layoutPriority(1)
-                let time = accessoryTime(for: row)
-                let minimumScale: CGFloat = 0.75
-                ViewThatFits(in: .horizontal) {
-                    if let number = row.episode.episodeNumber {
-                        ScalableEpisodeLabel(minimumScale: minimumScale) {
-                            Text("Episode \(number) · \(time)")
-                                .minimumScaleFactor(minimumScale)
+    #if os(iOS)
+        private func rectangular(_ row: UpNextWidgetRow?) -> some View {
+            VStack(alignment: .leading, spacing: 2) {
+                if let row {
+                    Text(verbatim: row.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(textSize.isAccessibilitySize ? 1 : 2)
+                        .minimumScaleFactor(textSize.isAccessibilitySize ? 0.75 : 1)
+                        .layoutPriority(1)
+                    let time = accessoryTime(for: row)
+                    let minimumScale: CGFloat = 0.75
+                    ViewThatFits(in: .horizontal) {
+                        if let number = row.episode.episodeNumber {
+                            ScalableEpisodeLabel(minimumScale: minimumScale) {
+                                Text("Episode \(number) · \(time)")
+                                    .minimumScaleFactor(minimumScale)
+                            }
                         }
+                        Text(verbatim: time)
+                            .minimumScaleFactor(minimumScale)
                     }
-                    Text(verbatim: time)
-                        .minimumScaleFactor(minimumScale)
-                }
-                .font(.caption2.weight(.medium))
-                .lineLimit(1)
-            } else {
-                Text(entry.emptyMessage)
-                    .font(.headline)
-                    .minimumScaleFactor(0.75)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .privacySensitive(row != nil)
-    }
-
-    private var circular: some View {
-        ZStack {
-            AccessoryWidgetBackground()
-            VStack(spacing: 0) {
-                if let count = entry.weekAhead.first?.count {
-                    Text(count, format: .number)
-                        .font(.title2.weight(.semibold).monospacedDigit())
-                        .accessibilityLabel("Episodes remaining today")
-                        .accessibilityValue(Text(count, format: .number))
+                    .font(.caption2.weight(.medium))
+                    .lineLimit(1)
                 } else {
-                    Text(verbatim: "—")
-                        .font(.title2.weight(.semibold))
-                        .accessibilityLabel(Text(entry.emptyMessage))
-                }
-                if !textSize.isAccessibilitySize {
-                    Text("Today")
-                        .font(.caption2.weight(.medium))
-                        .accessibilityHidden(true)
+                    Text(entry.emptyMessage)
+                        .font(.headline)
+                        .minimumScaleFactor(0.75)
                 }
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .privacySensitive(row != nil)
         }
-    }
 
-    private func accessoryTime(for row: UpNextWidgetRow) -> String {
-        row.formattedLockScreenTime(relativeTo: entry.date, calendar: entry.calendar, locale: locale)
-    }
+        private var circular: some View {
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    if let count = entry.weekAhead.first?.count {
+                        Text(count, format: .number)
+                            .font(.title2.weight(.semibold).monospacedDigit())
+                            .accessibilityLabel("Episodes remaining today")
+                            .accessibilityValue(Text(count, format: .number))
+                    } else {
+                        Text(verbatim: "—")
+                            .font(.title2.weight(.semibold))
+                            .accessibilityLabel(Text(entry.emptyMessage))
+                    }
+                    if !textSize.isAccessibilitySize {
+                        Text("Today")
+                            .font(.caption2.weight(.medium))
+                            .accessibilityHidden(true)
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            }
+        }
+
+        private func accessoryTime(for row: UpNextWidgetRow) -> String {
+            row.formattedLockScreenTime(relativeTo: entry.date, calendar: entry.calendar, locale: locale)
+        }
+    #endif
 }
 
 fileprivate struct ScalableEpisodeLabel: Layout {
@@ -178,13 +184,11 @@ fileprivate struct UpNextHomeView: View {
 fileprivate struct NextEpisodeSpotlight: View {
     let row: UpNextWidgetRow
     let entry: UpNextEntry
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
+    @Environment(\.widgetIsInStandBy) private var standby
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
-        let standby = !showsContainerBackground && renderingMode != .accented
         let accessible = textSize.isAccessibilitySize
         let countdown = row.airtime.flatMap { $0.timeIntervalSince(entry.date) <= 86_400 ? $0 : nil }
         Group {

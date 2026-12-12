@@ -22,7 +22,6 @@
     struct MacLibraryView: View {
         @Environment(LibraryStore.self) var store
         @Environment(LibraryBrowseScope.self) var scope
-        @Environment(\.windowSceneIdentifier) var windowSceneIdentifier
         @Environment(AppReviewPromptController.self) var appReview
         @Environment(\.openWindow) var openWindow
 
@@ -40,8 +39,22 @@
         /// Only views that depend on it read it (see `MacLibrarySelection`).
         @State var selection = MacLibrarySelection()
         @State private var inspectorLayout = MacLibraryInspectorLayout()
-        /// Whether this window shows its inspector, independent of the selection.
-        @SceneStorage("libraryInspectorShown") var isInspectorShown = true
+        /// A widget can open the inspector before the window restores its old visibility.
+        @SceneStorage("libraryInspectorShown") private var storedInspectorShown = true
+        @State private var liveInspectorShown: Bool?
+
+        var isInspectorShown: Bool {
+            get { liveInspectorShown ?? storedInspectorShown }
+            nonmutating set {
+                liveInspectorShown = newValue
+                storedInspectorShown = newValue
+            }
+        }
+
+        var inspectorBinding: Binding<Bool> {
+            Binding(get: { isInspectorShown }, set: { isInspectorShown = $0 })
+        }
+
         /// Find text and selection as the window started or last restored them.
         ///
         /// Scene storage can arrive after the window appears; it applies until the user changes the
@@ -88,7 +101,7 @@
                 // The inspector is attached to the library column inside the split view: attached
                 // outside it, AppKit counted the inspector's width twice in the window's minimum.
                 libraryBrowserStack
-                    .inspector(isPresented: $isInspectorShown) { inspector }
+                    .inspector(isPresented: inspectorBinding) { inspector }
                     .environment(selection)
                     .environment(\.macLibraryInspectorLayout, inspectorLayout)
                     .navigationSplitViewColumnWidth(min: 520, ideal: 900)
@@ -98,8 +111,17 @@
             .onExitCommand {
                 if !scope.showsAiringTimeline { selection.select([]) }
             }
+            .onChange(of: storedInspectorShown) { _, shown in
+                if let liveInspectorShown, liveInspectorShown != shown {
+                    storedInspectorShown = liveInspectorShown
+                }
+            }
             .onChange(of: scope.showsAiringTimeline) { _, shows in
-                if shows { hasOpenedAiringTimeline = true }
+                if shows {
+                    hasOpenedAiringTimeline = true
+                } else {
+                    timelineSelection.widgetRequest = nil
+                }
             }
             .modifier(
                 MacLibrarySelectionObservers(
@@ -151,6 +173,19 @@
                 browse: browse,
                 openRoutedEntry: openDetails
             )
+            #if !ANISHELF_LAB
+                .modifier(WidgetRouteHandler(open: openWidgetRoute))
+                .task(id: timelineSelection.widgetRequest?.token) { [request = timelineSelection.widgetRequest] in
+                    guard let request, case .episode(let episode) = request.route, !Task.isCancelled else { return }
+                    let row = await episode.resolve(in: store)
+                    guard !Task.isCancelled, scope.showsAiringTimeline else { return }
+                    timelineSelection.finishWidgetRequest(
+                        request, row: AiringTimelineStore.shared.isEnabled ? row : nil
+                    ) {
+                        openWidgetEntry(episode.entryID)
+                    }
+                }
+            #endif
         }
 
         private var workflowPresentation: Binding<LibraryEntryWorkflowPresentation?> {
@@ -186,7 +221,7 @@
                         .macLibraryPageShown(!showsTimeline)
                     if hasOpenedAiringTimeline || showsTimeline {
                         MacAiringTimelinePage(selection: timelineSelection, isActive: showsTimeline)
-                        .macLibraryPageShown(showsTimeline)
+                            .macLibraryPageShown(showsTimeline)
                     }
                 }
                 .toolbar {
@@ -300,6 +335,46 @@
             searchInitialMode = mode
             browse.isSearching = true
         }
+
+        #if !ANISHELF_LAB
+            private func openWidgetRoute(_ request: WidgetRouteCoordinator.Request) {
+                browse.isSearching = false
+                showCategoryManager = false
+                if let workflow = actions.workflowPresentation {
+                    actions.workflowPresentationDidDismiss(workflow)
+                }
+                timelineSelection.widgetRequest = nil
+                switch request.route {
+                case .library:
+                    scope.showsAiringTimeline = false
+                case .entry(let id):
+                    scope.showsAiringTimeline = false
+                    openWidgetEntry(id)
+                case .timeline:
+                    scope.showsAiringTimeline = true
+                case .episode(let episode):
+                    guard AiringTimelineStore.shared.isEnabled else {
+                        openWidgetEntry(episode.entryID)
+                        return
+                    }
+                    scope.showsAiringTimeline = true
+                    isInspectorShown = true
+                    timelineSelection.widgetRequest = request
+                }
+            }
+
+            private func openWidgetEntry(_ id: String) {
+                guard let entry = store.repository.existingEntry(identityRawID: id) else { return }
+                // Late scene restoration must not hide or replace the requested entry.
+                scope.acceptsSceneRestoration = false
+                findAcceptsRestoration = false
+                pendingRestoredSelection = nil
+                // A restored Find may still be waiting for its debounce to apply.
+                if find.text.trimmingCharacters(in: .whitespacesAndNewlines) != find.query { find.clear() }
+                isInspectorShown = true
+                openDetails(entry)
+            }
+        #endif
 
         func openDetails(_ entry: AnimeEntry) {
             revealInInspector(entry.libraryIdentity)

@@ -5,7 +5,8 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
-import SwiftUI
+import CoreGraphics
+import Foundation
 
 enum WidgetSampleArtwork: String, CaseIterable {
     case lighthouse = "sample-lighthouse"
@@ -20,7 +21,7 @@ enum WidgetSampleArtwork: String, CaseIterable {
         }
     }
 
-    var image: UIImage {
+    var image: CGImage? {
         switch self {
         case .lighthouse: Self.lighthouseImage
         case .train: Self.trainImage
@@ -77,21 +78,25 @@ enum WidgetSampleArtwork: String, CaseIterable {
         }
     }
 
-    private static func draw(top: UInt32, bottom: UInt32, scene: (CGContext) -> Void) -> UIImage {
-        let size = CGSize(width: 240, height: 360)
-        let format = UIGraphicsImageRendererFormat()
-        format.opaque = true
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
-            let context = renderer.cgContext
-            if let gradient = CGGradient(
-                colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [color(top), color(bottom)] as CFArray,
-                locations: [0, 1]
-            ) {
-                context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-            }
-            scene(context)
-        }
+    private static func draw(top: UInt32, bottom: UInt32, scene: (CGContext) -> Void) -> CGImage? {
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard
+            let context = CGContext(
+                data: nil, width: 240, height: 360, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            ),
+            let gradient = CGGradient(
+                colorsSpace: space, colors: [color(top), color(bottom)] as CFArray, locations: [0, 1]
+            )
+        else { return nil }
+
+        // The illustrations use a top-left origin, unlike a Quartz bitmap context.
+        let height = CGFloat(context.height)
+        context.translateBy(x: 0, y: height)
+        context.scaleBy(x: 1, y: -1)
+        context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+        scene(context)
+        return context.makeImage()
     }
 
     private static func color(_ hex: UInt32) -> CGColor {

@@ -54,10 +54,8 @@ class LibraryStore {
     /// display caches read this to rebuild their row snapshots.
     private(set) var backgroundWriteRevision = 0
 
-    #if os(iOS)
-        @ObservationIgnored private(set) var widgetDataRevision = 0
-        @ObservationIgnored private weak var widgetContainer: ModelContainer?
-    #endif
+    @ObservationIgnored private(set) var widgetDataRevision = 0
+    @ObservationIgnored private weak var widgetContainer: ModelContainer?
 
     // MARK: - State
 
@@ -153,17 +151,13 @@ class LibraryStore {
             #if os(macOS)
                 // A screen saver showing a category must empty when that category is deleted.
                 screenSaverPublisher?.libraryDidChange()
-            #elseif os(iOS)
-                widgetDataRevision &+= 1
-                LibraryWidgetPublisher.shared.libraryDidChange(self)
             #endif
+            widgetDataRevision &+= 1
+            LibraryWidgetPublisher.shared.libraryDidChange(self)
         }
     }
 
-    #if os(iOS)
-        private(set) var tracksEpisodeProgress = false
-
-    #endif
+    private(set) var tracksEpisodeProgress = false
 
     /// Whether the library already holds an entry, regardless of the active category or filters.
     func containsEntry(_ identity: LibraryEntryIdentity) -> Bool {
@@ -296,13 +290,11 @@ class LibraryStore {
         if libraryCloudSyncStatus != snapshot.cloudSyncStatus {
             libraryCloudSyncStatus = snapshot.cloudSyncStatus
         }
-        #if os(iOS)
-            if tracksEpisodeProgress != snapshot.tracksEpisodeProgress {
-                tracksEpisodeProgress = snapshot.tracksEpisodeProgress
-                widgetDataRevision &+= 1
-                LibraryWidgetPublisher.shared.libraryDidChange(self)
-            }
-        #endif
+        if tracksEpisodeProgress != snapshot.tracksEpisodeProgress {
+            tracksEpisodeProgress = snapshot.tracksEpisodeProgress
+            widgetDataRevision &+= 1
+            LibraryWidgetPublisher.shared.libraryDidChange(self)
+        }
         // Open windows keep their browse state; each applies new default filters itself.
     }
 
@@ -352,15 +344,14 @@ class LibraryStore {
         pruneAiringReminderSubscriptions()
         #if os(macOS)
             screenSaverPublisher?.libraryDidChange()
-        #elseif os(iOS)
-            // Restoring a backup replaces the container without a save. An empty sync also
-            // refreshes the library, but must leave the data revision alone.
-            if widgetContainer !== dataProvider.sharedModelContainer {
-                widgetContainer = dataProvider.sharedModelContainer
-                widgetDataRevision &+= 1
-            }
-            LibraryWidgetPublisher.shared.libraryDidChange(self)
         #endif
+        // Restoring a backup replaces the container without a save. An empty sync also
+        // refreshes the library, but must leave the data revision alone.
+        if widgetContainer !== dataProvider.sharedModelContainer {
+            widgetContainer = dataProvider.sharedModelContainer
+            widgetDataRevision &+= 1
+        }
+        LibraryWidgetPublisher.shared.libraryDidChange(self)
     }
 
     func enableAiringReminderPruning() {
@@ -384,13 +375,11 @@ class LibraryStore {
         {
             return
         }
-        #if os(iOS)
-            if changes.invalidatedAllIdentifiers || !changes.insertedIdentifiers.isEmpty
-                || !changes.updatedIdentifiers.isEmpty || !changes.deletedIdentifiers.isEmpty
-            {
-                widgetDataRevision &+= 1
-            }
-        #endif
+        if changes.invalidatedAllIdentifiers || !changes.insertedIdentifiers.isEmpty
+            || !changes.updatedIdentifiers.isEmpty || !changes.deletedIdentifiers.isEmpty
+        {
+            widgetDataRevision &+= 1
+        }
         let isBackgroundWrite =
             changes.contextID.map {
                 $0 != ObjectIdentifier(dataProvider.sharedModelContainer.mainContext)
@@ -424,9 +413,8 @@ class LibraryStore {
             } else {
                 #if os(macOS)
                     screenSaverPublisher?.libraryDidChange()
-                #elseif os(iOS)
-                    LibraryWidgetPublisher.shared.libraryDidChange(self)
                 #endif
+                LibraryWidgetPublisher.shared.libraryDidChange(self)
             }
         } catch {
             libraryStoreLogger.error("Error refreshing library: \(error)")

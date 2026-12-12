@@ -15,11 +15,12 @@ Each slice was implemented by a Codex executor and reviewed by fresh Codex revie
 (three rounds for slice 1, four, the cap, for the others), in one overnight run that
 Claude Code orchestrated.
 
-## Outcome & current state (as of 2026-12-07)
+## Outcome & current state (as of 2026-12-13)
 
-- iOS widget extension `AniShelfWidgets/` (`com.samuelhe.MyAnimeList.Widgets`): Up Next
-  (`UpNextWidget.swift`, `UpNextWidgetView.swift`), Continue Watching and From Your Shelf
-  (`LibraryWidgets.swift`, `LibraryWidgetViews.swift`), shared layout pieces and gallery
+- Shared iOS and Mac extension `AniShelfWidgets/` (`com.samuelhe.MyAnimeList.Widgets`): Up Next
+  (`UpNextWidget.swift`, `UpNextWidgetView.swift`), Week Ahead (`WeekAheadWidget.swift`),
+  Continue Watching, From Your Shelf and Three Picks (`LibraryWidgets.swift`,
+  `LibraryWidgetViews.swift`, `ShelfPicks.swift`), shared layout pieces and gallery
   samples (`WidgetComponents.swift`, `WidgetSamples.swift`), its own string catalog.
 - App side, `MyAnimeList/Sources/Widgets/`: snapshot model and files
   (`WidgetSnapshot.swift`, `LibraryWidgetSnapshot.swift`), image budget and sweep
@@ -46,6 +47,8 @@ Claude Code orchestrated.
   [003](003-lock-screen.md) and keeps shelf export from filling the app's memory cache.
 - [014](014-first-install.md) retains metadata for first installation and moves library
   reads to a separate actor. Widget-driven requests and artwork remain installation-gated.
+- [016](016-native-mac.md) brings the five widgets to the Mac desktop and Notification
+  Center. Clicks open a library window rather than the iOS detail host.
 
 ## Device validation
 
@@ -55,10 +58,10 @@ new entry without animating the transition.
 
 ## Open questions
 
-- The signed `make build` and Xcode Cloud fail until the provisioning profiles include
-  the App Group for `com.samuelhe.MyAnimeList` and `com.samuelhe.MyAnimeList.Widgets`.
+- The original signed iOS build lacked the App Group on its profiles. Confirm distribution
+  signing for the app and widget extension on both platforms in Xcode Cloud.
 - Remaining coverage includes iPad layouts and multi-window routing, live CloudKit
   delivery, StandBy night mode, Smart Stack promotion and privacy redaction.
-  The Mac app was built only. iOS 26 was reviewed in code only.
+  See [016](016-native-mac.md) for Mac coverage. iOS 26 was reviewed in code only.
 - `accentedDesaturated` images still need Samuel's on-device judgment ([006](006-design.md)).
 - Deferred review findings are listed in each slice record's Follow-ups.

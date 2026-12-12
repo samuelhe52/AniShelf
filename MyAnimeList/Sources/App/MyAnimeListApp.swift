@@ -86,14 +86,12 @@ struct MyAnimeListApp: App {
             airingReminderPruningEnabled: recoveryActivityGate.allowsLibraryActivity,
             allowsCloudSync: !startup.isLibraryFixture
         )
-        #if os(iOS)
-            if !startup.isLibraryFixture && !isSimulatedStartup {
-                AiringTimelineStore.shared.publishUpNext = { [weak libraryStore] content, query in
-                    guard recoveryActivityGate.allowsLibraryActivity, let libraryStore else { return }
-                    UpNextWidgetPublisher.shared.publish(content: content, query: query, library: libraryStore)
-                }
+        if !startup.isLibraryFixture && !isSimulatedStartup {
+            AiringTimelineStore.shared.publishUpNext = { [weak libraryStore] content, query in
+                guard recoveryActivityGate.allowsLibraryActivity, let libraryStore else { return }
+                UpNextWidgetPublisher.shared.publish(content: content, query: query, library: libraryStore)
             }
-        #endif
+        }
         let whatsNew = WhatsNewController(defaults: startup.defaults)
         let supportStore = SupportStore()
         let appReview = AppReviewPromptController(defaults: startup.defaults)
@@ -117,10 +115,8 @@ struct MyAnimeListApp: App {
             guard recoveryActivityGate.allowsLibraryActivity else { return .noData }
             guard !libraryStore.requiresDuplicateRepair else { return .noData }
             let result = await libraryStore.performLibrarySyncResult(trigger: .cloudNotification)
-            #if os(iOS)
-                // The import can finish while active, before the debounced widget write.
-                await LibraryWidgetPublisher.shared.publishAfterSync(libraryStore, allowsForeground: true)
-            #endif
+            // The import can finish while active, before the debounced widget write.
+            await LibraryWidgetPublisher.shared.publishAfterSync(libraryStore, allowsForeground: true)
             switch result {
             case .success:
                 return .newData
@@ -177,7 +173,10 @@ struct MyAnimeListApp: App {
                 // can run before the app is active, so every activation records the active day.
                 let isLaunchActivation = !lifecycleEventGate.shouldHandleActivation()
                 if !isLaunchActivation { keyStorage.retryInitialLookupIfNeeded() }
-                guard recoveryActivityGate.allowsLibraryActivity, keyStorage.hasUsableKey else { return }
+                guard recoveryActivityGate.allowsLibraryActivity else { return }
+                LibraryWidgetPublisher.shared.setActivity(.active, library: libraryStore)
+                guard keyStorage.hasUsableKey else { return }
+                UpNextWidgetPublisher.shared.setForeground(true, library: libraryStore)
                 if !libraryStore.requiresDuplicateRepair {
                     appReview.recordActiveLibraryDay()
                     if !isLaunchActivation { libraryStore.syncLibrary(trigger: .foreground) }
@@ -187,6 +186,10 @@ struct MyAnimeListApp: App {
                     await AiringReminderCoordinator.shared.reloadState()
                     _ = await AiringReminderCoordinator.shared.refreshAll()
                 }
+            } didResignActive: {
+                guard recoveryActivityGate.allowsLibraryActivity else { return }
+                LibraryWidgetPublisher.shared.setActivity(.inactive, library: libraryStore)
+                UpNextWidgetPublisher.shared.setForeground(false, library: libraryStore)
             }
             LibrarySyncNotificationBridge.configureSleepAndWake(
                 willSleep: {
@@ -249,6 +252,13 @@ struct MyAnimeListApp: App {
             WindowGroup(id: MacWindowID.library) {
                 libraryWindowContent
             }
+            #if !ANISHELF_LAB
+                .handlesExternalEvents(matching: ["anishelf://"])
+                .onChange(of: hasTMDbAPIKey) {
+                    guard !isLibraryBlocked, !isLibraryFixture, NSApplication.shared.isActive else { return }
+                    UpNextWidgetPublisher.shared.setForeground(hasTMDbAPIKey, library: libraryStore)
+                }
+            #endif
             .defaultSize(width: 1180, height: 760)
             .commands {
                 SidebarCommands()
@@ -387,6 +397,8 @@ struct MyAnimeListApp: App {
             .onChange(of: libraryWidgetActivity, initial: true) { _, activity in
                 LibraryWidgetPublisher.shared.setActivity(activity, library: libraryStore)
             }
+        #endif
+        #if !ANISHELF_LAB
             .modifier(WidgetURLReceiver())
         #endif
         .modifier(AppReviewPromptPresenter(appReview: appReview))
@@ -425,6 +437,10 @@ struct MyAnimeListApp: App {
         #if os(macOS)
             Self.startScreenSaverPublisher(
                 for: libraryStore, defaults: startupDefaults, isLibraryFixture: isLibraryFixture)
+            if NSApplication.shared.isActive {
+                LibraryWidgetPublisher.shared.setActivity(.active, library: libraryStore)
+                UpNextWidgetPublisher.shared.setForeground(hasTMDbAPIKey, library: libraryStore)
+            }
         #endif
         requestSync(trigger: .appLaunch)
         updateWhatsNewPresentation()

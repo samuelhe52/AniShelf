@@ -80,376 +80,374 @@ struct LibraryWidgetTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path) == ["shared.jpg"])
     }
 
-    #if os(iOS)
-        @MainActor @Test func libraryMetadataPrecedesInstallationAndArtworkRetriesUseCommittedData() async throws {
-            let name = UUID().uuidString
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-            let defaults = try #require(UserDefaults(suiteName: name))
-            defer {
-                defaults.removePersistentDomain(forName: name)
-                try? FileManager.default.removeItem(at: directory)
-            }
-            let provider = DataProvider(url: directory.appendingPathComponent("library.store"))
-            let entry = AnimeEntry(name: "Saved", type: .series, posterPath: "/one.jpg", tmdbID: 1)
-            entry.watchStatus = .watching
-            entry.overview = "Synopsis"
-            let context = provider.sharedModelContainer.mainContext
-            context.autosaveEnabled = false
-            context.insert(entry)
-            try context.save()
-            let store = LibraryStore(
-                dataProvider: provider, dirtyQueueStore: .init(url: directory.appendingPathComponent("queue.json")),
-                preferences: LibraryPreferences(defaults: defaults), hasTMDbAPIKey: { false }, allowsCloudSync: false
-            )
-            entry.name = "Unsaved"
-            let files = WidgetSnapshotFiles(directory: directory.appendingPathComponent("Widgets"))
-            let requests = Mutex(0)
-            let publisher = WidgetPublisher(
-                prepareArtwork: { _, needed in
-                    let pass = requests.withLock { count in
-                        count += 1
-                        return count
-                    }
-                    return pass == 1 ? [:] : needed.mapValues { _ in Data([1]) }
-                }, reload: { _ in })
-            var installed = WidgetInstallations(kinds: [])
-            let widgets = LibraryWidgetPublisher(
-                publisher: publisher, snapshotFiles: { files }, currentInstallations: { installed })
-            defer { widgets.setActivity(.unavailable, library: store) }
-            widgets.setActivity(.active, library: store)
-            try await waitForSyncTestCondition("initial metadata") {
-                FromYourShelfSnapshot.read(from: files) != nil
-            }
-            let initial = try #require(FromYourShelfSnapshot.read(from: files))
-            #expect(initial.picks.first?.title == "Saved")
-            #expect(initial.picks.first?.synopsis == nil)
-            #expect(initial.imageFilenames.isEmpty)
-            #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.title == "Saved")
-            #expect(requests.withLock { $0 } == 0)
-            #expect(context.hasChanges)
-
-            installed = .init(kinds: [.threePicks], shelfFilters: [.all])
-            widgets.setActivity(.active, library: store)
-            try await waitForSyncTestCondition("first artwork attempt") { requests.withLock { $0 } == 1 }
-            widgets.setActivity(.active, library: store)
-            try await waitForSyncTestCondition("retry artwork without a library edit") {
-                FromYourShelfSnapshot.read(from: files)?.imageFilenames.count == 1
-            }
-            let full = try #require(FromYourShelfSnapshot.read(from: files))
-            #expect(full.picks.first?.synopsis == "Synopsis")
-            #expect(full.rotationStart == initial.rotationStart)
-            #expect(ContinueWatchingSnapshot.read(from: files)?.imageFilenames.isEmpty == true)
-            #expect(requests.withLock { $0 } == 2)
-            try context.save()
-            widgets.libraryDidChange(store)
-            try await waitForSyncTestCondition("new revision visible to the reader") {
-                FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "Unsaved"
-            }
-            #expect(requests.withLock { $0 } == 2)
+    @MainActor @Test func libraryMetadataPrecedesInstallationAndArtworkRetriesUseCommittedData() async throws {
+        let name = UUID().uuidString
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: directory)
         }
-
-        @Test func shelfReadsFromDiskWithoutDisplacingAppImages() async throws {
-            let cache = ImageCache(name: "WidgetTests-\(UUID())")
-            defer { cache.clearDiskCache() }
-            let manager = KingfisherManager(downloader: .default, cache: cache)
-            let source = try #require(TMDbImage(path: "/widget.jpg", variant: .backdrop))
-            try await cache.storeToDisk(
-                TestImageData.jpeg, forKey: source.url.cacheKey,
-                processorIdentifier: source.processor.identifier, expiration: .days(1))
-
-            let options = WidgetPublisher.imageOptions(for: source) + [.onlyFromCache]
-            let cold = try await manager.retrieveImage(with: source.url, options: options)
-            #expect(cold.cacheType == .disk)
-            #expect(cache.memoryStorageCacheCost == 0)
-
-            // An ordinary app read promotes the same file. The widget can still reuse that hit.
-            _ = try await manager.retrieveImage(
-                with: source.url, options: [.processor(source.processor), .onlyFromCache])
-            let warm = try await manager.retrieveImage(with: source.url, options: options)
-            #expect(warm.cacheType == .memory)
-            #expect(cache.memoryStorageCacheCost > 0)
+        let provider = DataProvider(url: directory.appendingPathComponent("library.store"))
+        let entry = AnimeEntry(name: "Saved", type: .series, posterPath: "/one.jpg", tmdbID: 1)
+        entry.watchStatus = .watching
+        entry.overview = "Synopsis"
+        let context = provider.sharedModelContainer.mainContext
+        context.autosaveEnabled = false
+        context.insert(entry)
+        try context.save()
+        let store = LibraryStore(
+            dataProvider: provider, dirtyQueueStore: .init(url: directory.appendingPathComponent("queue.json")),
+            preferences: LibraryPreferences(defaults: defaults), hasTMDbAPIKey: { false }, allowsCloudSync: false
+        )
+        entry.name = "Unsaved"
+        let files = WidgetSnapshotFiles(directory: directory.appendingPathComponent("Widgets"))
+        let requests = Mutex(0)
+        let publisher = WidgetPublisher(
+            prepareArtwork: { _, needed in
+                let pass = requests.withLock { count in
+                    count += 1
+                    return count
+                }
+                return pass == 1 ? [:] : needed.mapValues { _ in Data([1]) }
+            }, reload: { _ in })
+        var installed = WidgetInstallations(kinds: [])
+        let widgets = LibraryWidgetPublisher(
+            publisher: publisher, snapshotFiles: { files }, currentInstallations: { installed })
+        defer { widgets.setActivity(.unavailable, library: store) }
+        widgets.setActivity(.active, library: store)
+        try await waitForSyncTestCondition("initial metadata") {
+            FromYourShelfSnapshot.read(from: files) != nil
         }
+        let initial = try #require(FromYourShelfSnapshot.read(from: files))
+        #expect(initial.picks.first?.title == "Saved")
+        #expect(initial.picks.first?.synopsis == nil)
+        #expect(initial.imageFilenames.isEmpty)
+        #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.title == "Saved")
+        #expect(requests.withLock { $0 } == 0)
+        #expect(context.hasChanges)
 
-        @MainActor @Test func threePicksAloneExportsAllMatchingArtAndReusesItAcrossLaunches() async throws {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let files = WidgetSnapshotFiles(directory: directory)
-            let entries = (1...72).map { id in
-                AnimeEntry(name: "Title \(id)", type: id == 72 ? .series : .movie, posterPath: "/\(id).jpg", tmdbID: id)
-            }
-            let movies = ShelfWidgetFilter(categoryID: nil, status: .all, entryType: .movies)
-            let requests = Mutex<[String]>([])
-            let reloads = Mutex<[WidgetSnapshotKind]>([])
-            let publisher = WidgetPublisher(
-                prepareArtwork: { _, needed in
-                    requests.withLock { $0.append(contentsOf: needed.keys) }
-                    return needed.mapValues { _ in Data([1]) }
-                },
-                reload: { kind in reloads.withLock { $0.append(kind) } }
-            )
-            let store = ObjectIdentifier(entries[0])
-            func publish(_ revision: Int, art: Bool) async {
-                await publisher.publish(
-                    .init(), sources: [], files: files,
-                    library: .init(
-                        revision: .init(store: store, number: revision),
-                        shelf: ShelfWidgetProjection(entries: entries, categories: []),
-                        preparesArtwork: art, onlyIfUnpublished: false
-                    ))
-            }
-            await publisher.updateInstallations(.init(kinds: [.threePicks], shelfFilters: [movies]), files: files)
-            await publish(1, art: true)
-            let first = try #require(FromYourShelfSnapshot.read(from: files))
-            #expect(first.picks.count == 72)
-            #expect(first.picks(for: movies).compactMap(\.poster).count == 71)
-            #expect(first.picks.first { !$0.isMovie }?.poster == nil)
-            #expect(reloads.withLock { Set($0) } == [.threePicks])
-            entries[0].name = "Updated"
-            await publish(2, art: false)
-            let updated = try #require(FromYourShelfSnapshot.read(from: files))
-            #expect(updated.picks.contains { $0.title == "Updated" })
-            #expect(updated.imageFilenames == first.imageFilenames)
-            await publish(2, art: true)
-            #expect(requests.withLock { $0.count } == 71)
-            #expect(FromYourShelfSnapshot.read(from: files)?.rotationStart == first.rotationStart)
-
-            let series = ShelfWidgetFilter(categoryID: nil, status: .all, entryType: .series)
-            reloads.withLock { $0.removeAll() }
-            await publisher.updateInstallations(
-                .init(kinds: [.threePicks, .fromYourShelf], shelfFilters: [series]), files: files
-            )
-            #expect(reloads.withLock { $0 } == [.fromYourShelf])
-            await publish(2, art: true)
-            let last = try #require(FromYourShelfSnapshot.read(from: files))
-            #expect(last.picks(for: series).compactMap(\.poster).count == 1)
-            #expect(last.imageFilenames.isDisjoint(with: first.imageFilenames))
-            #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == last.imageFilenames)
-            #expect(reloads.withLock { Set($0.suffix(2)) } == [.threePicks, .fromYourShelf])
+        installed = .init(kinds: [.threePicks], shelfFilters: [.all])
+        widgets.setActivity(.active, library: store)
+        try await waitForSyncTestCondition("first artwork attempt") { requests.withLock { $0 } == 1 }
+        widgets.setActivity(.active, library: store)
+        try await waitForSyncTestCondition("retry artwork without a library edit") {
+            FromYourShelfSnapshot.read(from: files)?.imageFilenames.count == 1
         }
+        let full = try #require(FromYourShelfSnapshot.read(from: files))
+        #expect(full.picks.first?.synopsis == "Synopsis")
+        #expect(full.rotationStart == initial.rotationStart)
+        #expect(ContinueWatchingSnapshot.read(from: files)?.imageFilenames.isEmpty == true)
+        #expect(requests.withLock { $0 } == 2)
+        try context.save()
+        widgets.libraryDidChange(store)
+        try await waitForSyncTestCondition("new revision visible to the reader") {
+            FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "Unsaved"
+        }
+        #expect(requests.withLock { $0 } == 2)
+    }
 
-        @MainActor @Test func failedBackdropFallsBackToPosterWithoutDroppingOtherTitles() async throws {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let files = WidgetSnapshotFiles(directory: directory)
-            let film = AnimeEntry(
-                name: "Film", type: .movie, posterPath: "/poster.jpg", backdropPath: "/missing.jpg", tmdbID: 1)
-            let other = AnimeEntry(name: "Other", type: .movie, tmdbID: 2)
-            let publisher = WidgetPublisher(
-                prepareArtwork: { _, needed in
-                    needed.filter { $0.value == .poster }.mapValues { _ in Data([1]) }
-                }, reload: { _ in })
-            await publisher.updateInstallations(.init(kinds: [.fromYourShelf], shelfFilters: [.all]), files: files)
+    @Test func shelfReadsFromDiskWithoutDisplacingAppImages() async throws {
+        let cache = ImageCache(name: "WidgetTests-\(UUID())")
+        defer { cache.clearDiskCache() }
+        let manager = KingfisherManager(downloader: .default, cache: cache)
+        let source = try #require(TMDbImage(path: "/widget.jpg", variant: .backdrop))
+        try await cache.storeToDisk(
+            TestImageData.jpeg, forKey: source.url.cacheKey,
+            processorIdentifier: source.processor.identifier, expiration: .days(1))
+
+        let options = WidgetPublisher.imageOptions(for: source) + [.onlyFromCache]
+        let cold = try await manager.retrieveImage(with: source.url, options: options)
+        #expect(cold.cacheType == .disk)
+        #expect(cache.memoryStorageCacheCost == 0)
+
+        // An ordinary app read promotes the same file. The widget can still reuse that hit.
+        _ = try await manager.retrieveImage(
+            with: source.url, options: [.processor(source.processor), .onlyFromCache])
+        let warm = try await manager.retrieveImage(with: source.url, options: options)
+        #expect(warm.cacheType == .memory)
+        #expect(cache.memoryStorageCacheCost > 0)
+    }
+
+    @MainActor @Test func threePicksAloneExportsAllMatchingArtAndReusesItAcrossLaunches() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = WidgetSnapshotFiles(directory: directory)
+        let entries = (1...72).map { id in
+            AnimeEntry(name: "Title \(id)", type: id == 72 ? .series : .movie, posterPath: "/\(id).jpg", tmdbID: id)
+        }
+        let movies = ShelfWidgetFilter(categoryID: nil, status: .all, entryType: .movies)
+        let requests = Mutex<[String]>([])
+        let reloads = Mutex<[WidgetSnapshotKind]>([])
+        let publisher = WidgetPublisher(
+            prepareArtwork: { _, needed in
+                requests.withLock { $0.append(contentsOf: needed.keys) }
+                return needed.mapValues { _ in Data([1]) }
+            },
+            reload: { kind in reloads.withLock { $0.append(kind) } }
+        )
+        let store = ObjectIdentifier(entries[0])
+        func publish(_ revision: Int, art: Bool) async {
             await publisher.publish(
                 .init(), sources: [], files: files,
                 library: .init(
-                    revision: .init(store: ObjectIdentifier(film), number: 1),
-                    shelf: ShelfWidgetProjection(entries: [film, other], categories: []),
-                    preparesArtwork: true, onlyIfUnpublished: false
+                    revision: .init(store: store, number: revision),
+                    shelf: ShelfWidgetProjection(entries: entries, categories: []),
+                    preparesArtwork: art, onlyIfUnpublished: false
                 ))
-            let picks = try #require(FromYourShelfSnapshot.read(from: files)?.picks)
-            #expect(picks.map(\.title) == ["Film", "Other"])
-            #expect(picks.first?.backdrop == nil)
-            #expect(picks.first?.poster != nil)
+        }
+        await publisher.updateInstallations(.init(kinds: [.threePicks], shelfFilters: [movies]), files: files)
+        await publish(1, art: true)
+        let first = try #require(FromYourShelfSnapshot.read(from: files))
+        #expect(first.picks.count == 72)
+        #expect(first.picks(for: movies).compactMap(\.poster).count == 71)
+        #expect(first.picks.first { !$0.isMovie }?.poster == nil)
+        #expect(reloads.withLock { Set($0) } == [.threePicks])
+        entries[0].name = "Updated"
+        await publish(2, art: false)
+        let updated = try #require(FromYourShelfSnapshot.read(from: files))
+        #expect(updated.picks.contains { $0.title == "Updated" })
+        #expect(updated.imageFilenames == first.imageFilenames)
+        await publish(2, art: true)
+        #expect(requests.withLock { $0.count } == 71)
+        #expect(FromYourShelfSnapshot.read(from: files)?.rotationStart == first.rotationStart)
+
+        let series = ShelfWidgetFilter(categoryID: nil, status: .all, entryType: .series)
+        reloads.withLock { $0.removeAll() }
+        await publisher.updateInstallations(
+            .init(kinds: [.threePicks, .fromYourShelf], shelfFilters: [series]), files: files
+        )
+        #expect(reloads.withLock { $0 } == [.fromYourShelf])
+        await publish(2, art: true)
+        let last = try #require(FromYourShelfSnapshot.read(from: files))
+        #expect(last.picks(for: series).compactMap(\.poster).count == 1)
+        #expect(last.imageFilenames.isDisjoint(with: first.imageFilenames))
+        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: files.images.path)) == last.imageFilenames)
+        #expect(reloads.withLock { Set($0.suffix(2)) } == [.threePicks, .fromYourShelf])
+    }
+
+    @MainActor @Test func failedBackdropFallsBackToPosterWithoutDroppingOtherTitles() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = WidgetSnapshotFiles(directory: directory)
+        let film = AnimeEntry(
+            name: "Film", type: .movie, posterPath: "/poster.jpg", backdropPath: "/missing.jpg", tmdbID: 1)
+        let other = AnimeEntry(name: "Other", type: .movie, tmdbID: 2)
+        let publisher = WidgetPublisher(
+            prepareArtwork: { _, needed in
+                needed.filter { $0.value == .poster }.mapValues { _ in Data([1]) }
+            }, reload: { _ in })
+        await publisher.updateInstallations(.init(kinds: [.fromYourShelf], shelfFilters: [.all]), files: files)
+        await publisher.publish(
+            .init(), sources: [], files: files,
+            library: .init(
+                revision: .init(store: ObjectIdentifier(film), number: 1),
+                shelf: ShelfWidgetProjection(entries: [film, other], categories: []),
+                preparesArtwork: true, onlyIfUnpublished: false
+            ))
+        let picks = try #require(FromYourShelfSnapshot.read(from: files)?.picks)
+        #expect(picks.map(\.title) == ["Film", "Other"])
+        #expect(picks.first?.backdrop == nil)
+        #expect(picks.first?.poster != nil)
+    }
+
+    @MainActor @Test func onlyFavoritesAndFiveStarEntriesPublishWatchMemories() {
+        let entries = (1...3).map { AnimeEntry(name: "\($0)", type: .movie, tmdbID: $0) }
+        let day = Date(timeIntervalSince1970: 1_700_000_000)
+        for entry in entries {
+            entry.dateStarted = day
+            entry.dateFinished = day
+        }
+        entries[0].favorite = true
+        entries[1].setEntryScore(EntryScore(halves: 10))
+        entries[2].setEntryScore(EntryScore(halves: 9))
+        let (snapshot, _) = ShelfWidgetProjection(entries: entries, categories: []).snapshot(
+            filters: [.all], rotationStart: day, preparesArtwork: false
+        )
+        #expect(snapshot.picks.compactMap(\.dateStarted) == [day, day])
+        #expect(snapshot.picks.filter { $0.dateFinished != nil }.map(\.title) == ["1", "2"])
+    }
+
+    @MainActor @Test func shelfUsesLocalReleaseYearAtMidnightOnJanuaryFirst() throws {
+        let timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let releaseDate = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+        let entry = AnimeEntry(name: "January release", onAirDate: releaseDate, type: .movie, tmdbID: 1)
+        let projection = ShelfWidgetProjection(entries: [entry], categories: [], releaseTimeZone: timeZone)
+
+        let (snapshot, _) = projection.snapshot(
+            filters: [.all], rotationStart: releaseDate, preparesArtwork: false
+        )
+        #expect(snapshot.picks.first?.releaseYear == 2026)
+    }
+
+    @MainActor @Test func newerContinueWatchingRevisionWinsAndLeavesShelfWritable() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = WidgetSnapshotFiles(directory: directory)
+        let publisher = WidgetPublisher(prepareArtwork: { _, _ in .init() }, reload: { _ in })
+        await publisher.updateInstallations(
+            .init(kinds: [.continueWatching, .fromYourShelf], shelfFilters: [.all]), files: files
+        )
+        let entry = AnimeEntry(name: "Old title", type: .series, tmdbID: 42)
+        let storeID = ObjectIdentifier(entry)
+        let oldShelf = ShelfWidgetProjection(entries: [entry], categories: [])
+        entry.name = "New title"
+        let newShelf = ShelfWidgetProjection(entries: [entry], categories: [])
+        func progress(_ watched: Int) -> ContinueWatchingSnapshot {
+            .init(rows: [
+                .init(
+                    id: entry.libraryIdentity.rawID, title: entry.name,
+                    progress: .init(seasonNumber: 1, watched: watched, total: 12, unwatchedAirDays: nil)
+                )
+            ])
         }
 
-        @MainActor @Test func onlyFavoritesAndFiveStarEntriesPublishWatchMemories() {
-            let entries = (1...3).map { AnimeEntry(name: "\($0)", type: .movie, tmdbID: $0) }
-            let day = Date(timeIntervalSince1970: 1_700_000_000)
-            for entry in entries {
-                entry.dateStarted = day
-                entry.dateFinished = day
-            }
-            entries[0].favorite = true
-            entries[1].setEntryScore(EntryScore(halves: 10))
-            entries[2].setEntryScore(EntryScore(halves: 9))
-            let (snapshot, _) = ShelfWidgetProjection(entries: entries, categories: []).snapshot(
-                filters: [.all], rotationStart: day, preparesArtwork: false
+        // A newer Continue Watching publication arrives before an older full projection.
+        await publisher.publish(
+            .init(continueWatching: progress(1)), sources: [], files: files,
+            library: .init(
+                revision: .init(store: storeID, number: 2), shelf: nil, preparesArtwork: false,
+                onlyIfUnpublished: false
             )
-            #expect(snapshot.picks.compactMap(\.dateStarted) == [day, day])
-            #expect(snapshot.picks.filter { $0.dateFinished != nil }.map(\.title) == ["1", "2"])
-        }
-
-        @MainActor @Test func shelfUsesLocalReleaseYearAtMidnightOnJanuaryFirst() throws {
-            let timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = timeZone
-            let releaseDate = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
-            let entry = AnimeEntry(name: "January release", onAirDate: releaseDate, type: .movie, tmdbID: 1)
-            let projection = ShelfWidgetProjection(entries: [entry], categories: [], releaseTimeZone: timeZone)
-
-            let (snapshot, _) = projection.snapshot(
-                filters: [.all], rotationStart: releaseDate, preparesArtwork: false
+        )
+        await publisher.publish(
+            .init(continueWatching: progress(0)), sources: [], files: files,
+            library: .init(
+                revision: .init(store: storeID, number: 1), shelf: oldShelf, preparesArtwork: false,
+                onlyIfUnpublished: false
             )
-            #expect(snapshot.picks.first?.releaseYear == 2026)
-        }
+        )
+        #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.progress?.watched == 1)
+        #expect(FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "Old title")
 
-        @MainActor @Test func newerContinueWatchingRevisionWinsAndLeavesShelfWritable() async throws {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let files = WidgetSnapshotFiles(directory: directory)
-            let publisher = WidgetPublisher(prepareArtwork: { _, _ in .init() }, reload: { _ in })
-            await publisher.updateInstallations(
-                .init(kinds: [.continueWatching, .fromYourShelf], shelfFilters: [.all]), files: files
+        // The completion fallback still has to publish the shelf for revision 2.
+        await publisher.publish(
+            .init(continueWatching: progress(1)), sources: [], files: files,
+            library: .init(
+                revision: .init(store: storeID, number: 2), shelf: newShelf, preparesArtwork: false,
+                onlyIfUnpublished: true
             )
-            let entry = AnimeEntry(name: "Old title", type: .series, tmdbID: 42)
-            let storeID = ObjectIdentifier(entry)
-            let oldShelf = ShelfWidgetProjection(entries: [entry], categories: [])
-            entry.name = "New title"
-            let newShelf = ShelfWidgetProjection(entries: [entry], categories: [])
-            func progress(_ watched: Int) -> ContinueWatchingSnapshot {
-                .init(rows: [
-                    .init(
-                        id: entry.libraryIdentity.rawID, title: entry.name,
-                        progress: .init(seasonNumber: 1, watched: watched, total: 12, unwatchedAirDays: nil)
-                    )
+        )
+        #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.progress?.watched == 1)
+        #expect(FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "New title")
+    }
+
+    @MainActor @Test func trackingPreferenceOmitsProgressAndAirDaysWithoutDroppingTheTitle() throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = LibraryStore(
+            dataProvider: DataProvider(inMemory: true), preferences: LibraryPreferences(defaults: defaults)
+        )
+        let firstAirDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let series = AnimeEntry(
+            name: "Series", type: .series, tmdbID: 42,
+            detail: AnimeEntryDetail(
+                language: "en", title: "Series",
+                seasons: [
+                    .init(id: 3, seasonNumber: 3, title: "Season 3", episodeCount: 5)
                 ])
-            }
+        )
+        let season = AnimeEntry(
+            name: "Season 3", type: .season(seasonNumber: 3, parentSeriesID: 42), tmdbID: 43,
+            detail: AnimeEntryDetail(
+                language: "en", title: "Season 3", episodeCount: 5,
+                episodes: [.init(id: 5, episodeNumber: 5, title: "Fifth", airDate: firstAirDate)]
+            )
+        )
+        series.childSeasonEntries = [season]
+        series.watchStatus = .watching
+        series.applyEpisodeProgressSnapshot(seasonNumber: 3, watchedThroughEpisode: 4, updatedAt: .now)
 
-            // A newer Continue Watching publication arrives before an older full projection.
-            await publisher.publish(
-                .init(continueWatching: progress(1)), sources: [], files: files,
-                library: .init(
-                    revision: .init(store: storeID, number: 2), shelf: nil, preparesArtwork: false,
-                    onlyIfUnpublished: false
-                )
-            )
-            await publisher.publish(
-                .init(continueWatching: progress(0)), sources: [], files: files,
-                library: .init(
-                    revision: .init(store: storeID, number: 1), shelf: oldShelf, preparesArtwork: false,
-                    onlyIfUnpublished: false
-                )
-            )
-            #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.progress?.watched == 1)
-            #expect(FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "Old title")
+        defaults.set(true, forKey: .episodeProgressTrackingEnabled)
+        store.reloadPersistedPreferences()
+        let (enabled, _) = LibraryWidgetPublisher.continueWatching(
+            from: [series], tracksProgress: store.tracksEpisodeProgress
+        )
+        let enabledRow = try #require(enabled.rows.first)
+        let progress = try #require(enabledRow.progress)
+        #expect(progress.seasonNumber == 3)
+        #expect(progress.watched == 4)
+        #expect(progress.total == 5)
+        #expect(progress.unwatchedAirDays?.count == 1)
 
-            // The completion fallback still has to publish the shelf for revision 2.
-            await publisher.publish(
-                .init(continueWatching: progress(1)), sources: [], files: files,
-                library: .init(
-                    revision: .init(store: storeID, number: 2), shelf: newShelf, preparesArtwork: false,
-                    onlyIfUnpublished: true
-                )
+        let enabledRevision = store.widgetDataRevision
+        defaults.set(false, forKey: .episodeProgressTrackingEnabled)
+        store.reloadPersistedPreferences()
+        #expect(store.widgetDataRevision == enabledRevision + 1)
+        let (disabled, _) = LibraryWidgetPublisher.continueWatching(
+            from: [series], tracksProgress: store.tracksEpisodeProgress
+        )
+        let disabledRow = try #require(disabled.rows.first)
+        #expect(disabledRow.id == enabledRow.id)
+        #expect(disabledRow.title == enabledRow.title)
+        #expect(disabledRow.progress == nil)
+        #expect(series.latestEpisodeProgressSummary?.watchedThroughEpisode == 4)
+    }
+
+    @MainActor @Test func publisherPreparesBackdropsForWatchingSpotlightAndEveryShelfPick() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = WidgetSnapshotFiles(directory: directory)
+        let longSynopsis = String(repeating: "旅", count: 410)
+        let entries = (1...2).map { id in
+            let entry = AnimeEntry(
+                name: "Show \(id)", overview: "  Original\n synopsis  ",
+                overviewTranslations: ["ja-JP": "別の紹介", "zh-CN": id == 1 ? "  \(longSynopsis)  " : " \n "],
+                type: .series, posterPath: "/poster-\(id).jpg",
+                backdropPath: "/backdrop-\(id).jpg", tmdbID: id
             )
-            #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.progress?.watched == 1)
-            #expect(FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "New title")
+            entry.watchStatus = .watching
+            return entry
         }
+        let (watching, sources) = LibraryWidgetPublisher.continueWatching(from: entries, tracksProgress: false)
+        let lead = try #require(watching.rows.first)
+        let other = try #require(watching.rows.last)
+        let backdrops = try entries.map { try #require($0.backdropImage) }
+        let expected = Dictionary(
+            uniqueKeysWithValues: zip(entries, backdrops).map { entry, source in
+                (entry.libraryIdentity.rawID, WidgetPosterSize.backdrop.filename(for: source.url))
+            })
+        #expect(lead.backdrop == expected[lead.id])
+        #expect(other.thumbnail != nil)
+        #expect(other.backdrop == nil)
+        #expect(sources.filter { $0.variant == .backdrop }.count == 1)
 
-        @MainActor @Test func trackingPreferenceOmitsProgressAndAirDaysWithoutDroppingTheTitle() throws {
-            let name = UUID().uuidString
-            let defaults = try #require(UserDefaults(suiteName: name))
-            defer { defaults.removePersistentDomain(forName: name) }
-            let store = LibraryStore(
-                dataProvider: DataProvider(inMemory: true), preferences: LibraryPreferences(defaults: defaults)
+        let publisher = WidgetPublisher(
+            prepareArtwork: { sources, requested in
+                #expect(Set(sources.filter { $0.variant == .backdrop }) == Set(backdrops))
+                #expect(Set(requested.filter { $0.value == .backdrop }.keys) == Set(expected.values))
+                return requested.mapValues { _ in Data([1]) }
+            },
+            reload: { _ in }
+        )
+        await publisher.updateInstallations(
+            .init(kinds: [.continueWatching, .fromYourShelf], shelfFilters: [.all]), files: files
+        )
+        await publisher.publish(
+            .init(continueWatching: watching), sources: sources, files: files,
+            library: .init(
+                revision: .init(store: ObjectIdentifier(entries[0]), number: 1),
+                shelf: ShelfWidgetProjection(entries: entries, categories: [], appLocalization: "zh-Hans"),
+                preparesArtwork: true, onlyIfUnpublished: false
             )
-            let firstAirDate = Date(timeIntervalSince1970: 1_800_000_000)
-            let series = AnimeEntry(
-                name: "Series", type: .series, tmdbID: 42,
-                detail: AnimeEntryDetail(
-                    language: "en", title: "Series",
-                    seasons: [
-                        .init(id: 3, seasonNumber: 3, title: "Season 3", episodeCount: 5)
-                    ])
-            )
-            let season = AnimeEntry(
-                name: "Season 3", type: .season(seasonNumber: 3, parentSeriesID: 42), tmdbID: 43,
-                detail: AnimeEntryDetail(
-                    language: "en", title: "Season 3", episodeCount: 5,
-                    episodes: [.init(id: 5, episodeNumber: 5, title: "Fifth", airDate: firstAirDate)]
-                )
-            )
-            series.childSeasonEntries = [season]
-            series.watchStatus = .watching
-            series.applyEpisodeProgressSnapshot(seasonNumber: 3, watchedThroughEpisode: 4, updatedAt: .now)
-
-            defaults.set(true, forKey: .episodeProgressTrackingEnabled)
-            store.reloadPersistedPreferences()
-            let (enabled, _) = LibraryWidgetPublisher.continueWatching(
-                from: [series], tracksProgress: store.tracksEpisodeProgress
-            )
-            let enabledRow = try #require(enabled.rows.first)
-            let progress = try #require(enabledRow.progress)
-            #expect(progress.seasonNumber == 3)
-            #expect(progress.watched == 4)
-            #expect(progress.total == 5)
-            #expect(progress.unwatchedAirDays?.count == 1)
-
-            let enabledRevision = store.widgetDataRevision
-            defaults.set(false, forKey: .episodeProgressTrackingEnabled)
-            store.reloadPersistedPreferences()
-            #expect(store.widgetDataRevision == enabledRevision + 1)
-            let (disabled, _) = LibraryWidgetPublisher.continueWatching(
-                from: [series], tracksProgress: store.tracksEpisodeProgress
-            )
-            let disabledRow = try #require(disabled.rows.first)
-            #expect(disabledRow.id == enabledRow.id)
-            #expect(disabledRow.title == enabledRow.title)
-            #expect(disabledRow.progress == nil)
-            #expect(series.latestEpisodeProgressSummary?.watchedThroughEpisode == 4)
+        )
+        let published = WidgetSnapshots(reading: files)
+        #expect(published.continueWatching?.rows.first?.backdrop == expected[lead.id])
+        let picks = try #require(published.shelf?.picks)
+        #expect(picks.count == expected.count)
+        for pick in picks {
+            #expect(pick.backdrop == expected[pick.id])
         }
+        #expect(
+            picks.first { $0.id == entries[0].libraryIdentity.rawID }?.synopsis
+                == String(longSynopsis.prefix(399)) + "…")
+        #expect(picks.first { $0.id == entries[1].libraryIdentity.rawID }?.synopsis == "Original synopsis")
+        #expect(expected.values.allSatisfy { FileManager.default.fileExists(atPath: files.image($0).path) })
+    }
 
-        @MainActor @Test func publisherPreparesBackdropsForWatchingSpotlightAndEveryShelfPick() async throws {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: directory) }
-            let files = WidgetSnapshotFiles(directory: directory)
-            let longSynopsis = String(repeating: "旅", count: 410)
-            let entries = (1...2).map { id in
-                let entry = AnimeEntry(
-                    name: "Show \(id)", overview: "  Original\n synopsis  ",
-                    overviewTranslations: ["ja-JP": "別の紹介", "zh-CN": id == 1 ? "  \(longSynopsis)  " : " \n "],
-                    type: .series, posterPath: "/poster-\(id).jpg",
-                    backdropPath: "/backdrop-\(id).jpg", tmdbID: id
-                )
-                entry.watchStatus = .watching
-                return entry
-            }
-            let (watching, sources) = LibraryWidgetPublisher.continueWatching(from: entries, tracksProgress: false)
-            let lead = try #require(watching.rows.first)
-            let other = try #require(watching.rows.last)
-            let backdrops = try entries.map { try #require($0.backdropImage) }
-            let expected = Dictionary(
-                uniqueKeysWithValues: zip(entries, backdrops).map { entry, source in
-                    (entry.libraryIdentity.rawID, WidgetPosterSize.backdrop.filename(for: source.url))
-                })
-            #expect(lead.backdrop == expected[lead.id])
-            #expect(other.thumbnail != nil)
-            #expect(other.backdrop == nil)
-            #expect(sources.filter { $0.variant == .backdrop }.count == 1)
-
-            let publisher = WidgetPublisher(
-                prepareArtwork: { sources, requested in
-                    #expect(Set(sources.filter { $0.variant == .backdrop }) == Set(backdrops))
-                    #expect(Set(requested.filter { $0.value == .backdrop }.keys) == Set(expected.values))
-                    return requested.mapValues { _ in Data([1]) }
-                },
-                reload: { _ in }
-            )
-            await publisher.updateInstallations(
-                .init(kinds: [.continueWatching, .fromYourShelf], shelfFilters: [.all]), files: files
-            )
-            await publisher.publish(
-                .init(continueWatching: watching), sources: sources, files: files,
-                library: .init(
-                    revision: .init(store: ObjectIdentifier(entries[0]), number: 1),
-                    shelf: ShelfWidgetProjection(entries: entries, categories: [], appLocalization: "zh-Hans"),
-                    preparesArtwork: true, onlyIfUnpublished: false
-                )
-            )
-            let published = WidgetSnapshots(reading: files)
-            #expect(published.continueWatching?.rows.first?.backdrop == expected[lead.id])
-            let picks = try #require(published.shelf?.picks)
-            #expect(picks.count == expected.count)
-            for pick in picks {
-                #expect(pick.backdrop == expected[pick.id])
-            }
-            #expect(
-                picks.first { $0.id == entries[0].libraryIdentity.rawID }?.synopsis
-                    == String(longSynopsis.prefix(399)) + "…")
-            #expect(picks.first { $0.id == entries[1].libraryIdentity.rawID }?.synopsis == "Original synopsis")
-            #expect(expected.values.allSatisfy { FileManager.default.fileExists(atPath: files.image($0).path) })
-        }
-
-    #endif
 
     @Test func behindChangesAtLocalDayBoundariesWithoutRepublishing() throws {
         var calendar = Calendar(identifier: .gregorian)

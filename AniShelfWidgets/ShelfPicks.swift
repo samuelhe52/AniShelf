@@ -12,8 +12,7 @@ struct ShelfPicks: View {
     let picks: [FromYourShelfSnapshot.Pick]
     let presentation: WidgetEntryPresentation
     @Environment(\.widgetContentMargins) private var margins
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
+    @Environment(\.widgetCanOverlayArtwork) private var canOverlayArtwork
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.redactionReasons) private var redaction
 
@@ -21,8 +20,8 @@ struct ShelfPicks: View {
         VStack(spacing: 1) {
             ForEach(picks) { pick in
                 let overlay =
-                    !textSize.isAccessibilitySize && renderingMode == .fullColor
-                    && showsContainerBackground && redaction.isEmpty && (pick.backdrop ?? pick.poster) != nil
+                    !textSize.isAccessibilitySize && canOverlayArtwork && redaction.isEmpty
+                    && (pick.backdrop ?? pick.poster) != nil
                 label(for: pick, overArtwork: overlay)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: overlay ? .bottomLeading : .leading)
                     .accessibilityElement(children: .combine)

@@ -30,7 +30,7 @@
         private static var syncHandler: (@MainActor () async -> SyncResult)?
         private static var reminderRefreshActivity: NSBackgroundActivityScheduler?
         private static var sleepWakeObservers: [NSObjectProtocol] = []
-        private static var activationObserver: NSObjectProtocol?
+        private static var activationObservers: [NSObjectProtocol] = []
 
         static func configureSyncHandler(_ handler: @escaping @MainActor () async -> SyncResult) {
             syncHandler = handler
@@ -56,14 +56,20 @@
 
         /// Runs foreground work each time the app becomes active, whether or not any library
         /// window is open; closing the last window keeps the app running (docs-ai 028).
-        static func configureActivation(didBecomeActive: @escaping @MainActor () -> Void) {
+        static func configureActivation(
+            didBecomeActive: @escaping @MainActor () -> Void,
+            didResignActive: @escaping @MainActor () -> Void
+        ) {
             let center = NotificationCenter.default
-            activationObserver.map(center.removeObserver)
-            activationObserver = center.addObserver(
-                forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
-            ) { _ in
-                MainActor.assumeIsolated { didBecomeActive() }
-            }
+            activationObservers.forEach(center.removeObserver)
+            activationObservers = [
+                center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { didBecomeActive() }
+                },
+                center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { didResignActive() }
+                }
+            ]
         }
 
         /// macOS has no BGTaskScheduler; refresh periodically while the app runs instead.
@@ -151,11 +157,10 @@
                     entryIdentityRawID: entryIdentityRawID,
                     targetSceneIdentifier: window?.sceneIdentifier
                 )
-                NSApplication.shared.activate()
                 if let window {
-                    if window.isMiniaturized { window.deminiaturize(nil) }
-                    window.makeKeyAndOrderFront(nil)
+                    MacLibraryWindows.bringToFront(window)
                 } else {
+                    NSApplication.shared.activate()
                     MacLibraryWindows.openNew()
                 }
             }
@@ -179,7 +184,19 @@
         /// minimized or the app is hidden.
         static var frontmost: NSWindow? {
             guard let identifier = AppWindowCoordinator.shared.frontmostLibraryWindowID else { return nil }
-            return NSApplication.shared.windows.first { $0.sceneIdentifier == identifier }
+            return window(with: identifier)
+        }
+
+        static func window(with identifier: String) -> NSWindow? {
+            NSApplication.shared.windows.first { $0.sceneIdentifier == identifier }
+        }
+
+        static func bringToFront(_ window: NSWindow) {
+            let app = NSApplication.shared
+            if app.isHidden { app.unhide(nil) }
+            app.activate()
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
         }
 
         static func openNew() {

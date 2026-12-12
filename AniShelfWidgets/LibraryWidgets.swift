@@ -16,21 +16,25 @@ struct AniShelfWidgetBundle: WidgetBundle {
         WeekAheadWidget()
         UpNextWidget()
         ContinueWatchingWidget()
-        OpenTimelineControl()
+        #if os(iOS)
+            OpenTimelineControl()
+        #endif
     }
 }
 
-struct OpenTimelineControl: ControlWidget {
-    var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "OpenTimeline") {
-            ControlWidgetButton(action: OpenWidgetTimelineIntent(target: .timeline)) {
-                Label("Open Timeline", systemImage: "calendar.badge.clock")
+#if os(iOS)
+    struct OpenTimelineControl: ControlWidget {
+        var body: some ControlWidgetConfiguration {
+            StaticControlConfiguration(kind: "OpenTimeline") {
+                ControlWidgetButton(action: OpenWidgetTimelineIntent(target: .timeline)) {
+                    Label("Open Timeline", systemImage: "calendar.badge.clock")
+                }
             }
+            .displayName("Open Timeline")
+            .description("Open AniShelf’s airing Timeline.")
         }
-        .displayName("Open Timeline")
-        .description("Open AniShelf’s airing Timeline.")
     }
-}
+#endif
 
 struct ContinueWatchingWidget: Widget {
     var body: some WidgetConfiguration {
@@ -41,7 +45,11 @@ struct ContinueWatchingWidget: Widget {
         }
         .configurationDisplayName("Continue Watching")
         .description("See your progress on the shows you’re watching.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        #if os(iOS)
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        #else
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        #endif
         .contentMarginsDisabled()
     }
 }

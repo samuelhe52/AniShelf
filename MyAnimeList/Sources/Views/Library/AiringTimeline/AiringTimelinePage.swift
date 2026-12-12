@@ -26,7 +26,11 @@ struct AiringTimelinePage: View {
     private let timeline = AiringTimelineStore.shared
     @State private var windowDate = Date.now
     @State private var timeZone = TimeZone.current
-    @State private var scrollRequest: ScrollRequest?
+    #if os(macOS)
+        private var scrollRequest: ScrollRequest? { selection.scrollRequest }
+    #else
+        @State private var scrollRequest: ScrollRequest?
+    #endif
     @State private var focus = AiringTimelineFocus()
 
     private var query: AiringTimelineQuery {
@@ -80,7 +84,7 @@ struct AiringTimelinePage: View {
             #if os(macOS)
                 // Hidden while the library shows, as the library's items are on the timeline.
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Today") { requestScroll(to: today) }
+                    Button("Today") { selectDay(today) }
                 }
                 .hidden(!isActive || !timeline.isEnabled)
                 ToolbarItem(placement: .primaryAction) {
@@ -133,7 +137,10 @@ struct AiringTimelinePage: View {
                 Task { await timeline.open(query: self.query, fetcher: library.infoFetcher) }
             }
             .onChange(of: timeline.isEnabled) { _, enabled in
-                if !enabled { selection.rowID = nil }
+                if !enabled {
+                    selection.rowID = nil
+                    selection.scrollRequest = nil
+                }
             }
             .onChange(of: timeline.revision, initial: true) {
                 guard content != nil, timeline.isEnabled else { return }
@@ -158,7 +165,7 @@ struct AiringTimelinePage: View {
                 today: today,
                 populatedDays: Set(days.map(\.date)),
                 focus: focus,
-                onSelect: requestScroll,
+                onSelect: selectDay,
                 isInspectorPresented: isInspectorPresented
             )
             #if os(macOS)
@@ -213,10 +220,22 @@ struct AiringTimelinePage: View {
     struct ScrollRequest: Equatable {
         let id = UUID()
         let date: Date
+        var episode: AiringTimelineRow.ID?
+    }
+
+    private func selectDay(_ day: Date) {
+        #if os(macOS)
+            selection.widgetRequest = nil
+        #endif
+        requestScroll(to: day)
     }
 
     private func requestScroll(to day: Date) {
-        scrollRequest = ScrollRequest(date: day)
+        #if os(macOS)
+            selection.scrollRequest = ScrollRequest(date: day)
+        #else
+            scrollRequest = ScrollRequest(date: day)
+        #endif
     }
 
     /// Days on both sides of today, so today is centered as it is once the range arrives.
@@ -235,7 +254,7 @@ struct AiringTimelinePage: View {
 
     private func select(_ row: AiringTimelineRow) {
         #if os(macOS)
-            selection.rowID = row.id
+            selection.select(row.id)
         #else
             episodes.present(row.id)
         #endif
@@ -266,6 +285,29 @@ struct AiringTimelinePage: View {
     @MainActor @Observable
     final class AiringTimelineSelection {
         var rowID: AiringTimelineRow.ID?
+        var scrollRequest: AiringTimelinePage.ScrollRequest?
+        var widgetRequest: WidgetRouteCoordinator.Request?
+
+        /// A click, even on the already selected row, supersedes a widget. Automatic selection
+        /// and retargeting during refresh do not.
+        func select(_ id: AiringTimelineRow.ID) {
+            widgetRequest = nil
+            scrollRequest = nil
+            rowID = id
+        }
+
+        func finishWidgetRequest(
+            _ request: WidgetRouteCoordinator.Request, row: AiringTimelineRow?, fallback: () -> Void
+        ) {
+            guard widgetRequest?.token == request.token else { return }
+            widgetRequest = nil
+            guard let row else {
+                fallback()
+                return
+            }
+            rowID = row.id
+            scrollRequest = .init(date: row.day, episode: row.id)
+        }
     }
 #else
     /// The library's detail host as the iOS page sees it: the presented row, and how to change it.

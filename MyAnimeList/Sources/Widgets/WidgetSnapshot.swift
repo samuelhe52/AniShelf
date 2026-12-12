@@ -25,12 +25,17 @@ enum WidgetSnapshotKind: String, CaseIterable {
 }
 
 struct WidgetSnapshotFiles: Sendable {
-    static let appGroup = "group.com.samuelhe.MyAnimeList"
+    private static let appGroup = Bundle.main.object(forInfoDictionaryKey: "AniShelfWidgetGroup") as? String
     let directory: URL
 
     static var shared: Self? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-            .map { Self(directory: $0.appendingPathComponent("Widgets", isDirectory: true)) }
+        #if ANISHELF_LAB
+            nil
+        #else
+            guard let appGroup else { return nil }
+            return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+                .map { Self(directory: $0.appendingPathComponent("Widgets", isDirectory: true)) }
+        #endif
     }
 
     var images: URL { directory.appendingPathComponent("Images", isDirectory: true) }

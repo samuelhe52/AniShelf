@@ -13,90 +13,102 @@ struct ContinueWatchingView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.widgetContentMargins) private var margins
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
+    @Environment(\.widgetIsInStandBy) private var standby
 
     private let heading: LocalizedStringResource = "Continue Watching"
     private let icon = "play.circle.fill"
 
     var body: some View {
         Group {
-            let rows = entry.snapshot?.rows ?? []
-            if let first = rows.first {
-                switch family {
+            switch family {
+            #if os(iOS)
                 case .accessoryRectangular:
-                    WatchingSpotlight(
-                        row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
-                        accessory: true
-                    )
-                    .padding(margins)
-                    .widgetURL(WidgetRoute.entry(first.id).url)
-                case .systemSmall:
-                    let spotlight = WatchingSpotlight(
-                        row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
-                        accessory: false, separatesSeason: textSize.isAccessibilitySize
-                    )
-                    Group {
-                        if !textSize.isAccessibilitySize, showsContainerBackground || renderingMode == .accented,
-                            let artwork = first.backdrop ?? first.poster ?? first.thumbnail
-                        {
-                            WidgetArtworkBand(filename: artwork, fallbackFilename: first.poster ?? first.thumbnail) {
-                                WatchingSpotlight(
-                                    row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
-                                    accessory: false, titleLines: nil
-                                )
-                            }
-                        } else {
-                            spotlight
-                                .frame(maxHeight: .infinity, alignment: .center)
-                                .padding(margins)
-                        }
-                    }
-                    .widgetURL(WidgetRoute.entry(first.id).url)
-                default:
-                    let large = family == .systemLarge
-                    let limit =
-                        min(
-                            rows.count,
-                            textSize.isAccessibilitySize ? (large ? 3 : 2) : ContinueWatchingEntry.rowLimit(for: family)
-                        )
-                    VStack(alignment: .leading, spacing: large ? 9 : 7) {
-                        if !textSize.isAccessibilitySize || large {
-                            WidgetHeading(title: heading, icon: icon)
-                        }
-                        ViewThatFits(in: .vertical) {
-                            ForEach((1...limit).reversed(), id: \.self) { count in
-                                WatchingList(rows: rows.prefix(count), entry: entry, large: large)
-                            }
-                        }
-                        .frame(maxHeight: .infinity, alignment: .top)
-                    }
-                    .padding(margins.forList(in: family))
-                }
-            } else if family == .accessoryRectangular {
-                Text(entry.snapshot == nil ? "Open AniShelf" : "No shows in progress")
-                    .font(.headline)
-                    .minimumScaleFactor(0.7)
-                    .padding(margins)
-                    .widgetURL(WidgetRoute.library.url)
-            } else {
-                WidgetEmptyState(
-                    title: heading, icon: icon,
-                    message: entry.snapshot == nil ? "Library unavailable" : "No shows in progress",
-                    recovery: entry.snapshot == nil ? "Open AniShelf to load your library." : "Set a show to Watching."
-                )
-                .padding(margins)
-                .widgetURL(WidgetRoute.library.url)
+                    rectangular
+                        .padding(margins)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            #endif
+            default:
+                home
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
         .typesettingLanguage(WidgetTypesetting.language)
-        .frame(
-            maxWidth: .infinity, maxHeight: .infinity,
-            alignment: family == .accessoryRectangular ? .leading : .topLeading
-        )
         .privacySensitive(!(entry.snapshot?.rows.isEmpty ?? true))
         .redacted(reason: entry.presentation.redaction)
         .accessibilityHidden(entry.presentation == .placeholder)
+    }
+
+    #if os(iOS)
+        @ViewBuilder private var rectangular: some View {
+            if let first = entry.snapshot?.rows.first {
+                WatchingSpotlight(
+                    row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
+                    accessory: true
+                )
+                .widgetURL(WidgetRoute.entry(first.id).url)
+            } else {
+                Text(entry.snapshot == nil ? "Open AniShelf" : "No shows in progress")
+                    .font(.headline)
+                    .minimumScaleFactor(0.7)
+                    .widgetURL(WidgetRoute.library.url)
+            }
+        }
+    #endif
+
+    @ViewBuilder private var home: some View {
+        let rows = entry.snapshot?.rows ?? []
+        if let first = rows.first {
+            if family == .systemSmall {
+                let spotlight = WatchingSpotlight(
+                    row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
+                    accessory: false, separatesSeason: textSize.isAccessibilitySize
+                )
+                Group {
+                    if !textSize.isAccessibilitySize, !standby,
+                        let artwork = first.backdrop ?? first.poster ?? first.thumbnail
+                    {
+                        WidgetArtworkBand(filename: artwork, fallbackFilename: first.poster ?? first.thumbnail) {
+                            WatchingSpotlight(
+                                row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
+                                accessory: false, titleLines: nil
+                            )
+                        }
+                    } else {
+                        spotlight
+                            .frame(maxHeight: .infinity, alignment: .center)
+                            .padding(margins)
+                    }
+                }
+                .widgetURL(WidgetRoute.entry(first.id).url)
+            } else {
+                let large = family == .systemLarge
+                let limit =
+                    min(
+                        rows.count,
+                        textSize.isAccessibilitySize ? (large ? 3 : 2) : ContinueWatchingEntry.rowLimit(for: family)
+                    )
+                VStack(alignment: .leading, spacing: large ? 9 : 7) {
+                    if !textSize.isAccessibilitySize || large {
+                        WidgetHeading(title: heading, icon: icon)
+                    }
+                    ViewThatFits(in: .vertical) {
+                        ForEach((1...limit).reversed(), id: \.self) { count in
+                            WatchingList(rows: rows.prefix(count), entry: entry, large: large)
+                        }
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                }
+                .padding(margins.forList(in: family))
+            }
+        } else {
+            WidgetEmptyState(
+                title: heading, icon: icon,
+                message: entry.snapshot == nil ? "Library unavailable" : "No shows in progress",
+                recovery: entry.snapshot == nil ? "Open AniShelf to load your library." : "Set a show to Watching."
+            )
+            .padding(margins)
+            .widgetURL(WidgetRoute.library.url)
+        }
     }
 }
 
@@ -327,15 +339,15 @@ fileprivate struct ShelfSpotlight: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.widgetContentMargins) private var margins
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
+    @Environment(\.widgetIsInStandBy) private var standby
+    @Environment(\.widgetCanOverlayArtwork) private var canOverlayArtwork
 
     var body: some View {
         Group {
             let accessible = textSize.isAccessibilitySize
             let large = family == .systemLarge
             let small = family == .systemSmall
-            if (accessible && !large) || (small && !showsContainerBackground && renderingMode != .accented) {
+            if (accessible && !large) || (small && standby) {
                 Group {
                     if let memory {
                         ShelfMemoryDetails(pick: pick, memory: memory)
@@ -362,7 +374,7 @@ fileprivate struct ShelfSpotlight: View {
                 }
             } else {
                 ShelfMediumArtwork(
-                    pick: pick, memory: memory, overlaysTitle: renderingMode == .fullColor && showsContainerBackground
+                    pick: pick, memory: memory, overlaysTitle: canOverlayArtwork
                 )
             }
         }
@@ -518,16 +530,12 @@ extension ShelfWidgetStatus {
 
 fileprivate struct ShelfLargeDetails: View {
     let pick: FromYourShelfSnapshot.Pick
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
+    @Environment(\.widgetCanOverlayArtwork) private var canOverlayArtwork
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ShelfTitleWithMetadata(
-                pick: pick, font: .headline, lines: 2,
-                overArtwork: renderingMode == .fullColor && showsContainerBackground
-            )
-            .layoutPriority(1)
+            ShelfTitleWithMetadata(pick: pick, font: .headline, lines: 2, overArtwork: canOverlayArtwork)
+                .layoutPriority(1)
             if let synopsis = pick.synopsis {
                 ShelfSynopsis(text: synopsis, lines: 3)
             }

@@ -199,19 +199,15 @@ extension LibrarySyncCoordinator {
                 forcedDomainsByIdentity: forcedDomainsByIdentity, isUserRetry: isUserRetry
             )
         } catch {
-            #if os(iOS)
-                // A later sync failure can leave earlier import chunks committed.
-                await publishWidgetsAfterSync(store)
-                // A cancellation while publishing (an expired background task, a cancelled
-                // bootstrap) has already reset the pass; don't record it as this failure.
-                try pass.checkCancellation()
-            #endif
+            // A later sync failure can leave earlier import chunks committed.
+            await publishWidgetsAfterSync(store)
+            // A cancellation while publishing (an expired background task, a cancelled
+            // bootstrap) has already reset the pass; don't record it as this failure.
+            try pass.checkCancellation()
             throw error
         }
-        #if os(iOS)
-            // Give the protected sync budget to token commit and local export first.
-            await publishWidgetsAfterSync(store)
-        #endif
+        // Give the protected sync budget to token commit and local export first.
+        await publishWidgetsAfterSync(store)
         return .success
     }
 

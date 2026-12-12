@@ -75,6 +75,19 @@ extension EnvironmentValues {
     /// How many lines a small widget's title may take under an artwork band.
     @Entry var widgetBandTitleLines = 1
     @Entry var widgetHasArtworkScrim = false
+
+    var widgetCanOverlayArtwork: Bool {
+        widgetRenderingMode == .fullColor && showsWidgetContainerBackground
+    }
+
+    var widgetIsInStandBy: Bool {
+        // A vibrant widget on the Mac desktop can also have its background removed.
+        #if os(iOS)
+            !showsWidgetContainerBackground && widgetRenderingMode != .accented
+        #else
+            false
+        #endif
+    }
 }
 
 extension EdgeInsets {
@@ -132,7 +145,7 @@ struct WidgetArtwork: View {
             .frame(width: width, height: height)
             .overlay {
                 if let artwork {
-                    Image(uiImage: artwork.image)
+                    Image(decorative: artwork.image, scale: 1)
                         .resizable()
                         .widgetAccentedRenderingMode(.accentedDesaturated)
                         .scaledToFill()
@@ -154,21 +167,20 @@ struct WidgetArtwork: View {
             .accessibilityHidden(true)
     }
 
-    private func image(named name: String) -> (image: UIImage, offset: CGSize)? {
+    private func image(named name: String) -> (image: CGImage, offset: CGSize)? {
         if let sample = WidgetSampleArtwork(rawValue: name) {
-            return (sample.image, .zero)
+            return sample.image.map { ($0, .zero) }
         }
         guard let url = WidgetSnapshotFiles.shared?.image(name),
             let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let bitmap = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return nil }
-        let image = UIImage(cgImage: bitmap)
-        let focus = isHero ? WidgetArtworkFocus.read(from: source) : nil
-        return (
-            image,
-            focus?.offset(for: image.size, in: CGSize(width: width, height: height), hasBottomCaption: hasBottomCaption)
-                ?? .zero
+        guard isHero, let focus = WidgetArtworkFocus.read(from: source) else { return (image, .zero) }
+        let offset = focus.offset(
+            for: CGSize(width: image.width, height: image.height),
+            in: CGSize(width: width, height: height), hasBottomCaption: hasBottomCaption
         )
+        return (image, offset)
     }
 }
 
@@ -178,15 +190,12 @@ struct WidgetArtworkBand<Details: View>: View {
     var flexibleHeight = false
     @ViewBuilder var details: Details
     @Environment(\.widgetContentMargins) private var margins
-    @Environment(\.widgetRenderingMode) private var renderingMode
-    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
+    @Environment(\.widgetCanOverlayArtwork) private var canOverlayArtwork
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        // Only put text over artwork on the full-color Home Screen.
-        let extendsArtwork = !flexibleHeight && renderingMode == .fullColor && showsContainerBackground
         GeometryReader { bounds in
-            if extendsArtwork {
+            if !flexibleHeight && canOverlayArtwork {
                 let fullBleed = family == .systemSmall
                 WidgetArtworkLayout(maxTextHeight: fullBleed ? nil : bounds.size.height * 0.40 - 10) {
                     GeometryReader { unobscured in
@@ -336,6 +345,9 @@ extension View {
             Link(destination: route.url) {
                 contentShape(.rect)
             }
+            #if os(macOS)
+                .buttonStyle(.plain)
+            #endif
         } else {
             self
         }

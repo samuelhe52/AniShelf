@@ -51,9 +51,7 @@ final class AiringTimelineStore {
     /// requests end without a result, so they no longer hold back the next pass's.
     @ObservationIgnored private let cancelledOperations = Mutex<Set<UUID>>([])
 
-    #if os(iOS)
-        @ObservationIgnored var publishUpNext: ((AiringTimelineContent, AiringTimelineQuery) -> Void)?
-    #endif
+    @ObservationIgnored var publishUpNext: ((AiringTimelineContent, AiringTimelineQuery) -> Void)?
 
     private let cache = AiringTimelineCache.shared
 
@@ -476,11 +474,9 @@ final class AiringTimelineStore {
             !failedTMDbSeries.isDisjoint(with: query.entriesBySeries.keys)
             || !failedTVMazeSeries.isDisjoint(with: seriesWithRows)
         if failures != hasFailures { hasFailures = failures }
-        #if os(iOS)
-            if isEnabled, !failures || !next.days.isEmpty {
-                publishUpNext?(next, query)
-            }
-        #endif
+        if isEnabled, !failures || !next.days.isEmpty {
+            publishUpNext?(next, query)
+        }
     }
 }
 

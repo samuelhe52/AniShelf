@@ -29,7 +29,7 @@ MAC_APP_PATH = $(shell xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -
 # AniShelf Lab is the Debug Mac app with its own identity and no iCloud or push entitlements (docs-ai 043).
 LAB_DERIVED_DATA = $(CURDIR)/.build/lab
 LAB_APP = $(LAB_DERIVED_DATA)/Build/Products/Debug/AniShelf.app
-LAB_BUILD_SETTINGS = PRODUCT_BUNDLE_IDENTIFIER=com.samuelhe.MyAnimeList.lab EXCLUDED_SOURCE_FILE_NAMES=AniShelf.saver INFOPLIST_KEY_CFBundleDisplayName="AniShelf Lab" CODE_SIGN_ENTITLEMENTS=MyAnimeList/AniShelfLab-macOS.entitlements 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$$(inherited) ANISHELF_LAB'
+LAB_BUILD_SETTINGS = PRODUCT_BUNDLE_IDENTIFIER=com.samuelhe.MyAnimeList.lab EXCLUDED_SOURCE_FILE_NAMES="AniShelf.saver AniShelfWidgets.appex" INFOPLIST_KEY_CFBundleDisplayName="AniShelf Lab" CODE_SIGN_ENTITLEMENTS=MyAnimeList/AniShelfLab-macOS.entitlements 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$$(inherited) ANISHELF_LAB'
 DEVICE_PROCESS_LAUNCH_ARGS ?=
 # Debug Mac launches boot a generated 800-entry library by default; pass MAC_LAUNCH_ARGS= for the real library.
 MAC_LAUNCH_ARGS ?= -library-fixture 800
