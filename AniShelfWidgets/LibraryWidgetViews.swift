@@ -60,7 +60,7 @@ struct ContinueWatchingView: View {
                             rows.count,
                             textSize.isAccessibilitySize ? (large ? 3 : 2) : ContinueWatchingEntry.rowLimit(for: family)
                         )
-                    VStack(alignment: .leading, spacing: large ? 12 : 10) {
+                    VStack(alignment: .leading, spacing: large ? 9 : 7) {
                         if !textSize.isAccessibilitySize || large {
                             WidgetHeading(title: heading, icon: icon)
                         }
@@ -150,14 +150,19 @@ fileprivate struct WatchingList: View {
                     )
                 } else {
                     HStack(spacing: 9) {
-                        let height: CGFloat = large ? 42 : 32
+                        let height: CGFloat = large ? 40 : 33
                         WidgetArtwork(filename: row.thumbnail, width: height * 2 / 3, height: height)
-                        VStack(alignment: .leading, spacing: large ? 2 : 0) {
-                            LibraryWidgetTitle(title: row.title, seasonNumber: row.seasonNumber)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
+                        VStack(alignment: .leading, spacing: large ? 3 : 1) {
+                            LibraryWidgetTitle(
+                                title: row.title, seasonNumber: row.progress == nil ? row.seasonNumber : nil
+                            )
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
                             if let progress = row.progress {
-                                WatchingProgress(progress: progress, behind: entry.behindCount(for: row))
+                                WatchingListProgress(
+                                    progress: progress, season: row.seasonNumber ?? progress.seasonNumber,
+                                    behind: entry.behindCount(for: row), large: large
+                                )
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,6 +172,62 @@ fileprivate struct WatchingList: View {
                 }
             }
         }
+    }
+}
+
+fileprivate struct WatchingListProgress: View {
+    let progress: ContinueWatchingSnapshot.Progress
+    let season: Int?
+    let behind: Int?
+    let large: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let total = progress.total, total > 0 {
+                GeometryReader { bounds in
+                    let fraction = min(1, CGFloat(progress.watched) / CGFloat(total))
+                    Capsule()
+                        .fill(Color.widgetAccent(in: scheme).opacity(0.17))
+                        .overlay(alignment: .leading) {
+                            if fraction > 0 {
+                                Capsule()
+                                    .fill(Color.widgetAccent(in: scheme))
+                                    .frame(width: bounds.size.width * fraction)
+                                    .widgetAccentable()
+                            }
+                        }
+                }
+                .frame(minWidth: 24, maxWidth: large ? 96 : 74, minHeight: 4, maxHeight: 4)
+                .accessibilityHidden(true)
+            }
+            Group {
+                if let total = progress.total {
+                    Text("\(progress.watched) / \(total) ep.")
+                } else {
+                    Text("EP \(progress.watched)")
+                }
+            }
+            .font((large ? Font.caption : .caption2).weight(progress.watched == 0 ? .medium : .semibold))
+            .monospacedDigit()
+            .minimumScaleFactor(0.75)
+            .layoutPriority(2)
+            .contentTransition(.numericText(value: Double(progress.watched)))
+            if let season {
+                Text("Season \(season)")
+                    .widgetSecondaryText()
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(1)
+            }
+            if let behind {
+                ViewThatFits(in: .horizontal) {
+                    Text("\(behind) behind").widgetSecondaryText()
+                    Color.clear.frame(width: 0, height: 0)
+                }
+            }
+        }
+        .font(.caption2)
+        .lineLimit(1)
     }
 }
 
@@ -391,14 +452,18 @@ extension ShelfWidgetStatus {
 
 fileprivate struct ShelfLargeDetails: View {
     let pick: FromYourShelfSnapshot.Pick
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ShelfTitleWithMetadata(pick: pick, font: .headline, lines: 2)
-                .layoutPriority(1)
+            ShelfTitleWithMetadata(
+                pick: pick, font: .headline, lines: 2,
+                overArtwork: renderingMode == .fullColor && showsContainerBackground
+            )
+            .layoutPriority(1)
             if let synopsis = pick.synopsis {
-                ShelfSynopsis(text: synopsis)
-                    .lineLimit(3)
+                ShelfSynopsis(text: synopsis, lines: 3)
             }
         }
     }
@@ -406,12 +471,45 @@ fileprivate struct ShelfLargeDetails: View {
 
 fileprivate struct ShelfSynopsis: View {
     let text: String
+    let lines: Int
 
     var body: some View {
-        Text(verbatim: text)
-            .font(.footnote)
-            .typesettingLanguage(.explicit(WidgetTypesetting.language))
-            .foregroundStyle(.primary)
+        let fallback = Text(verbatim: text).lineLimit(lines)
+        SynopsisLayout {
+            fallback.hidden().accessibilityHidden(true)
+            ViewThatFits(in: .vertical) {
+                ForEach(sentenceEnds.reversed(), id: \.self) { end in
+                    Text(verbatim: String(text[..<end]))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                fallback
+            }
+        }
+        .font(.footnote)
+        .typesettingLanguage(.explicit(WidgetTypesetting.language))
+        .foregroundStyle(.primary)
+    }
+
+    private var sentenceEnds: [String.Index] {
+        var ends: [String.Index] = []
+        text.enumerateSubstrings(in: text.startIndex..., options: [.bySentences, .substringNotRequired]) {
+            _, range, _, _ in
+            ends.append(range.upperBound)
+        }
+        return ends
+    }
+}
+
+/// Measure the line budget in the actual font and script, but reserve only the height
+/// of the selected excerpt. If the first sentence doesn't fit, Text supplies the ellipsis.
+fileprivate struct SynopsisLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let limit = subviews[0].sizeThatFits(proposal)
+        return subviews[1].sizeThatFits(.init(width: proposal.width, height: limit.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[1].place(at: bounds.origin, anchor: .topLeading, proposal: .init(bounds.size))
     }
 }
 
@@ -424,8 +522,7 @@ fileprivate struct ShelfLargeAccessibleDetails: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ShelfTitle(pick: pick, font: .title2, lines: 5)
                     ShelfMetadata(pick: pick)
-                    ShelfSynopsis(text: synopsis)
-                        .lineLimit(2)
+                    ShelfSynopsis(text: synopsis, lines: 2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

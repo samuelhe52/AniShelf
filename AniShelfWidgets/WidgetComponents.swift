@@ -24,15 +24,25 @@ enum WidgetEntryPresentation {
     var redaction: RedactionReasons { self == .placeholder ? .placeholder : [] }
 }
 
+extension Color {
+    static func widgetAccent(in scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.71, green: 0.67, blue: 1)
+            : Color(red: 0.34, green: 0.29, blue: 0.77)
+    }
+}
+
 struct WidgetHeading: View {
     let title: LocalizedStringResource
     let icon: String
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Label {
             Text(title)
         } icon: {
             Image(systemName: icon)
+                .foregroundStyle(Color.widgetAccent(in: scheme))
                 .widgetAccentable()
         }
         .font(.caption.weight(.semibold))
@@ -273,9 +283,10 @@ struct WidgetArtworkBand<Details: View>: View {
                 }
             LinearGradient(
                 stops: [
-                    .init(color: .clear, location: 0.57),
-                    .init(color: .black.opacity(0.45), location: 0.73),
-                    .init(color: .black.opacity(0.62), location: 1)
+                    .init(color: .clear, location: 0.45),
+                    .init(color: .black.opacity(0.2), location: 0.55),
+                    .init(color: .black.opacity(0.69), location: 0.70),
+                    .init(color: .black.opacity(0.84), location: 1)
                 ],
                 startPoint: .top, endPoint: .bottom
             )

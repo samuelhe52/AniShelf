@@ -148,7 +148,7 @@ fileprivate struct UpNextHomeView: View {
             NextEpisodeSpotlight(row: first, entry: entry)
                 .privacySensitive()
         } else if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: large ? 12 : 10) {
+            VStack(alignment: .leading, spacing: large ? 9 : 7) {
                 if !accessible || large {
                     WidgetHeading(title: "Up Next", icon: "calendar")
                 }
@@ -157,7 +157,7 @@ fileprivate struct UpNextHomeView: View {
                     ViewThatFits(in: .vertical) {
                         ForEach((1...limit).reversed(), id: \.self) { count in
                             ScheduleList(
-                                rows: Array(rows.prefix(count)), entry: entry, large: large,
+                                rows: rows.prefix(count), entry: entry, large: large,
                                 single: rows.count == 1, width: geometry.size.width
                             )
                         }
@@ -313,141 +313,109 @@ fileprivate struct WidgetAiringTime: View {
 }
 
 fileprivate struct ScheduleList: View {
-    let rows: [UpNextWidgetRow]
+    let rows: ArraySlice<UpNextWidgetRow>
     let entry: UpNextEntry
     let large: Bool
     let single: Bool
     let width: CGFloat
-    @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .caption2) private var columnWidth: CGFloat = 54
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let days = Dictionary(grouping: rows, by: entry.displayDay)
-        let times = rows.map(clock)
-        let widestLabels = large ? times : times + days.keys.sorted().map(dayName)
-        WidgetRowStack(spacing: large ? 8 : 4) {
-            if large {
-                ForEach(days.keys.sorted(), id: \.self) { day in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(verbatim: dayName(day))
-                                .fontWeight(.semibold)
-                                .widgetAccentable()
-                            Text(day, format: .dateTime.month(.abbreviated).day().locale(locale))
-                                .widgetSecondaryText()
-                        }
-                        .font(.caption)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isHeader)
-                        Divider()
-                        ForEach(days[day, default: []]) { row in
-                            scheduleRow(row, day: nil, sizingLabels: widestLabels)
-                        }
+        let accessible = textSize.isAccessibilitySize
+        let timeWidth = min(columnWidth * (large ? 1.12 : 1), width * (accessible ? 0.43 : 0.34))
+        WidgetRowStack(spacing: large ? 8 : 3) {
+            ForEach(rows.enumerated(), id: \.element.id) { index, row in
+                let first = index == 0
+                let day = entry.displayDay(for: row)
+                let startsDay = first || day != entry.displayDay(for: rows[rows.startIndex + index - 1])
+                HStack(spacing: 9) {
+                    ScheduleClock(row: row, entry: entry, day: day, startsDay: startsDay)
+                        .frame(width: timeWidth, alignment: .leading)
+                    let artwork = single ? row.poster ?? row.thumbnail : row.thumbnail
+                    if !accessible && (!single || artwork != nil) {
+                        let height: CGFloat = single ? 54 : (large ? 40 : 33)
+                        WidgetArtwork(filename: artwork, width: height * 2 / 3, height: height)
+                    }
+                    episodeDetails(row)
+                }
+                .overlay(alignment: .top) {
+                    if large && !first && startsDay {
+                        Divider().offset(y: -4)
                     }
                 }
-            } else {
-                ForEach(rows.enumerated(), id: \.element.id) { index, row in
-                    let day = entry.displayDay(for: row)
-                    let startsDay = index == 0 || day != entry.displayDay(for: rows[index - 1])
-                    scheduleRow(row, day: startsDay ? dayName(day) : nil, sizingLabels: widestLabels)
-                }
+                .accessibilityElement(children: .combine)
+                .widgetRowLink(to: .episode(row.episode), enabled: entry.presentation.isLive)
+                .privacySensitive()
             }
         }
     }
 
-    private func scheduleRow(_ row: UpNextWidgetRow, day: String?, sizingLabels: [String]) -> some View {
-        let accessible = textSize.isAccessibilitySize
-        let artwork = single ? row.poster ?? row.thumbnail : row.thumbnail
-        return ScheduleRow(
-            row: row, time: clock(for: row), day: day, sizingLabels: sizingLabels, single: single,
-            timeWidthLimit: width * (accessible ? 0.43 : 0.34),
-            poster: artwork,
-            posterHeight: accessible || (single && artwork == nil) ? nil : (single ? 54 : (large ? 31 : 30)),
-            showEpisode: !accessible || large
-        )
-        .widgetRowLink(to: .episode(row.episode), enabled: entry.presentation.isLive)
-        .privacySensitive()
-    }
-
-    private func dayName(_ day: Date) -> String {
-        if entry.calendar.isDate(day, inSameDayAs: entry.date) { return String(localized: "Today") }
-        if let tomorrow = entry.calendar.date(byAdding: .day, value: 1, to: entry.date),
-            entry.calendar.isDate(day, inSameDayAs: tomorrow)
-        {
-            return String(localized: "Tomorrow")
+    private func episodeDetails(_ row: UpNextWidgetRow) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: row.title)
+                .font((single ? Font.headline : .subheadline).weight(.semibold))
+                .lineLimit(single ? 3 : 1)
+            if !textSize.isAccessibilitySize || large, let number = row.episode.episodeNumber {
+                Group {
+                    if !textSize.isAccessibilitySize, let title = row.episodeTitle {
+                        Text("Episode \(number) · \(title)")
+                    } else {
+                        Text("Episode \(number)")
+                    }
+                }
+                .font(.caption2)
+                .widgetSecondaryText()
+                .lineLimit(1)
+            }
         }
-        return day.formatted(.dateTime.weekday(.abbreviated).locale(locale))
-    }
-
-    private func clock(for row: UpNextWidgetRow) -> String {
-        if let airtime = row.airtime {
-            return airtime.formatted(.dateTime.hour().minute().locale(locale))
-        }
-        return entry.displayDay(for: row).formatted(.dateTime.month(.abbreviated).day().locale(locale))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-fileprivate struct ScheduleRow: View {
+fileprivate struct ScheduleClock: View {
     let row: UpNextWidgetRow
-    let time: String
-    let day: String?
-    let sizingLabels: [String]
-    let single: Bool
-    let timeWidthLimit: CGFloat
-    let poster: String?
-    let posterHeight: CGFloat?
-    let showEpisode: Bool
-    @Environment(\.dynamicTypeSize) private var textSize
+    let entry: UpNextEntry
+    let day: Date
+    let startsDay: Bool
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        HStack(spacing: 8) {
-            ZStack(alignment: .leading) {
-                // Size each time cell to the same widest localized label without hiding its real value from VoiceOver.
-                ForEach(Array(Set(sizingLabels).sorted()), id: \.self) { label in
-                    Text(verbatim: label)
-                        .fontWeight(.semibold)
-                        .hidden()
-                        .accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    if let day {
-                        Text(verbatim: day)
-                            .fontWeight(.semibold)
-                            .widgetAccentable()
-                    }
-                    Text(verbatim: time)
-                        .widgetSecondaryText()
+        let today = entry.calendar.isDate(day, inSameDayAs: entry.date)
+        let accent = Color.widgetAccent(in: scheme)
+        VStack(alignment: .leading, spacing: 1) {
+            if startsDay {
+                dayLabel(today: today)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(today ? accent : (renderingMode == .fullColor ? Color.secondary : .primary))
+            }
+            Group {
+                if let time = row.airtime {
+                    Text(time, format: .dateTime.hour().minute().locale(locale))
+                } else {
+                    Text(day, format: .dateTime.month(.abbreviated).day().locale(locale))
                 }
             }
-            .font((single ? Font.caption : .caption2).monospacedDigit())
-            .lineLimit(1)
-            .minimumScaleFactor(0.78)
-            .frame(maxWidth: timeWidthLimit, alignment: .leading)
-            .fixedSize(horizontal: true, vertical: false)
-            if let posterHeight {
-                WidgetArtwork(filename: poster, width: posterHeight * 2 / 3, height: posterHeight)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: row.title)
-                    .font((single ? Font.headline : .subheadline).weight(.semibold))
-                    .lineLimit(single ? 3 : 1)
-                if showEpisode, let number = row.episode.episodeNumber {
-                    Group {
-                        if !textSize.isAccessibilitySize, let title = row.episodeTitle {
-                            Text("Episode \(number) · \(title)")
-                        } else {
-                            Text("Episode \(number)")
-                        }
-                    }
-                    .font(.caption2)
-                    .widgetSecondaryText()
-                    .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(today ? accent : .primary)
         }
-        .accessibilityElement(children: .combine)
+        .widgetAccentable(today)
+        .lineLimit(1)
+        .minimumScaleFactor(0.72)
+    }
+
+    private func dayLabel(today: Bool) -> Text {
+        if today { return Text("Today") }
+        if let tomorrow = entry.calendar.date(byAdding: .day, value: 1, to: entry.date),
+            entry.calendar.isDate(day, inSameDayAs: tomorrow)
+        {
+            return Text("Tomorrow")
+        }
+        if row.airtime == nil {
+            return Text(day, format: .dateTime.weekday(.abbreviated).locale(locale))
+        }
+        return Text(day, format: .dateTime.month(.defaultDigits).day().weekday(.abbreviated).locale(locale))
     }
 }

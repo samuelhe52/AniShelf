@@ -37,6 +37,22 @@
         }
       }
     },
+    "%lld / %lld ep." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld集"
+          }
+        }
+      }
+    },
     "%lld behind" : {
       "localizations" : {
         "ja" : {
