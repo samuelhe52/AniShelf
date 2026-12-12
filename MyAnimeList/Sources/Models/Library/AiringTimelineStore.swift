@@ -115,6 +115,8 @@ final class AiringTimelineStore {
         holdsFirstContent = content == nil && !seriesIDs.isEmpty && !seriesIDs.contains { records[$0] != nil }
         rebuildNow()
 
+        // A short widget activation can end while the disk cache is being read.
+        guard !Task.isCancelled else { return }
         await refreshTMDb(forcing: [], operation: operation)
         guard self.query == query, !Task.isCancelled else { return }
         if holdsFirstContent {

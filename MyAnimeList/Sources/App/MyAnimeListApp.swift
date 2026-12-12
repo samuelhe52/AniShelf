@@ -89,7 +89,7 @@ struct MyAnimeListApp: App {
         #if os(iOS)
             if !startup.isLibraryFixture && !isSimulatedStartup {
                 AiringTimelineStore.shared.publishUpNext = { [weak libraryStore] content, query in
-                    guard let libraryStore else { return }
+                    guard recoveryActivityGate.allowsLibraryActivity, let libraryStore else { return }
                     UpNextWidgetPublisher.shared.publish(content: content, query: query, library: libraryStore)
                 }
             }

@@ -481,6 +481,58 @@ struct UpNextWidgetTests {
             #expect(schedule.week(at: now, calendar: query.calendar).map(\.count) == [0, 0, 0, 0, 0, 0, 0])
         }
 
+        @MainActor @Test(arguments: [true, false])
+        func shortVisitPublishesTimelineOrDiskCacheBeforeArtwork(earlyTimeline: Bool) async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let files = WidgetSnapshotFiles(directory: directory.appendingPathComponent("Widgets"))
+            let cache = AiringTimelineCache(directory: directory)
+            let store = makeStore(enabled: false, bootstrapState: .completed, hasTMDbAPIKey: false)
+            let entry = AnimeEntry(
+                name: "Series", type: .series, posterPath: "/series.jpg", tmdbID: 1,
+                detail: AnimeEntryDetail(language: "en", title: "Series", status: "Returning Series"))
+            try store.repository.newEntry(entry)
+            try store.refreshLibrary()
+            let query = store.airingTimelineQuery(entries: store.airingTimelineEntries)
+            let next = TMDbNextEpisodeSchedule(seasonNumber: 1, airDate: query.calendarToday, episodeNumber: 5)
+            let record = AiringTimelineShowRecord(
+                seriesID: 1, fetchedAt: .now,
+                details: .init(
+                    schedule: .init(firstAirDate: nil, nextEpisode: next, seasonAirDates: [:]),
+                    externalIDs: .init(tvdbID: nil, imdbID: nil)), seasonNumbers: [1], episodes: [next])
+            if !earlyTimeline { await cache.save(record) }
+            let lookup = SyncTestSuspension<Void>()
+            let reloads = Mutex<[WidgetSnapshotKind]>([])
+            let publisher = WidgetPublisher(
+                prepareArtwork: { _, _ in
+                    Issue.record("Unexpected artwork preparation")
+                    return [:]
+                },
+                reload: { kind in reloads.withLock { $0.append(kind) } })
+            let schedule = UpNextWidgetPublisher(publisher: publisher, files: files, cache: cache) {
+                await lookup.pause("widget installation lookup")
+                return .init(kinds: [.upNext, .weekAhead])
+            }
+            schedule.setForeground(true, library: store)
+            try await waitForSyncTestCondition("installation lookup") { lookup.isWaiting }
+            if earlyTimeline {
+                let content = AiringTimelineBuilder.content(records: [1: record], query: query, now: .now)
+                schedule.publish(content: content, query: query, library: store)
+                try await waitForSyncTestCondition("metadata before discovery") {
+                    UpNextWidgetSnapshot.read(from: files) != nil
+                }
+                #expect(reloads.withLock { $0.isEmpty })
+            }
+            schedule.setForeground(false, library: store)
+            lookup.resume(returning: ())
+            try await waitForSyncTestCondition("both readers notified") { reloads.withLock { $0.count >= 2 } }
+            let snapshot = try #require(UpNextWidgetSnapshot.read(from: files))
+            #expect(snapshot.rows.map(\.title) == ["Series"])
+            #expect(snapshot.weekAhead?.week(at: .now, calendar: query.calendar).first?.count == 1)
+            #expect(snapshot.imageFilenames.isEmpty)
+            #expect(reloads.withLock { Set($0) } == [.upNext, .weekAhead])
+        }
+
         @MainActor @Test func weekOnlyInstallationPublishesAndReloadsSharedScheduleWithOnlyThumbnails() async throws {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
@@ -516,7 +568,8 @@ struct UpNextWidgetTests {
             await publisher.updateInstallations(installation, files: files)
             let published = try #require(UpNextWidgetSnapshot.read(from: files))
             let poster = try #require(entry.posterImage(.posterThumbnail))
-            #expect(published.rows.isEmpty)
+            #expect(published.rows.map(\.title) == ["Series"])
+            #expect(published.rows.first?.poster == nil)
             #expect(published.imageFilenames == [WidgetPosterSize.thumbnail.filename(for: poster.url)])
             #expect(reloads.withLock { $0 } == [.weekAhead, .weekAhead])
 

@@ -19,107 +19,153 @@
             let sources: Set<TMDbImage>
         }
 
+        private let publisher: WidgetPublisher
+        private let files: WidgetSnapshotFiles?
+        private let currentInstallations: () async throws -> WidgetInstallations
+        private let cache: AiringTimelineCache
         private var pending: Projection?
-        private var task: Task<Void, Never>?
+        private var publication: Task<Void, Never>?
+        private var discovery: Task<Void, Never>?
         private var foregroundObservation: Task<Void, Never>?
         private var foregroundTask: Task<Void, Never>?
         private var isForeground = false
-        private var installedKinds = Set<WidgetSnapshotKind>()
+        private var installedKinds: Set<WidgetSnapshotKind>?
+        private var receivedTimeline = false
+
+        init(
+            publisher: WidgetPublisher = .shared, files: WidgetSnapshotFiles? = .shared,
+            cache: AiringTimelineCache = .shared,
+            currentInstallations: @escaping () async throws -> WidgetInstallations = {
+                try await WidgetInstallations(WidgetCenter.shared.currentConfigurations())
+            }
+        ) {
+            self.publisher = publisher
+            self.files = files
+            self.cache = cache
+            self.currentInstallations = currentInstallations
+        }
 
         func setForeground(_ active: Bool, library: LibraryStore) {
             guard isForeground != active else { return }
             isForeground = active
             foregroundObservation?.cancel()
             foregroundTask?.cancel()
-            // Home Screen edits can change the installed widgets before the app becomes active again.
-            updateInstallation([])
-            guard active else { return }
-            foregroundObservation = Task {
-                guard await refreshInstallation() else { return }
-                let queries = Observations {
-                    // Background saves can merge status changes without notifying the individual models.
-                    _ = library.backgroundWriteRevision
-                    // Nil while Broadcast Airtimes is off.
-                    return AiringTimelineStore.shared.isEnabled
-                        ? library.airingTimelineQuery(entries: library.airingTimelineEntries) : nil
+            guard active else {
+                // Keep the local write alive even when the user immediately swipes home.
+                if let pending, !pending.sources.isEmpty {
+                    enqueue(Projection(snapshot: pending.snapshot, sources: []))
                 }
-                var previous: AiringTimelineQuery??
-                for await query in queries where query != previous {
-                    guard !Task.isCancelled else { return }
-                    scheduleRefresh(query: query, fetcher: library.infoFetcher, recheckInstallation: previous != nil)
-                    previous = query
+                if installedKinds?.isEmpty == false, !receivedTimeline {
+                    foregroundTask = Task { await publishCached(library) }
+                }
+                return
+            }
+            discovery?.cancel()
+            installedKinds = nil
+            receivedTimeline = false
+            discovery = Task {
+                guard await refreshInstallation() else { return }
+                if !isForeground {
+                    // Installation lookup outlived the visit. Only consult local data.
+                    guard AiringTimelineStore.shared.isEnabled else {
+                        publishAirtimesOff()
+                        return
+                    }
+                    guard installedKinds?.isEmpty == false, !receivedTimeline else { return }
+                    await publishCached(library)
+                    return
+                }
+                observe(library)
+            }
+        }
+
+        private func observe(_ library: LibraryStore) {
+            enum State: Equatable {
+                case disabled, idle
+                case refresh(AiringTimelineQuery)
+            }
+            let needsSchedule = installedKinds?.isEmpty == false
+            foregroundObservation = Task {
+                let states = Observations {
+                    guard AiringTimelineStore.shared.isEnabled else { return State.disabled }
+                    guard needsSchedule else { return State.idle }
+                    _ = library.backgroundWriteRevision
+                    return State.refresh(library.airingTimelineQuery(entries: library.airingTimelineEntries))
+                }
+                var previous: State?
+                for await state in states where state != previous {
+                    guard !Task.isCancelled, isForeground else { return }
+                    switch state {
+                    case .disabled:
+                        foregroundTask?.cancel()
+                        publishAirtimesOff()
+                    case .idle: break
+                    case .refresh(let query):
+                        scheduleRefresh(query: query, fetcher: library.infoFetcher, initial: previous == nil)
+                    }
+                    previous = state
                 }
             }
         }
 
         private func refreshInstallation() async -> Bool {
-            let widgets = try? await WidgetCenter.shared.currentConfigurations()
-            guard isForeground, !Task.isCancelled else { return false }
-            guard let widgets else {
-                updateInstallation([])
-                return false
-            }
-            let installations = WidgetInstallations(widgets)
-            updateInstallation(installations.scheduleKinds)
-            await WidgetPublisher.shared.updateInstallations(installations)
-            return !installedKinds.isEmpty && isForeground && !Task.isCancelled
+            guard let installations = try? await currentInstallations(), !Task.isCancelled else { return false }
+            await publisher.updateInstallations(installations, files: files)
+            guard !Task.isCancelled else { return false }
+            installedKinds = installations.scheduleKinds
+            return true
         }
 
-        private func updateInstallation(_ kinds: Set<WidgetSnapshotKind>) {
-            guard installedKinds != kinds else { return }
-            installedKinds = kinds
-            task?.cancel()
-            pending = nil
-        }
-
-        private func scheduleRefresh(query: AiringTimelineQuery?, fetcher: InfoFetcher, recheckInstallation: Bool) {
+        private func scheduleRefresh(query: AiringTimelineQuery, fetcher: InfoFetcher, initial: Bool) {
             foregroundTask?.cancel()
             foregroundTask = Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                guard !Task.isCancelled else { return }
-                if recheckInstallation {
-                    guard await refreshInstallation() else { return }
+                if !initial {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard !Task.isCancelled, await refreshInstallation() else { return }
                 }
-                guard !installedKinds.isEmpty else { return }
-                guard let query else {
-                    publishAirtimesOff()
-                    return
-                }
-                guard let last = query.calendar.date(byAdding: .day, value: 7, to: query.today) else { return }
+                guard !Task.isCancelled, isForeground, installedKinds?.isEmpty == false,
+                    let last = query.calendar.date(byAdding: .day, value: 7, to: query.today)
+                else { return }
                 await AiringTimelineStore.shared.open(query: query, fetcher: fetcher, loadingDays: query.today...last)
             }
         }
 
-        /// Replaces the schedule with the widget's off state, so it shows no airings it can no longer update.
+        private func publishCached(_ library: LibraryStore) async {
+            guard !Task.isCancelled, !receivedTimeline, AiringTimelineStore.shared.isEnabled else { return }
+            let query = library.airingTimelineQuery(entries: library.airingTimelineEntries)
+            let records = await cache.records(seriesIDs: Array(query.entriesBySeries.keys))
+            guard !Task.isCancelled, !receivedTimeline, AiringTimelineStore.shared.isEnabled,
+                !records.isEmpty || query.candidates.isEmpty
+            else { return }
+            let content = AiringTimelineBuilder.content(records: records, query: query, now: .now)
+            publish(content: content, query: query, library: library)
+        }
+
         private func publishAirtimesOff() {
-            guard let files = WidgetSnapshotFiles.shared else { return }
-            let projection = Projection(
-                snapshot: .init(hasTrackedShows: false, rows: [], airtimesOff: true), sources: [])
-            guard projection != pending else { return }
-            task?.cancel()
-            pending = projection
-            task = Task(priority: .utility) {
-                await WidgetPublisher.shared.publish(.init(upNext: projection.snapshot), sources: [], files: files)
-                guard !Task.isCancelled else { return }
-                pending = nil
-            }
+            enqueue(Projection(snapshot: .init(hasTrackedShows: false, rows: [], airtimesOff: true), sources: []))
         }
 
         func publish(content: AiringTimelineContent, query: AiringTimelineQuery, library: LibraryStore) {
-            guard !installedKinds.isEmpty, let files = WidgetSnapshotFiles.shared else { return }
+            // Timeline can deliver a cached result before WidgetCenter returns, even on a cold tap.
+            // Keep references to existing files during discovery, without requesting new images.
             guard
                 let projection = Self.project(
                     content: content, query: query, entries: library.airingTimelineEntries,
-                    installedKinds: installedKinds
+                    installedKinds: installedKinds ?? [.upNext, .weekAhead]
                 )
             else { return }
-            guard projection != pending else { return }
-            task?.cancel()
+            receivedTimeline = true
+            enqueue(
+                isForeground && installedKinds != nil
+                    ? projection : Projection(snapshot: projection.snapshot, sources: []))
+        }
+
+        private func enqueue(_ projection: Projection) {
+            guard let files, projection != pending else { return }
+            publication?.cancel()
             pending = projection
-            task = Task(priority: .utility) {
-                await WidgetPublisher.shared.publish(
-                    .init(upNext: projection.snapshot), sources: projection.sources, files: files
-                )
+            publication = Task(priority: .utility) {
+                await publisher.publish(.init(upNext: projection.snapshot), sources: projection.sources, files: files)
                 guard !Task.isCancelled else { return }
                 pending = nil
             }
@@ -132,7 +178,8 @@
             let calendar = query.calendar
             guard let limit = calendar.date(byAdding: .day, value: 14, to: query.today) else { return nil }
             let window = query.today..<calendar.startOfDay(for: limit)
-            let rowLimit = installedKinds.contains(.upNext) ? 40 : 0
+            let rowLimit = 40
+            let needsRowArtwork = installedKinds.contains(.upNext)
             // Up Next's circular accessory needs coverage even without Week Ahead.
             let needsThumbnails = installedKinds.contains(.weekAhead)
             var days: [WeekAheadSchedule.Day] = []
@@ -161,21 +208,16 @@
                         sources.insert(source)
                         return WidgetPosterSize.thumbnail.filename(for: source.url)
                     }
-                    guard rows.count < rowLimit else {
-                        if let index {
-                            days[index].append(
-                                time: row.kind.exactTime, includeThumbnail: needsThumbnails, thumbnail: thumbnail)
-                        }
-                        continue
+                    if let index {
+                        days[index].append(
+                            time: row.kind.exactTime, includeThumbnail: needsThumbnails, thumbnail: thumbnail)
                     }
-                    let source = entry.posterImage(.posterThumbnail)
-                    let backdrop = entry.backdropImage
+                    guard rows.count < rowLimit else { continue }
+                    let source = needsRowArtwork ? entry.posterImage(.posterThumbnail) : nil
+                    let backdrop = needsRowArtwork ? entry.backdropImage : nil
                     if let source { sources.insert(source) }
                     if let backdrop { sources.insert(backdrop) }
                     let filename = source.map { WidgetPosterSize.thumbnail.filename(for: $0.url) }
-                    if let index {
-                        days[index].append(time: row.kind.exactTime, includeThumbnail: needsThumbnails) { filename }
-                    }
                     rows.append(
                         UpNextWidgetRow(
                             episode: .init(
