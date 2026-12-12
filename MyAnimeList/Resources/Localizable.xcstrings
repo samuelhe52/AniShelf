@@ -14357,6 +14357,22 @@
         }
       }
     },
+    "Single Pick" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1作品"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单部作品"
+          }
+        }
+      }
+    },
     "Size: %.2f MB" : {
       "localizations" : {
         "ja" : {
@@ -16174,6 +16190,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这将替换当前海报。"
+          }
+        }
+      }
+    },
+    "Three Picks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3作品"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三部作品"
           }
         }
       }

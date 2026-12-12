@@ -15,12 +15,22 @@
         @Parameter(title: "Category") var category: ShelfWidgetCategory?
         @Parameter(title: "Status", default: .all) var status: ShelfWidgetStatus
         @Parameter(title: "Rotation", default: .hour) var rotation: ShelfWidgetRotation
+        @Parameter(title: "Layout", default: .singlePick) var layout: ShelfWidgetLayout
 
         static var parameterSummary: some ParameterSummary {
-            Summary {
-                \.$category
-                \.$status
-                \.$rotation
+            When(widgetFamily: .equalTo, .systemLarge) {
+                Summary {
+                    \.$category
+                    \.$status
+                    \.$rotation
+                    \.$layout
+                }
+            } otherwise: {
+                Summary {
+                    \.$category
+                    \.$status
+                    \.$rotation
+                }
             }
         }
 
@@ -41,6 +51,17 @@
             .watched: "Watched",
             .dropped: "Dropped",
             .favorites: "Favorites"
+        ]
+    }
+
+    enum ShelfWidgetLayout: String, AppEnum {
+        case singlePick
+        case threePicks
+
+        static let typeDisplayRepresentation: TypeDisplayRepresentation = "Layout"
+        static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
+            .singlePick: "Single Pick",
+            .threePicks: "Three Picks"
         ]
     }
 

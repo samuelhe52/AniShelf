@@ -285,10 +285,13 @@ fileprivate struct WatchingProgress: View {
 struct FromYourShelfView: View {
     let entry: FromYourShelfEntry
     @Environment(\.widgetContentMargins) private var margins
+    @Environment(\.widgetFamily) private var family
 
     var body: some View {
         Group {
-            if let pick = entry.pick {
+            if family == .systemLarge, let picks = entry.threePicks {
+                ShelfPicks(entry: entry, picks: picks)
+            } else if let pick = entry.pick {
                 ShelfSpotlight(pick: pick)
                     .widgetURL(WidgetRoute.entry(pick.id).url)
                     .privacySensitive()
@@ -385,7 +388,7 @@ fileprivate struct ShelfMediumArtwork: View {
     }
 }
 
-fileprivate struct ShelfTitleWithMetadata: View {
+struct ShelfTitleWithMetadata: View {
     let pick: FromYourShelfSnapshot.Pick
     let font: Font
     /// Nil follows the artwork band's title allowance.
@@ -542,7 +545,7 @@ fileprivate struct ShelfLargeAccessibleDetails: View {
     }
 }
 
-fileprivate struct ShelfTitle: View {
+struct ShelfTitle: View {
     let pick: FromYourShelfSnapshot.Pick
     let font: Font
     let lines: Int

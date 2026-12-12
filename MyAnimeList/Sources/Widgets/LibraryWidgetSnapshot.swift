@@ -214,6 +214,16 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
             let index = rotationIndex(at: date, every: interval)
             return picks[FromYourShelfSnapshot.cyclicIndex(index, count: picks.count)]
         }
+
+        func threePicks(at date: Date, every interval: TimeInterval) -> [Pick]? {
+            guard picks.count >= 2 else { return nil }
+            // Advance a full group, or rotate the lead when the whole pool already fits.
+            let stride = picks.count > 3 ? 3 : 1
+            let index = rotationIndex(at: date, every: interval) * stride
+            let start = FromYourShelfSnapshot.cyclicIndex(index, count: picks.count)
+            if start == 0 && picks.count <= 3 { return picks }
+            return (0..<min(3, picks.count)).map { picks[(start + $0) % picks.count] }
+        }
     }
 
     static func rotationHour(at date: Date) -> Int {

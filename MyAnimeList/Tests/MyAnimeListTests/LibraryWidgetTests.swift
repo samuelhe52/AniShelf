@@ -687,6 +687,38 @@ struct LibraryWidgetTests {
         #expect(paged.rotationDate(at: 1, every: sixHours) == pageStart.addingTimeInterval(sixHours))
     }
 
+    @Test func threePicksRotateWholeGroupsFromThePageStartAndWrapWithoutSkippingTitles() {
+        let picks = ["a", "b", "c", "d", "e"].map { pick($0) }
+        let pool = FromYourShelfSnapshot.Pool(filter: .all, picks: picks, firstHour: 5)
+        let start = Date(timeIntervalSince1970: 5 * 3_600)
+        let interval: TimeInterval = 1_800
+        func ids(after seconds: TimeInterval) -> [String]? {
+            pool.threePicks(at: start.addingTimeInterval(seconds), every: interval)?.map(\.id)
+        }
+
+        #expect(ids(after: -1) == ["c", "d", "e"])
+        #expect(ids(after: 0) == ["a", "b", "c"])
+        #expect(ids(after: interval - 1) == ["a", "b", "c"])
+        #expect(ids(after: interval) == ["d", "e", "a"])
+        #expect(ids(after: 2 * interval) == ["b", "c", "d"])
+    }
+
+    @Test func threePicksRotateTheLeadOnShortShelvesAndLeaveSinglePicksToTheOriginalLayout() {
+        let a = pick("a")
+        let b = pick("b")
+        let c = pick("c")
+        let next = Date(timeIntervalSince1970: 3_600)
+        func group(_ picks: [FromYourShelfSnapshot.Pick]) -> [FromYourShelfSnapshot.Pick]? {
+            let pool = FromYourShelfSnapshot.Pool(filter: .all, picks: picks)
+            return pool.threePicks(at: next, every: 3_600)
+        }
+
+        #expect(group([]) == nil)
+        #expect(group([a]) == nil)
+        #expect(group([a, b]) == [b, a])
+        #expect(group([a, b, c]) == [b, c, a])
+    }
+
     @Test func libraryURLsRoundTrip() {
         for route in [WidgetRoute.library, .entry("series:30 & 日本語")] {
             #expect(WidgetRoute(url: route.url) == route)
