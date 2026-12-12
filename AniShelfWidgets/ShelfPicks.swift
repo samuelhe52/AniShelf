@@ -70,6 +70,7 @@ struct ShelfPicks: View {
         ZStack {
             WidgetArtwork(
                 filename: pick.backdrop ?? pick.poster, width: size.width, height: size.height, isHero: true,
+                hasBottomCaption: true,
                 roundedCorners: .none, fallbackFilename: pick.poster
             )
             LinearGradient(

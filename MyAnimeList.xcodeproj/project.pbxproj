@@ -28,6 +28,7 @@
 		9FA17E520000000000000020 /* EpisodeProgressDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */; };
 		9FA17E520000000000000011 /* UserNotificationsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000012 /* UserNotificationsUI.framework */; };
 		9FA17E530000000000000011 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000012 /* WidgetSnapshot.swift */; };
+		9FA17E530000000000000027 /* WidgetArtworkFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000028 /* WidgetArtworkFocus.swift */; };
 		9FA17E530000000000000023 /* FromYourShelfConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000024 /* FromYourShelfConfiguration.swift */; };
 		9FA17E530000000000000021 /* LibraryWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000022 /* LibraryWidgetSnapshot.swift */; };
 		9FA17E530000000000000025 /* WidgetInteractionIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000026 /* WidgetInteractionIntents.swift */; };
@@ -111,6 +112,7 @@
 		9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EpisodeProgressDisplay.swift; path = MyAnimeList/Sources/Models/Library/EpisodeProgressDisplay.swift; sourceTree = SOURCE_ROOT; };
 		9FA17E520000000000000012 /* UserNotificationsUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotificationsUI.framework; path = System/Library/Frameworks/UserNotificationsUI.framework; sourceTree = SDKROOT; };
 		9FA17E530000000000000012 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetSnapshot.swift; path = MyAnimeList/Sources/Widgets/WidgetSnapshot.swift; sourceTree = SOURCE_ROOT; };
+		9FA17E530000000000000028 /* WidgetArtworkFocus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetArtworkFocus.swift; path = MyAnimeList/Sources/Widgets/WidgetArtworkFocus.swift; sourceTree = SOURCE_ROOT; };
 		9FA17E530000000000000024 /* FromYourShelfConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FromYourShelfConfiguration.swift; path = MyAnimeList/Sources/Widgets/FromYourShelfConfiguration.swift; sourceTree = SOURCE_ROOT; };
 		9FA17E530000000000000022 /* LibraryWidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LibraryWidgetSnapshot.swift; path = MyAnimeList/Sources/Widgets/LibraryWidgetSnapshot.swift; sourceTree = SOURCE_ROOT; };
 		9FA17E530000000000000026 /* WidgetInteractionIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetInteractionIntents.swift; path = MyAnimeList/Sources/Widgets/WidgetInteractionIntents.swift; sourceTree = SOURCE_ROOT; };
@@ -751,6 +753,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9FA17E530000000000000011 /* WidgetSnapshot.swift in Sources */,
+				9FA17E530000000000000027 /* WidgetArtworkFocus.swift in Sources */,
 				9FA17E530000000000000023 /* FromYourShelfConfiguration.swift in Sources */,
 				9FA17E530000000000000021 /* LibraryWidgetSnapshot.swift in Sources */,
 				9FA17E530000000000000025 /* WidgetInteractionIntents.swift in Sources */,

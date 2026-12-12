@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import ImageIO
 import SwiftUI
 import WidgetKit
 
@@ -117,23 +118,25 @@ struct WidgetArtwork: View {
     let width: CGFloat
     let height: CGFloat
     var isHero = false
+    var hasBottomCaption = false
     var roundedCorners: RoundedCorners = .all
     var fallbackFilename: String?
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
-        let image =
+        let artwork =
             redaction.contains(.placeholder)
-            ? nil : filename.flatMap(Self.image) ?? fallbackFilename.flatMap(Self.image)
+            ? nil : filename.flatMap(image) ?? fallbackFilename.flatMap(image)
         let radius = min(16, max(4, min(width, height) * 0.11))
         Color.secondary.opacity(redaction.contains(.placeholder) ? 0.20 : 0.12)
             .frame(width: width, height: height)
             .overlay {
-                if let image {
-                    Image(uiImage: image)
+                if let artwork {
+                    Image(uiImage: artwork.image)
                         .resizable()
                         .widgetAccentedRenderingMode(.accentedDesaturated)
                         .scaledToFill()
+                        .offset(artwork.offset)
                 } else if !redaction.contains(.placeholder) {
                     Image(systemName: "film")
                         .font(isHero ? .title3 : .caption2)
@@ -151,11 +154,21 @@ struct WidgetArtwork: View {
             .accessibilityHidden(true)
     }
 
-    private static func image(named name: String) -> UIImage? {
+    private func image(named name: String) -> (image: UIImage, offset: CGSize)? {
         if let sample = WidgetSampleArtwork(rawValue: name) {
-            return sample.image
+            return (sample.image, .zero)
         }
-        return WidgetSnapshotFiles.shared.flatMap { UIImage(contentsOfFile: $0.image(name).path) }
+        guard let url = WidgetSnapshotFiles.shared?.image(name),
+            let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            let bitmap = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        let image = UIImage(cgImage: bitmap)
+        let focus = isHero ? WidgetArtworkFocus.read(from: source) : nil
+        return (
+            image,
+            focus?.offset(for: image.size, in: CGSize(width: width, height: height), hasBottomCaption: hasBottomCaption)
+                ?? .zero
+        )
     }
 }
 
@@ -209,7 +222,8 @@ struct WidgetArtworkBand<Details: View>: View {
     private func fullBleedArtwork(size: CGSize, textTop: CGFloat) -> some View {
         let textStart = textTop / max(size.height, 1)
         return WidgetArtwork(
-            filename: filename, width: size.width, height: size.height, isHero: true, roundedCorners: .none,
+            filename: filename, width: size.width, height: size.height, isHero: true, hasBottomCaption: true,
+            roundedCorners: .none,
             fallbackFilename: fallbackFilename
         )
         .overlay {

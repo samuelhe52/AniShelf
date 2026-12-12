@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import ImageIO
 
 enum WidgetSnapshotKind: String, CaseIterable {
     case upNext = "UpNext"
@@ -82,6 +83,21 @@ extension WidgetSnapshot {
             return filename
         }
         return filenames
+    }
+}
+
+extension WidgetArtworkFocus {
+    static func read(from source: CGImageSource) -> Self? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+            let comment = exif[kCGImagePropertyExifUserComment] as? String,
+            let focus = try? JSONDecoder().decode(Self.self, from: Data(comment.utf8)),
+            focus.group != nil || focus.attention != nil
+        else { return nil }
+        if let group = focus.group {
+            guard !group.isEmpty, CGRect(x: 0, y: 0, width: 1, height: 1).contains(group) else { return nil }
+        }
+        return focus
     }
 }
 

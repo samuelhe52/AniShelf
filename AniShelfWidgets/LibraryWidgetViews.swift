@@ -400,6 +400,7 @@ fileprivate struct ShelfMediumArtwork: View {
                 ZStack(alignment: .bottomLeading) {
                     WidgetArtwork(
                         filename: filename, width: size.width, height: size.height, isHero: true,
+                        hasBottomCaption: true,
                         roundedCorners: .none, fallbackFilename: pick.poster
                     )
                     LinearGradient(

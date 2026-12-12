@@ -15,25 +15,30 @@
 
     extension WidgetPosterSize {
         func filename(for url: URL) -> String {
-            let key = Data("\(url.absoluteString)\n\(rawValue)".utf8)
+            let variant = self == .thumbnail ? "" : "\nfocus-v3"
+            let key = Data("\(url.absoluteString)\n\(rawValue)\(variant)".utf8)
             let hash = SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined()
             return "\(hash).jpg"
         }
 
-        func encode(_ image: CGImage) -> Data? {
+        func encode(
+            _ image: CGImage, detectFocus: (CGImage) -> WidgetArtworkFocus? = WidgetArtworkFocus.detect
+        ) -> Data? {
             let scale = min(1, CGFloat(rawValue) / CGFloat(max(image.width, image.height)))
+            var properties: [CFString: Any] = [:]
             for factor in [1.0, 0.8, 0.65] {
-                let width = max(1, Int(CGFloat(image.width) * scale * factor))
-                let height = max(1, Int(CGFloat(image.height) * scale * factor))
-                guard
-                    let context = CGContext(
-                        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-                    )
-                else { return nil }
-                context.interpolationQuality = .high
-                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-                guard let thumbnail = context.makeImage() else { return nil }
+                guard let thumbnail = Self.resized(image, scale: scale * factor) else { return nil }
+
+                // Analyze only the first bitmap, not every attempt to meet the JPEG budget.
+                if factor == 1, self != .thumbnail {
+                    let longest = max(thumbnail.width, thumbnail.height)
+                    let limit = WidgetPosterSize.poster.rawValue
+                    let sample =
+                        longest <= limit ? thumbnail : Self.resized(thumbnail, scale: CGFloat(limit) / CGFloat(longest))
+                    if let sample, let comment = detectFocus(sample)?.exifComment {
+                        properties[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifUserComment: comment]
+                    }
+                }
 
                 for quality in [0.7, 0.55, 0.4] {
                     let data = NSMutableData()
@@ -41,15 +46,28 @@
                         let destination = CGImageDestinationCreateWithData(
                             data, UTType.jpeg.identifier as CFString, 1, nil)
                     else { return nil }
-                    CGImageDestinationAddImage(
-                        destination, thumbnail, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
-                    )
+                    properties[kCGImageDestinationLossyCompressionQuality] = quality
+                    CGImageDestinationAddImage(destination, thumbnail, properties as CFDictionary)
                     if CGImageDestinationFinalize(destination), data.length <= byteLimit {
                         return data as Data
                     }
                 }
             }
             return nil
+        }
+
+        private static func resized(_ image: CGImage, scale: CGFloat) -> CGImage? {
+            let width = max(1, Int(CGFloat(image.width) * scale))
+            let height = max(1, Int(CGFloat(image.height) * scale))
+            guard
+                let context = CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                )
+            else { return nil }
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return context.makeImage()
         }
     }
 

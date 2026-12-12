@@ -5,8 +5,10 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import CoreVideo
 import DataProvider
 import Foundation
+import ImageIO
 import Synchronization
 import Testing
 
@@ -259,6 +261,88 @@ struct UpNextWidgetTests {
     }
 
     #if os(iOS)
+        @Test func artworkFocusSurvivesJPEGAndKeepsAnEdgeSubjectInASquare() throws {
+            let context = try #require(
+                CGContext(
+                    data: nil, width: 800, height: 400, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                ))
+            let image = try #require(context.makeImage())
+            var buffer: CVPixelBuffer?
+            let status = CVPixelBufferCreate(nil, 68, 68, kCVPixelFormatType_OneComponent32Float, nil, &buffer)
+            try #require(status == kCVReturnSuccess)
+            let map = try #require(buffer)
+            try #require(CVPixelBufferLockBaseAddress(map, []) == kCVReturnSuccess)
+            let stride = CVPixelBufferGetBytesPerRow(map)
+            let base = try #require(CVPixelBufferGetBaseAddress(map))
+            memset(base, 0, stride * 68)
+            // Two adjacent pixels fall in the same bin. Halving intensity quarters the weight.
+            base.storeBytes(of: Float(1), toByteOffset: 32 * stride + 66 * 4, as: Float.self)
+            base.storeBytes(of: Float(1), toByteOffset: 33 * stride + 67 * 4, as: Float.self)
+            base.storeBytes(of: Float(0.5), toByteOffset: 6 * stride + 54 * 4, as: Float.self)
+            CVPixelBufferUnlockBaseAddress(map, [])
+            let attention = try #require(WidgetArtworkFocus.Attention(map: map))
+            #expect(attention.columns[33] == 255 && attention.columns[27] == 32)
+            #expect(attention.rows[16] == 255 && attention.rows[3] == 32)
+            let focus = try #require(WidgetArtworkFocus.select(from: [], attention: attention))
+            let data = try #require(WidgetPosterSize.backdrop.encode(image) { _ in focus })
+            let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+            let decoded = try #require(WidgetArtworkFocus.read(from: source))
+            #expect(decoded == focus)
+            let offset = decoded.offset(
+                for: CGSize(width: 800, height: 400), in: CGSize(width: 160, height: 160), hasBottomCaption: true)
+            #expect(offset == CGSize(width: -80, height: 0))
+
+            let thumbnail = try #require(WidgetPosterSize.thumbnail.encode(image) { _ in focus })
+            let small = try #require(CGImageSourceCreateWithData(thumbnail as CFData, nil))
+            #expect(WidgetArtworkFocus.read(from: small) == nil)
+        }
+
+        @Test func windowFollowsAttentionAcrossTheOldConfidenceCutoffAndAllowsForCaptions() throws {
+            var profile = Data(repeating: 0, count: 34)
+            profile[16] = 255
+            let attention = WidgetArtworkFocus.Attention(columns: profile, rows: profile)
+            let subject = CGRect(x: 0, y: 0, width: 0.2, height: 0.5)
+            let expected = WidgetArtworkFocus(group: nil, attention: attention)
+            for score: Float in [0.4, 0.6494, 0.6519, 0.9] {
+                let regions = [(bounds: subject, confidence: score)]
+                #expect(WidgetArtworkFocus.select(from: regions, attention: attention) == expected)
+                #expect(WidgetArtworkFocus.select(from: regions, attention: nil) == nil)
+            }
+            let image = CGSize(width: 200, height: 400)
+            let frame = CGSize(width: 200, height: 200)
+            #expect(expected.offset(for: image, in: frame, hasBottomCaption: false) == .zero)
+            #expect(expected.offset(for: image, in: frame, hasBottomCaption: true) == CGSize(width: 0, height: -16))
+            #expect(expected.offset(for: CGSize(width: 400, height: 200), in: frame, hasBottomCaption: true) == .zero)
+        }
+
+        @Test func groupCropKeepsEverySubjectBeforeFollowingAttention() throws {
+            let regions: [(bounds: CGRect, confidence: Float)] = [
+                (CGRect(x: 0.42, y: 0.25, width: 0.10, height: 0.5), 0.55),
+                (CGRect(x: 0.77, y: 0.25, width: 0.12, height: 0.5), 0.8),
+                (CGRect(x: 0.65, y: 0.25, width: 0.10, height: 0.5), 0.9),
+                (CGRect(x: 0, y: 0, width: 0.05, height: 0.05), 0.9)
+            ]
+            // The isolated peak would move the group out of the square.
+            var profile = Data(repeating: 0, count: 34)
+            profile[0] = 255
+            let attention = WidgetArtworkFocus.Attention(columns: profile, rows: profile)
+            let focus = try #require(WidgetArtworkFocus.select(from: regions, attention: attention))
+            let image = CGSize(width: 400, height: 200)
+            func offset(_ focus: WidgetArtworkFocus, width: CGFloat) -> CGSize {
+                focus.offset(for: image, in: CGSize(width: width, height: 200), hasBottomCaption: false)
+            }
+            let square = offset(focus, width: 200)
+            let left = 0.42 * image.width - 100 + square.width
+            let right = 0.89 * image.width - 100 + square.width
+            #expect(left > 0 && right < 200)
+            #expect(offset(focus, width: 390) == .zero)
+            #expect(offset(focus, width: 100).width == 150)
+            let uncertain = try #require(WidgetArtworkFocus.select(from: regions.reversed(), attention: nil))
+            #expect(offset(uncertain, width: 100) == .zero)
+            #expect(offset(uncertain, width: 200) == square)
+        }
+
         @MainActor @Test func projectsBackdropsForLaterUpcomingRowsAsWellAsTheLead() throws {
             let entries = (1...3).map { id in
                 AnimeEntry(
