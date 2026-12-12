@@ -76,10 +76,6 @@ extension EnvironmentValues {
     @Entry var widgetBandTitleLines = 1
     @Entry var widgetHasArtworkScrim = false
 
-    var widgetCanOverlayArtwork: Bool {
-        widgetRenderingMode == .fullColor && showsWidgetContainerBackground
-    }
-
     var widgetIsInStandBy: Bool {
         // A vibrant widget on the Mac desktop can also have its background removed.
         #if os(iOS)
@@ -184,18 +180,37 @@ struct WidgetArtwork: View {
     }
 }
 
+/// WidgetKit can tint a dark scrim white. Fade the artwork into the system material instead.
+struct WidgetArtworkFade: View {
+    let textStart: CGFloat
+
+    var body: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .black, location: max(0, textStart - 0.36)),
+                .init(color: .black.opacity(0.78), location: max(0, textStart - 0.20)),
+                .init(color: .black.opacity(0.18), location: textStart),
+                .init(color: .clear, location: 1)
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
+    }
+}
+
 struct WidgetArtworkBand<Details: View>: View {
     let filename: String?
     var fallbackFilename: String?
     var flexibleHeight = false
     @ViewBuilder var details: Details
     @Environment(\.widgetContentMargins) private var margins
-    @Environment(\.widgetCanOverlayArtwork) private var canOverlayArtwork
+    @Environment(\.widgetIsInStandBy) private var standby
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
         GeometryReader { bounds in
-            if !flexibleHeight && canOverlayArtwork {
+            if !flexibleHeight && !standby {
                 let fullBleed = family == .systemSmall
                 WidgetArtworkLayout(maxTextHeight: fullBleed ? nil : bounds.size.height * 0.40 - 10) {
                     GeometryReader { unobscured in
@@ -228,25 +243,30 @@ struct WidgetArtworkBand<Details: View>: View {
         }
     }
 
+    @ViewBuilder
     private func fullBleedArtwork(size: CGSize, textTop: CGFloat) -> some View {
         let textStart = textTop / max(size.height, 1)
-        return WidgetArtwork(
+        let image = WidgetArtwork(
             filename: filename, width: size.width, height: size.height, isHero: true, hasBottomCaption: true,
             roundedCorners: .none,
             fallbackFilename: fallbackFilename
         )
-        .overlay {
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: max(0, textStart - 0.36)),
-                    .init(color: .black.opacity(0.22), location: max(0, textStart - 0.20)),
-                    .init(color: .black.opacity(0.70), location: textStart),
-                    .init(color: .black.opacity(0.90), location: 1)
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
+        if renderingMode == .fullColor {
+            image.overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: max(0, textStart - 0.36)),
+                        .init(color: .black.opacity(0.22), location: max(0, textStart - 0.20)),
+                        .init(color: .black.opacity(0.70), location: textStart),
+                        .init(color: .black.opacity(0.90), location: 1)
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+            .accessibilityHidden(true)
+        } else {
+            image.mask { WidgetArtworkFade(textStart: textStart) }
         }
-        .accessibilityHidden(true)
     }
 
     private func extendedDetails(fullBleed: Bool) -> some View {
@@ -258,13 +278,14 @@ struct WidgetArtworkBand<Details: View>: View {
                     bottom: fullBleed ? max(0, margins.bottom - 3) : margins.bottom, trailing: margins.trailing
                 )
             )
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, renderingMode == .fullColor ? .dark : colorScheme)
             .environment(\.widgetBandTitleLines, fullBleed ? 2 : 1)
-            .environment(\.widgetHasArtworkScrim, fullBleed)
+            .environment(\.widgetHasArtworkScrim, renderingMode == .fullColor)
     }
 
     /// WidgetKit can't render `backgroundExtensionEffect()`, so this draws the same idea:
     /// a blurred mirror of the band continues under the text, and the sharp band fades into it.
+    @ViewBuilder
     private func extendedArtwork(size: CGSize, textTop: CGFloat) -> some View {
         // Crossfade around the first line, even when there is no synopsis.
         let textStart = textTop / max(size.height, 1)
@@ -273,6 +294,16 @@ struct WidgetArtworkBand<Details: View>: View {
             filename: filename, width: size.width, height: bandHeight, isHero: true, roundedCorners: .none,
             fallbackFilename: fallbackFilename
         )
+        if renderingMode == .fullColor {
+            reflectedBand(band, size: size, bandHeight: bandHeight, textStart: textStart)
+        } else {
+            band.mask { WidgetArtworkFade(textStart: textTop / max(bandHeight, 1)) }
+        }
+    }
+
+    private func reflectedBand(_ band: WidgetArtwork, size: CGSize, bandHeight: CGFloat, textStart: CGFloat)
+        -> some View
+    {
         // Blur a quarter-size copy: a full-size blur exceeds what a large widget can render.
         let scale: CGFloat = 0.25
         let smallBand = WidgetArtwork(

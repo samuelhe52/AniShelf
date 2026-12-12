@@ -39,8 +39,9 @@ Slices, each its own PR, merged before the next starts:
 
 ### Non-goals
 
-- Extra-large layouts and a pinned-show widget (needs the unmerged 019 App Intents
-  branch). Deferred, not rejected.
+- Extra-large widgets on iPad and Mac are out of scope indefinitely. Reconsider only
+  if a compelling use case needs more space than the large layout provides.
+- A pinned-show widget is deferred pending the unmerged 019 App Intents branch.
 - Background refresh for widgets. Samuel ruled it out.
 - A shared SwiftData store in the App Group (see Alternatives).
 - Live Activities and a stats widget.
@@ -113,8 +114,8 @@ Slices, each its own PR, merged before the next starts:
 
 ### Rendering
 
-- Full-color artwork can carry labels over a scrim. Give prose a softer background.
-  In tinted and clear modes keep text separate from the image.
+- Keep artwork framing and captions fixed across appearances. Darken the image behind
+  text in full color; fade it into the system material in clear and tinted modes.
 - Images use `widgetAccentedRenderingMode(.accentedDesaturated)` (Samuel's default, to
   be judged on device), so tinted and clear-glass Home Screens recolor them with the
   rest of the widget.
@@ -183,7 +184,7 @@ category and status filter).
 | `accentedDesaturated` images | Samuel's default; judged on device. Full color was the alternative. |
 | Full shelf export | Replaces daily pages, which skipped or repeated titles at different rotation speeds. |
 | Tap switches to Timeline and opens the card | Episode cards belong to the Timeline style on iOS (052.006). The fallback is the entry detail. |
-| One extension for iOS and native Mac | Share the layouts and offline data rules. Mac clicks use the window's inspector. Extra-large layouts remain deferred. |
+| One extension for iOS and native Mac | Share the layouts and offline data rules. Mac clicks use the window's inspector. |
 
 ## Validation
 
@@ -208,3 +209,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-12: prepare library metadata off the main actor, retain it before installation and publish cached schedules on short visits — see [014-first-install.md](014-first-install.md)
 - Updated 2026-12-13: retain cached rows and require fresh schedules for widget counts — see [015-schedule-freshness.md](015-schedule-freshness.md)
 - Updated 2026-12-13: extend the five existing widgets to native Mac, replacing the iOS-only target and App Group decision — see [016-native-mac.md](016-native-mac.md)
+- Updated 2026-12-13: replace separate clear and tinted layouts with a fade behind captions — see [017-artwork-fade.md](017-artwork-fade.md)

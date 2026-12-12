@@ -340,7 +340,6 @@ fileprivate struct ShelfSpotlight: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.widgetContentMargins) private var margins
     @Environment(\.widgetIsInStandBy) private var standby
-    @Environment(\.widgetCanOverlayArtwork) private var canOverlayArtwork
 
     var body: some View {
         Group {
@@ -373,9 +372,7 @@ fileprivate struct ShelfSpotlight: View {
                     }
                 }
             } else {
-                ShelfMediumArtwork(
-                    pick: pick, memory: memory, overlaysTitle: canOverlayArtwork
-                )
+                ShelfMediumArtwork(pick: pick, memory: memory)
             }
         }
         .accessibilityElement(children: .combine)
@@ -412,35 +409,25 @@ fileprivate struct ShelfMemoryDetails: View {
 fileprivate struct ShelfMediumArtwork: View {
     let pick: FromYourShelfSnapshot.Pick
     let memory: ShelfMemory?
-    let overlaysTitle: Bool
+    @Environment(\.widgetIsInStandBy) private var standby
+    @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            if overlaysTitle, let filename = pick.backdrop ?? pick.poster {
+            if !standby, (pick.backdrop ?? pick.poster) != nil {
                 ZStack(alignment: .bottomLeading) {
-                    WidgetArtwork(
-                        filename: filename, width: size.width, height: size.height, isHero: true,
-                        hasBottomCaption: true,
-                        roundedCorners: .none, fallbackFilename: pick.poster
-                    )
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black.opacity(0.88), location: 0),
-                            .init(color: .black.opacity(0.66), location: 0.35),
-                            .init(color: .clear, location: 0.80)
-                        ],
-                        startPoint: .bottom, endPoint: .top
-                    )
-                    .accessibilityHidden(true)
+                    ShelfBackdrop(pick: pick, size: size, isStrip: false)
                     if let memory {
                         ShelfMemoryDetails(pick: pick, memory: memory)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(renderingMode == .fullColor ? Color.white : .primary)
                             .padding(margins)
                     } else {
-                        ShelfTitleWithMetadata(pick: pick, font: .title2, lines: 2, overArtwork: true)
-                            .padding(margins)
+                        ShelfTitleWithMetadata(
+                            pick: pick, font: .title2, lines: 2, overArtwork: renderingMode == .fullColor
+                        )
+                        .padding(margins)
                     }
                 }
             } else {
@@ -459,6 +446,39 @@ fileprivate struct ShelfMediumArtwork: View {
                     .padding(margins)
                 }
             }
+        }
+    }
+}
+
+struct ShelfBackdrop: View {
+    let pick: FromYourShelfSnapshot.Pick
+    let size: CGSize
+    let isStrip: Bool
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        let image = WidgetArtwork(
+            filename: pick.backdrop ?? pick.poster, width: size.width, height: size.height, isHero: true,
+            hasBottomCaption: true, roundedCorners: .none, fallbackFilename: pick.poster
+        )
+        if renderingMode == .fullColor {
+            image.overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(isStrip ? 0.8 : 0.88), location: 0),
+                        .init(color: .black.opacity(isStrip ? 0.6 : 0.66), location: 0.35),
+                        .init(color: .clear, location: 0.8)
+                    ], startPoint: .bottom, endPoint: .top
+                )
+                if isStrip {
+                    LinearGradient(
+                        colors: [.black.opacity(0.55), .clear], startPoint: .bottomLeading, endPoint: .trailing
+                    )
+                }
+            }
+            .accessibilityHidden(true)
+        } else {
+            image.mask { WidgetArtworkFade(textStart: 0.55) }
         }
     }
 }
@@ -530,11 +550,11 @@ extension ShelfWidgetStatus {
 
 fileprivate struct ShelfLargeDetails: View {
     let pick: FromYourShelfSnapshot.Pick
-    @Environment(\.widgetCanOverlayArtwork) private var canOverlayArtwork
+    @Environment(\.widgetHasArtworkScrim) private var hasArtworkScrim
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ShelfTitleWithMetadata(pick: pick, font: .headline, lines: 2, overArtwork: canOverlayArtwork)
+            ShelfTitleWithMetadata(pick: pick, font: .headline, lines: 2, overArtwork: hasArtworkScrim)
                 .layoutPriority(1)
             if let synopsis = pick.synopsis {
                 ShelfSynopsis(text: synopsis, lines: 3)

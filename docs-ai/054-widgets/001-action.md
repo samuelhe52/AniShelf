@@ -49,6 +49,7 @@ Claude Code orchestrated.
   reads to a separate actor. Widget-driven requests and artwork remain installation-gated.
 - [016](016-native-mac.md) brings the five widgets to the Mac desktop and Notification
   Center. Clicks open a library window rather than the iOS detail host.
+- [017](017-artwork-fade.md) keeps artwork and captions in place when the desktop changes appearance.
 
 ## Device validation
 
