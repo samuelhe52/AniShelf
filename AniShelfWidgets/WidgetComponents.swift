@@ -173,22 +173,20 @@ struct WidgetArtworkBand<Details: View>: View {
         // Only put text over artwork on the full-color Home Screen.
         let extendsArtwork = !flexibleHeight && renderingMode == .fullColor && showsContainerBackground
         GeometryReader { bounds in
-            let bandHeight = bounds.size.height * 0.55
-            if extendsArtwork, family == .systemSmall {
-                WidgetSmallArtworkLayout {
+            if extendsArtwork {
+                let fullBleed = family == .systemSmall
+                WidgetArtworkLayout(maxTextHeight: fullBleed ? nil : bounds.size.height * 0.40 - 10) {
                     GeometryReader { unobscured in
-                        fullBleedArtwork(size: bounds.size, textTop: unobscured.size.height)
+                        if fullBleed {
+                            fullBleedArtwork(size: bounds.size, textTop: unobscured.size.height)
+                        } else {
+                            extendedArtwork(size: bounds.size, textTop: unobscured.size.height)
+                        }
                     }
-                    extendedDetails(fullBleed: true)
-                }
-            } else if extendsArtwork {
-                let size = bounds.size
-                ZStack(alignment: .bottomLeading) {
-                    extendedArtwork(size: size, bandHeight: size.height * 0.72)
-                    extendedDetails(fullBleed: false)
-                        .frame(height: size.height * 0.40, alignment: .bottom)
+                    extendedDetails(fullBleed: fullBleed)
                 }
             } else {
+                let bandHeight = bounds.size.height * 0.55
                 VStack(alignment: .leading, spacing: flexibleHeight ? 5 : 0) {
                     artwork
                         .frame(
@@ -233,7 +231,7 @@ struct WidgetArtworkBand<Details: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(
                 EdgeInsets(
-                    top: fullBleed ? 0 : 10, leading: margins.leading,
+                    top: 0, leading: margins.leading,
                     bottom: fullBleed ? max(0, margins.bottom - 3) : margins.bottom, trailing: margins.trailing
                 )
             )
@@ -244,7 +242,10 @@ struct WidgetArtworkBand<Details: View>: View {
 
     /// WidgetKit can't render `backgroundExtensionEffect()`, so this draws the same idea:
     /// a blurred mirror of the band continues under the text, and the sharp band fades into it.
-    private func extendedArtwork(size: CGSize, bandHeight: CGFloat) -> some View {
+    private func extendedArtwork(size: CGSize, textTop: CGFloat) -> some View {
+        // Crossfade around the first line, even when there is no synopsis.
+        let textStart = textTop / max(size.height, 1)
+        let bandHeight = min(size.height, textTop + size.height * 0.05)
         let band = WidgetArtwork(
             filename: filename, width: size.width, height: bandHeight, isHero: true, roundedCorners: .none,
             fallbackFilename: fallbackFilename
@@ -274,9 +275,9 @@ struct WidgetArtworkBand<Details: View>: View {
                 }
             LinearGradient(
                 stops: [
-                    .init(color: .clear, location: 0.45),
-                    .init(color: .black.opacity(0.2), location: 0.55),
-                    .init(color: .black.opacity(0.69), location: 0.70),
+                    .init(color: .clear, location: max(0, textStart - 0.25)),
+                    .init(color: .black.opacity(0.2), location: max(0, textStart - 0.15)),
+                    .init(color: .black.opacity(0.69), location: textStart),
                     .init(color: .black.opacity(0.84), location: 1)
                 ],
                 startPoint: .top, endPoint: .bottom
@@ -296,15 +297,16 @@ struct WidgetArtworkBand<Details: View>: View {
     }
 }
 
-/// Holds the text to the bottom without reserving an empty second line. The
-/// artwork always uses the same crop; only the gradient follows the text height.
-fileprivate struct WidgetSmallArtworkLayout: Layout {
+/// Give the artwork the height above the actual caption, not its full line budget.
+fileprivate struct WidgetArtworkLayout: Layout {
+    let maxTextHeight: CGFloat?
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let textProposal = ProposedViewSize(width: bounds.width, height: nil)
+        let textProposal = ProposedViewSize(width: bounds.width, height: maxTextHeight)
         let textHeight = subviews[1].sizeThatFits(textProposal).height
         let textTop = max(0, bounds.height - textHeight)
         subviews[0].place(
