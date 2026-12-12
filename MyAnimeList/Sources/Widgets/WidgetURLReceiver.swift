@@ -14,6 +14,7 @@ import SwiftUI
 
 #if os(iOS) || !ANISHELF_LAB
     struct WidgetURLReceiver: ViewModifier {
+        let isLibraryFixture: Bool
         @Environment(\.windowSceneIdentifier) private var sceneIdentifier
         @State private var pendingRoute: WidgetRoute?
 
@@ -41,6 +42,8 @@ import SwiftUI
         }
 
         private func routeInScene(_ route: WidgetRoute) {
+            // Installed widgets still refer to the real library during a synthetic launch.
+            guard !isLibraryFixture else { return }
             guard let sceneIdentifier else {
                 // A cold launch may deliver the event before the window probe registers this scene.
                 pendingRoute = route

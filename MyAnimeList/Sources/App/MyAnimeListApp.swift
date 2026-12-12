@@ -399,7 +399,7 @@ struct MyAnimeListApp: App {
             }
         #endif
         #if !ANISHELF_LAB
-            .modifier(WidgetURLReceiver())
+            .modifier(WidgetURLReceiver(isLibraryFixture: isLibraryFixture))
         #endif
         .modifier(AppReviewPromptPresenter(appReview: appReview))
         .globalToasts()

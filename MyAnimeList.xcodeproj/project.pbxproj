@@ -934,6 +934,7 @@
 		9F8D66552D055FF000CF355D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ANISHELF_APP_INFO_PLIST = MyAnimeList/Resources/Info.plist;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = MyAnimeList/MyAnimeList.entitlements;
@@ -943,7 +944,7 @@
 				DEVELOPMENT_TEAM = 768QBKMWKW;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = MyAnimeList/Resources/Info.plist;
+				INFOPLIST_FILE = "$(ANISHELF_APP_INFO_PLIST)";
 				INFOPLIST_KEY_CFBundleDisplayName = AniShelf;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";

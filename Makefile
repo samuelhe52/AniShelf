@@ -29,7 +29,8 @@ MAC_APP_PATH = $(shell xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -
 # AniShelf Lab is the Debug Mac app with its own identity and no iCloud or push entitlements (docs-ai 043).
 LAB_DERIVED_DATA = $(CURDIR)/.build/lab
 LAB_APP = $(LAB_DERIVED_DATA)/Build/Products/Debug/AniShelf.app
-LAB_BUILD_SETTINGS = PRODUCT_BUNDLE_IDENTIFIER=com.samuelhe.MyAnimeList.lab EXCLUDED_SOURCE_FILE_NAMES="AniShelf.saver AniShelfWidgets.appex" INFOPLIST_KEY_CFBundleDisplayName="AniShelf Lab" CODE_SIGN_ENTITLEMENTS=MyAnimeList/AniShelfLab-macOS.entitlements 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$$(inherited) ANISHELF_LAB'
+LAB_INFO_PLIST = $(LAB_DERIVED_DATA)/Lab-Info.plist
+LAB_BUILD_SETTINGS = PRODUCT_BUNDLE_IDENTIFIER=com.samuelhe.MyAnimeList.lab EXCLUDED_SOURCE_FILE_NAMES="AniShelf.saver AniShelfWidgets.appex" ANISHELF_APP_INFO_PLIST="$(LAB_INFO_PLIST)" INFOPLIST_KEY_CFBundleDisplayName="AniShelf Lab" CODE_SIGN_ENTITLEMENTS=MyAnimeList/AniShelfLab-macOS.entitlements 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$$(inherited) ANISHELF_LAB'
 DEVICE_PROCESS_LAUNCH_ARGS ?=
 # Debug Mac launches boot a generated 800-entry library by default; pass MAC_LAUNCH_ARGS= for the real library.
 MAC_LAUNCH_ARGS ?= -library-fixture 800
@@ -188,6 +189,9 @@ build-mac: ## Build the app for native macOS
 
 .PHONY: build-mac-lab run-mac-lab export-mac-defaults
 build-mac-lab: ## Build AniShelf Lab, the Mac app that runs on a throwaway copy of your library
+	@mkdir -p "$(LAB_DERIVED_DATA)"
+	@plutil -remove CFBundleURLTypes -o "$(LAB_INFO_PLIST)" MyAnimeList/Resources/Info.plist
+	@plutil -remove AniShelfWidgetGroup "$(LAB_INFO_PLIST)"
 	@set -o pipefail; NSUnbufferedIO=YES xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -configuration Debug -destination "$(MAC_DESTINATION)" -derivedDataPath "$(LAB_DERIVED_DATA)" $(LAB_BUILD_SETTINGS) build 2>&1 | xcbeautify --disable-logging
 
 run-mac-lab: build-mac-lab ## Build and open Lab on a fresh copy of the live library and preferences (LAB_LANG=ja overrides the UI language)

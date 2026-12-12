@@ -9,6 +9,7 @@ The Mac should offer all five widgets from its own library, without an iPhone. K
 - `AniShelfWidgets` builds for both platforms. The same views, filters, timelines and offline snapshot format apply to both. On Mac, removing the desktop widget background does not imply StandBy.
 - The iOS `group.` identifier required a Mac provisioning profile that wasn't available. The Mac app and extension use [Apple's team-prefixed group](https://developer.apple.com/documentation/xcode/accessing-app-group-containers) instead. They need local files, not shared Keychain access. Lab embeds no extension and has no group entitlement.
 - App activation drives publishing because the Mac app can keep running without windows. Clicks target a library window, opening one if necessary. Episode links reveal the row in Timeline and the inspector. If the episode is unavailable, show the library entry instead. A newer click or the user's selection wins over a pending lookup.
+- Lab does not register `anishelf://`. Synthetic launches on Mac and iOS leave installed widgets showing the real library and ignore their links and the iOS Timeline control.
 
 ## Validation
 
