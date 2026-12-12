@@ -34,7 +34,8 @@ Claude Code orchestrated.
 
 - Slice 4 also took slice 3's follow-ups that affect ordinary use; slice 5 (design review)
   was added by Samuel during the run.
-- Up Next large fits whole day groups to its height rather than a fixed six rows.
+- Up Next large originally fit whole day groups. [009](009-week-and-picks.md) moves
+  the dates into the rows so the last visible day can be partial.
 
 ## Open questions
 

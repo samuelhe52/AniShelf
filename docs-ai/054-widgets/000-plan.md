@@ -78,7 +78,7 @@ Slices, each its own PR, merged before the next starts:
   app publishes Up Next whenever the store's content changes, whether the Timeline page
   or the widget refresh caused it.
 - Widget-gated foreground refresh (Samuel's choice): when the app becomes active and
-  `WidgetCenter` reports an installed Up Next widget, the app opens the store with the
+  `WidgetCenter` reports Up Next or Week Ahead installed, the app opens the store with the
   library's query without showing the page. The store's existing freshness rules apply
   (12 hours for records with an upcoming date, 7 days otherwise). TVMaze times load for
   today through the next 7 days, as if those days were in view. Without an installed
@@ -101,12 +101,15 @@ Slices, each its own PR, merged before the next starts:
     ("Tonight 23:00", weekday and time, or the date for an expected row) with a relative
     countdown when less than a day away.
   - Medium: the next three rows, with a time column as in Timeline.
-  - Large: about six rows grouped under day headers (Today, Tomorrow, weekday).
+  - Large: up to six rows with dates in the time column and rules between days.
+- Week Ahead (medium) shares this schedule. It counts remaining episodes by day before
+  the Up Next row limit and opens Timeline.
 - Empty states: no tracked airing shows; nothing in the known range; no data yet.
 
 ### Rendering
 
-- Text never sits on top of an image; the widget uses the system container background.
+- Full-color artwork can carry labels over a scrim. Give prose a softer background.
+  In tinted and clear modes keep text separate from the image.
 - Images use `widgetAccentedRenderingMode(.accentedDesaturated)` (Samuel's default, to
   be judged on device), so tinted and clear-glass Home Screens recolor them with the
   rest of the widget.
@@ -139,7 +142,8 @@ Slices, each its own PR, merged before the next starts:
   status filter (all, plan to watch, watching, watched, dropped, favorites). The app
   picks about 24 titles for each installed configuration (read through `WidgetCenter`),
   plus a default pool for configurations it has not seen yet, and prepares their images.
-  A new pick every hour. Tap opens the entry.
+  Rotation is hourly by default. Large can show one title or Three Picks. Each title
+  opens its own entry.
 - Published on library save, debounced, only when the widgets' payload changed. This
   includes saves applied by sync.
 
@@ -192,3 +196,5 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-07: slice 4 landed (follow-ups, +1, Timeline control); its follow-ups move into slice 5 — see [005-interactions.md](005-interactions.md)
 - Updated 2026-12-07: slice 5 landed (design review and refinement, slice 4's carry-overs); action log written — see [006-design.md](006-design.md) and [001-action.md](001-action.md)
 - Updated 2026-12-07: "+1" removed from Continue Watching (Open Timeline control kept); cancelled-sync failure record fixed — see [007-remove-plus-one.md](007-remove-plus-one.md)
+- Updated 2026-12-12: artwork and rotation for single-entry widgets — see [008-single-entry-polish.md](008-single-entry-polish.md)
+- Updated 2026-12-12: list and synopsis changes, Week Ahead and Three Picks — see [009-week-and-picks.md](009-week-and-picks.md)
