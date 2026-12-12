@@ -379,17 +379,15 @@ fileprivate struct ScheduleClock: View {
     let day: Date
     let startsDay: Bool
     @Environment(\.locale) private var locale
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         let today = entry.calendar.isDate(day, inSameDayAs: entry.date)
-        let accent = Color.widgetAccent(in: scheme)
         VStack(alignment: .leading, spacing: 1) {
             if startsDay {
                 dayLabel(today: today)
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(today ? accent : (renderingMode == .fullColor ? Color.secondary : .primary))
+                    .foregroundStyle(today ? .blue : (renderingMode == .fullColor ? Color.secondary : .primary))
             }
             Group {
                 if let time = row.airtime {
@@ -399,7 +397,7 @@ fileprivate struct ScheduleClock: View {
                 }
             }
             .font(.subheadline.weight(.semibold).monospacedDigit())
-            .foregroundStyle(today ? accent : .primary)
+            .foregroundStyle(today ? Color.blue : .primary)
         }
         .widgetAccentable(today)
         .lineLimit(1)

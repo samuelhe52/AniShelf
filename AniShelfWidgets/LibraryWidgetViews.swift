@@ -180,7 +180,6 @@ fileprivate struct WatchingListProgress: View {
     let season: Int?
     let behind: Int?
     let large: Bool
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 8) {
@@ -188,11 +187,11 @@ fileprivate struct WatchingListProgress: View {
                 GeometryReader { bounds in
                     let fraction = min(1, CGFloat(progress.watched) / CGFloat(total))
                     Capsule()
-                        .fill(Color.widgetAccent(in: scheme).opacity(0.17))
+                        .fill(Color.blue.opacity(0.17))
                         .overlay(alignment: .leading) {
                             if fraction > 0 {
                                 Capsule()
-                                    .fill(Color.widgetAccent(in: scheme))
+                                    .fill(Color.blue)
                                     .frame(width: bounds.size.width * fraction)
                                     .widgetAccentable()
                             }

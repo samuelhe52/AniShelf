@@ -25,7 +25,6 @@ struct WeekAheadWidget: Widget {
 fileprivate struct WeekAheadView: View {
     let entry: UpNextEntry
     @Environment(\.widgetContentMargins) private var margins
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -47,7 +46,7 @@ fileprivate struct WeekAheadView: View {
                                 let total = days.reduce(0) { $0 + ($1.count ?? 0) }
                                 Text("Upcoming: \(total)")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Color.widgetAccent(in: scheme))
+                                    .foregroundStyle(.blue)
                                     .widgetAccentable()
                             }
                         }
@@ -80,18 +79,17 @@ fileprivate struct WeekDayColumn: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let accent = Color.widgetAccent(in: scheme)
         let highlighted = today && renderingMode == .fullColor
         VStack(spacing: 3) {
             Text(day.date, format: .dateTime.weekday(.abbreviated))
                 .font(.caption2.weight(today ? .bold : .medium))
-                .foregroundStyle(today ? accent : Color.secondary)
+                .foregroundStyle(today ? Color.blue : .secondary)
             Text(day.date, format: .dateTime.day())
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(highlighted ? (scheme == .dark ? Color.black : .white) : .primary)
                 .padding(.horizontal, 6)
                 .background {
-                    if highlighted { Capsule().fill(accent) }
+                    if highlighted { Capsule().fill(.blue) }
                 }
             if !textSize.isAccessibilitySize {
                 GeometryReader { bounds in
@@ -105,7 +103,7 @@ fileprivate struct WeekDayColumn: View {
                     Text(count, format: .number)
                 }
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(today ? accent : .primary)
+                .foregroundStyle(today ? Color.blue : .primary)
             } else {
                 Text(verbatim: "—")
                     .font(.caption2)

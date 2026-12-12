@@ -24,25 +24,16 @@ enum WidgetEntryPresentation {
     var redaction: RedactionReasons { self == .placeholder ? .placeholder : [] }
 }
 
-extension Color {
-    static func widgetAccent(in scheme: ColorScheme) -> Color {
-        scheme == .dark
-            ? Color(red: 0.71, green: 0.67, blue: 1)
-            : Color(red: 0.34, green: 0.29, blue: 0.77)
-    }
-}
-
 struct WidgetHeading: View {
     let title: LocalizedStringResource
     let icon: String
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Label {
             Text(title)
         } icon: {
             Image(systemName: icon)
-                .foregroundStyle(Color.widgetAccent(in: scheme))
+                .foregroundStyle(.blue)
                 .widgetAccentable()
         }
         .font(.caption.weight(.semibold))
