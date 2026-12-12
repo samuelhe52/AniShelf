@@ -103,8 +103,9 @@ Slices, each its own PR, merged before the next starts:
     countdown when less than a day away.
   - Medium: the next three rows, with a time column as in Timeline.
   - Large: up to six rows with dates in the time column and rules between days.
-- Week Ahead (medium) shares this schedule. It counts remaining episodes by day before
-  the Up Next row limit and opens Timeline.
+- Week Ahead (medium) and the circular Up Next accessory share daily counts taken
+  before the 40-row limit. A covered day can show zero until midnight. Missing or
+  expired coverage shows a dash. Both widgets open Timeline.
 - Empty states: no tracked airing shows; nothing in the known range; no data yet.
 
 ### Rendering
@@ -200,3 +201,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-12: replaced the shelf pages and shared image cap, separated Three Picks and added memories and subject-aware crops — see [010-full-shelf.md](010-full-shelf.md)
 - Updated 2026-12-12: preserve groups in each widget frame and isolate synchronous Vision requests — see [011-artwork-framing.md](011-artwork-framing.md)
 - Updated 2026-12-12: score visible artwork windows while preserving groups and allowing for bottom captions — see [012-attention-windows.md](012-attention-windows.md)
+- Updated 2026-12-12: share schedule coverage with the circular accessory and limit decoded artwork retention during shelf export — see [013-counts-and-cache.md](013-counts-and-cache.md)

@@ -42,6 +42,8 @@ Claude Code orchestrated.
   Each widget chooses its crop after measuring the frame.
 - [012](012-attention-windows.md) keeps group protection and scores the visible
   attention in each candidate crop, with a preference for space above captions.
+- [013](013-counts-and-cache.md) resolves both circular count follow-ups from
+  [003](003-lock-screen.md) and keeps shelf export from filling the app's memory cache.
 
 ## Open questions
 
