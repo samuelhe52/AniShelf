@@ -214,9 +214,11 @@ struct LibraryWidgetTests {
             #expect(FromYourShelfSnapshot.read(from: files)?.rotationStart == first.rotationStart)
 
             let series = ShelfWidgetFilter(categoryID: nil, status: .all, entryType: .series)
+            reloads.withLock { $0.removeAll() }
             await publisher.updateInstallations(
                 .init(kinds: [.threePicks, .fromYourShelf], shelfFilters: [series]), files: files
             )
+            #expect(reloads.withLock { $0 } == [.fromYourShelf])
             await publish(2, art: true)
             let last = try #require(FromYourShelfSnapshot.read(from: files))
             #expect(last.picks(for: series).compactMap(\.poster).count == 1)

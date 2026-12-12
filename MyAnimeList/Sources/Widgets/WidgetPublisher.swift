@@ -121,7 +121,7 @@
         private let reload: @Sendable (WidgetSnapshotKind) -> Void
         private var installedKinds: Set<WidgetSnapshotKind>?
         private var readers = Set<WidgetSnapshotKind>()
-        private var changedWithoutReaders = Set<WidgetSnapshotKind>()
+        private var changedBeforeDiscovery = Set<WidgetSnapshotKind>()
         private var installedShelfFilters = Set<ShelfWidgetFilter>()
         private var latestPublications: [WidgetSnapshotKind: UUID] = [:]
         private var writtenRevisions: [WidgetSnapshotKind: LibraryRevision] = [:]
@@ -151,17 +151,20 @@
             if readers.intersection([.upNext, .weekAhead]) != installations.scheduleKinds {
                 latestPublications[.upNext] = nil
             }
+            let addedReaders = installations.kinds.subtracting(readers)
             readers = installations.kinds
             installedShelfFilters = installations.shelfFilters
-            // A cold Timeline tap may have written before discovery. Its next write can be
-            // byte-identical, so notify newly discovered readers of the earlier change.
-            for kind in changedWithoutReaders.intersection(kinds) {
-                changedWithoutReaders.remove(kind)
-                reloadReaders(of: kind)
-            }
-            let needsCleanup = installedKinds == nil || !changed.isEmpty
+            let firstDiscovery = installedKinds == nil
             installedKinds = kinds
-            guard needsCleanup, let files else { return }
+            guard let files else { return }
+            // A sibling may already have received the write. The next write can be identical.
+            // On cold launch, only catch up writes that raced the initial discovery.
+            for reader in addedReaders {
+                if firstDiscovery && !changedBeforeDiscovery.contains(reader.snapshotKind) { continue }
+                if FileManager.default.fileExists(atPath: files.snapshot(reader).path) { reload(reader) }
+            }
+            changedBeforeDiscovery.removeAll()
+            guard firstDiscovery || !changed.isEmpty else { return }
             do {
                 try WidgetSnapshotWriter(files: files).removeArtwork(except: kinds)
             } catch {
@@ -170,9 +173,8 @@
         }
 
         private func reloadReaders(of kind: WidgetSnapshotKind) {
-            let targets = readers.filter { $0.snapshotKind == kind }
-            if targets.isEmpty { changedWithoutReaders.insert(kind) }
-            targets.forEach(reload)
+            if installedKinds == nil { changedBeforeDiscovery.insert(kind) }
+            for reader in readers where reader.snapshotKind == kind { reload(reader) }
         }
 
         func hasUnpublishedLibraryRevision(_ revision: LibraryRevision, files: WidgetSnapshotFiles? = nil) -> Bool {

@@ -533,6 +533,26 @@ struct UpNextWidgetTests {
             #expect(reloads.withLock { Set($0) } == [.upNext, .weekAhead])
         }
 
+        @Test func weekAheadJoiningUpNextReloadsEvenWhenTheScheduleDoesNotChangeAgain() async {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let files = WidgetSnapshotFiles(directory: directory)
+            let reloads = Mutex<[WidgetSnapshotKind]>([])
+            let publisher = WidgetPublisher(reload: { kind in reloads.withLock { $0.append(kind) } })
+            let schedule = WidgetSnapshots(upNext: .init(hasTrackedShows: false, rows: []))
+            let both = WidgetInstallations(kinds: [.upNext, .weekAhead])
+
+            await publisher.updateInstallations(.init(kinds: [.upNext]), files: files)
+            await publisher.publish(schedule, sources: [], files: files)
+            #expect(reloads.withLock { $0 } == [.upNext])
+
+            await publisher.updateInstallations(both, files: files)
+            #expect(reloads.withLock { $0 } == [.upNext, .weekAhead])
+            await publisher.publish(schedule, sources: [], files: files)
+            await publisher.updateInstallations(both, files: files)
+            #expect(reloads.withLock { $0 } == [.upNext, .weekAhead])
+        }
+
         @MainActor @Test func weekOnlyInstallationPublishesAndReloadsSharedScheduleWithOnlyThumbnails() async throws {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }
