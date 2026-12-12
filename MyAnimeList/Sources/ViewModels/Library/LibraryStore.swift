@@ -56,6 +56,7 @@ class LibraryStore {
 
     #if os(iOS)
         @ObservationIgnored private(set) var widgetDataRevision = 0
+        @ObservationIgnored private weak var widgetContainer: ModelContainer?
     #endif
 
     // MARK: - State
@@ -299,7 +300,7 @@ class LibraryStore {
             if tracksEpisodeProgress != snapshot.tracksEpisodeProgress {
                 tracksEpisodeProgress = snapshot.tracksEpisodeProgress
                 widgetDataRevision &+= 1
-                LibraryWidgetPublisher.shared.progressTrackingDidChange(self)
+                LibraryWidgetPublisher.shared.libraryDidChange(self)
             }
         #endif
         // Open windows keep their browse state; each applies new default filters itself.
@@ -352,6 +353,12 @@ class LibraryStore {
         #if os(macOS)
             screenSaverPublisher?.libraryDidChange()
         #elseif os(iOS)
+            // Restoring a backup replaces the container without a save. An empty sync also
+            // refreshes the library, but must leave the data revision alone.
+            if widgetContainer !== dataProvider.sharedModelContainer {
+                widgetContainer = dataProvider.sharedModelContainer
+                widgetDataRevision &+= 1
+            }
             LibraryWidgetPublisher.shared.libraryDidChange(self)
         #endif
     }

@@ -525,7 +525,7 @@ struct UpNextWidgetTests {
             let recipients = reloads.withLock { Set($0.suffix(2)) }
             #expect(recipients == [.upNext, .weekAhead])
             await publisher.updateInstallations(.init(kinds: []), files: files)
-            #expect(UpNextWidgetSnapshot.read(from: files) == nil)
+            #expect(UpNextWidgetSnapshot.read(from: files)?.hasTrackedShows == false)
         }
 
         @MainActor @Test func oneWindowClaimsEachRouteWithFallbackForDisconnectedTarget() {

@@ -119,8 +119,9 @@
         private let logger = Logger(subsystem: .bundleIdentifier, category: "WidgetSnapshot")
         private let prepareArtwork: ArtworkPreparation
         private let reload: @Sendable (WidgetSnapshotKind) -> Void
-        private var installedKinds = Set<WidgetSnapshotKind>()
+        private var installedKinds: Set<WidgetSnapshotKind>?
         private var readers = Set<WidgetSnapshotKind>()
+        private var changedWithoutReaders = Set<WidgetSnapshotKind>()
         private var installedShelfFilters = Set<ShelfWidgetFilter>()
         private var latestPublications: [WidgetSnapshotKind: UUID] = [:]
         private var writtenRevisions: [WidgetSnapshotKind: LibraryRevision] = [:]
@@ -137,6 +138,12 @@
 
         func updateInstallations(_ installations: WidgetInstallations, files: WidgetSnapshotFiles? = .shared) {
             guard !Task.isCancelled else { return }
+            let kinds = Set(installations.kinds.map(\.snapshotKind))
+            let changed = (installedKinds ?? []).symmetricDifference(kinds)
+            for kind in changed {
+                writtenRevisions[kind] = nil
+                latestPublications[kind] = nil
+            }
             if installedShelfFilters != installations.shelfFilters {
                 writtenRevisions[.fromYourShelf] = nil
                 latestPublications[.fromYourShelf] = nil
@@ -145,26 +152,37 @@
                 latestPublications[.upNext] = nil
             }
             readers = installations.kinds
-            installedKinds = Set(installations.kinds.lazy.map(\.snapshotKind))
             installedShelfFilters = installations.shelfFilters
-            latestPublications = latestPublications.filter { installedKinds.contains($0.key) }
-            writtenRevisions = writtenRevisions.filter { installedKinds.contains($0.key) }
-            guard let files else { return }
+            // A cold Timeline tap may have written before discovery. Its next write can be
+            // byte-identical, so notify newly discovered readers of the earlier change.
+            for kind in changedWithoutReaders.intersection(kinds) {
+                changedWithoutReaders.remove(kind)
+                reloadReaders(of: kind)
+            }
+            let needsCleanup = installedKinds == nil || !changed.isEmpty
+            installedKinds = kinds
+            guard needsCleanup, let files else { return }
             do {
-                try WidgetSnapshotWriter(files: files).removeSnapshots(except: installedKinds)
+                try WidgetSnapshotWriter(files: files).removeArtwork(except: kinds)
             } catch {
-                logger.error("Could not remove uninstalled widget data: \(error, privacy: .public)")
+                logger.error("Could not retire unused widget artwork: \(error, privacy: .public)")
             }
         }
 
         private func reloadReaders(of kind: WidgetSnapshotKind) {
-            for reader in readers where reader.snapshotKind == kind { reload(reader) }
+            let targets = readers.filter { $0.snapshotKind == kind }
+            if targets.isEmpty { changedWithoutReaders.insert(kind) }
+            targets.forEach(reload)
         }
 
-        func hasUnpublishedLibraryRevision(_ revision: LibraryRevision) -> Bool {
-            installedKinds.contains { kind in
-                kind != .upNext && canPublish(revision, for: kind, onlyIfUnpublished: true)
+        func hasUnpublishedLibraryRevision(_ revision: LibraryRevision, files: WidgetSnapshotFiles? = nil) -> Bool {
+            let kinds: [WidgetSnapshotKind] = [.continueWatching, .fromYourShelf]
+            if let files {
+                for kind in kinds where !FileManager.default.fileExists(atPath: files.snapshot(kind).path) {
+                    writtenRevisions[kind] = nil
+                }
             }
+            return kinds.contains { canPublish(revision, for: $0, onlyIfUnpublished: true) }
         }
 
         private func canPublish(_ revision: LibraryRevision, for kind: WidgetSnapshotKind, onlyIfUnpublished: Bool)
@@ -179,19 +197,24 @@
             library: LibraryPublication? = nil
         ) async {
             guard !Task.isCancelled else { return }
-            let writableKinds = installedKinds.filter { kind in
+            // Metadata can precede installation. Only confirmed readers can request new artwork.
+            var requested = snapshots.kinds
+            if library?.shelf != nil { requested.insert(.fromYourShelf) }
+            let writableKinds = requested.filter { kind in
                 guard let library else { return true }
                 return canPublish(library.revision, for: kind, onlyIfUnpublished: library.onlyIfUnpublished)
             }
 
             var updates = snapshots.keepingKinds(writableKinds)
-            var artwork = sources
+            let active = installedKinds ?? []
+            var artwork: Set<TMDbImage> = writableKinds.isDisjoint(with: active) ? [] : sources
             if let library, let shelf = library.shelf, writableKinds.contains(.fromYourShelf) {
                 let start =
                     FromYourShelfSnapshot.read(from: files)?.rotationStart
                     ?? Date(timeIntervalSince1970: floor(Date.now.timeIntervalSince1970 / 300) * 300)
                 let (snapshot, sources) = shelf.snapshot(
-                    filters: installedShelfFilters, rotationStart: start, preparesArtwork: library.preparesArtwork
+                    filters: installedShelfFilters, rotationStart: start,
+                    preparesArtwork: library.preparesArtwork && active.contains(.fromYourShelf)
                 )
                 updates.shelf = snapshot
                 artwork.formUnion(sources)

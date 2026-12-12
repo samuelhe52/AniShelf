@@ -177,17 +177,15 @@ struct WidgetSnapshotWriter {
         try save(snapshots.shelf)
     }
 
-    func removeSnapshots(except installedKinds: Set<WidgetSnapshotKind>) throws {
-        let fileManager = FileManager.default
-        let obsolete = WidgetSnapshotKind.allCases.filter { kind in
-            kind == kind.snapshotKind && !installedKinds.contains { $0.snapshotKind == kind }
-                && fileManager.fileExists(atPath: files.snapshot(kind).path)
-        }
-        guard !obsolete.isEmpty else { return }
-        for kind in obsolete {
-            try fileManager.removeItem(at: files.snapshot(kind))
-        }
-        try removeImages(imageNames().subtracting(WidgetSnapshots(reading: files).imageFilenames))
+    /// A removed widget releases its artwork, but a later installation can still read its metadata.
+    func removeArtwork(except installedKinds: Set<WidgetSnapshotKind>) throws {
+        let installed = Set(installedKinds.map(\.snapshotKind))
+        let snapshots = WidgetSnapshots(reading: files)
+        let retired = snapshots.keepingKinds(snapshots.kinds.subtracting(installed))
+        guard !retired.imageFilenames.isEmpty else { return }
+        var changed = Set<WidgetSnapshotKind>()
+        try save(retired.keepingImages([]), changed: &changed)
+        try removeImages(imageNames().subtracting(snapshots.keepingKinds(installed).imageFilenames))
     }
 
     // Only budgeted artwork needs file sizes. The shelf can contain thousands of files.

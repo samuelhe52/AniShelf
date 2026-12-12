@@ -8,6 +8,7 @@
 import DataProvider
 import Foundation
 import Kingfisher
+import SwiftData
 import Synchronization
 import Testing
 
@@ -70,14 +71,83 @@ struct LibraryWidgetTests {
         #expect(plan.artworkToPrepare == ["scene.jpg": .backdrop, "shared.jpg": .poster])
         try writer.write(plan, images: plan.artworkToPrepare.mapValues { _ in Data(repeating: 1, count: 6) })
         #expect(try writer.plan(updates, availableArtwork: updates.imageFilenames).artworkToPrepare.isEmpty)
-        try writer.removeSnapshots(except: [.threePicks, .continueWatching])
+        try writer.removeArtwork(except: [.threePicks, .continueWatching])
         #expect(FromYourShelfSnapshot.read(from: files)?.imageFilenames == ["shared.jpg", "scene.jpg"])
-        try writer.removeSnapshots(except: [.continueWatching])
-        #expect(FromYourShelfSnapshot.read(from: files) == nil)
+        try writer.removeArtwork(except: [.continueWatching])
+        let retained = try #require(FromYourShelfSnapshot.read(from: files))
+        #expect(retained.picks.map(\.id) == ["one", "two"])
+        #expect(retained.imageFilenames.isEmpty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path) == ["shared.jpg"])
     }
 
     #if os(iOS)
+        @MainActor @Test func libraryMetadataPrecedesInstallationAndArtworkRetriesUseCommittedData() async throws {
+            let name = UUID().uuidString
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            let defaults = try #require(UserDefaults(suiteName: name))
+            defer {
+                defaults.removePersistentDomain(forName: name)
+                try? FileManager.default.removeItem(at: directory)
+            }
+            let provider = DataProvider(url: directory.appendingPathComponent("library.store"))
+            let entry = AnimeEntry(name: "Saved", type: .series, posterPath: "/one.jpg", tmdbID: 1)
+            entry.watchStatus = .watching
+            entry.overview = "Synopsis"
+            let context = provider.sharedModelContainer.mainContext
+            context.autosaveEnabled = false
+            context.insert(entry)
+            try context.save()
+            let store = LibraryStore(
+                dataProvider: provider, dirtyQueueStore: .init(url: directory.appendingPathComponent("queue.json")),
+                preferences: LibraryPreferences(defaults: defaults), hasTMDbAPIKey: { false }, allowsCloudSync: false
+            )
+            entry.name = "Unsaved"
+            let files = WidgetSnapshotFiles(directory: directory.appendingPathComponent("Widgets"))
+            let requests = Mutex(0)
+            let publisher = WidgetPublisher(
+                prepareArtwork: { _, needed in
+                    let pass = requests.withLock { count in
+                        count += 1
+                        return count
+                    }
+                    return pass == 1 ? [:] : needed.mapValues { _ in Data([1]) }
+                }, reload: { _ in })
+            var installed = WidgetInstallations(kinds: [])
+            let widgets = LibraryWidgetPublisher(
+                publisher: publisher, snapshotFiles: { files }, currentInstallations: { installed })
+            defer { widgets.setActivity(.unavailable, library: store) }
+            widgets.setActivity(.active, library: store)
+            try await waitForSyncTestCondition("initial metadata") {
+                FromYourShelfSnapshot.read(from: files) != nil
+            }
+            let initial = try #require(FromYourShelfSnapshot.read(from: files))
+            #expect(initial.picks.first?.title == "Saved")
+            #expect(initial.picks.first?.synopsis == nil)
+            #expect(initial.imageFilenames.isEmpty)
+            #expect(ContinueWatchingSnapshot.read(from: files)?.rows.first?.title == "Saved")
+            #expect(requests.withLock { $0 } == 0)
+            #expect(context.hasChanges)
+
+            installed = .init(kinds: [.threePicks], shelfFilters: [.all])
+            widgets.setActivity(.active, library: store)
+            try await waitForSyncTestCondition("first artwork attempt") { requests.withLock { $0 } == 1 }
+            widgets.setActivity(.active, library: store)
+            try await waitForSyncTestCondition("retry artwork without a library edit") {
+                FromYourShelfSnapshot.read(from: files)?.imageFilenames.count == 1
+            }
+            let full = try #require(FromYourShelfSnapshot.read(from: files))
+            #expect(full.picks.first?.synopsis == "Synopsis")
+            #expect(full.rotationStart == initial.rotationStart)
+            #expect(ContinueWatchingSnapshot.read(from: files)?.imageFilenames.isEmpty == true)
+            #expect(requests.withLock { $0 } == 2)
+            try context.save()
+            widgets.libraryDidChange(store)
+            try await waitForSyncTestCondition("new revision visible to the reader") {
+                FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "Unsaved"
+            }
+            #expect(requests.withLock { $0 } == 2)
+        }
+
         @Test func shelfReadsFromDiskWithoutDisplacingAppImages() async throws {
             let cache = ImageCache(name: "WidgetTests-\(UUID())")
             defer { cache.clearDiskCache() }
