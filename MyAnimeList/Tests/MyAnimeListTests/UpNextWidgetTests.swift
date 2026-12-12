@@ -453,13 +453,17 @@ struct UpNextWidgetTests {
 
         @MainActor @Test func weekDistinguishesAMissingRecordFromAKnownEmptySchedule() throws {
             let entry = AnimeEntry(name: "Series", type: .series, tmdbID: 1)
-            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            // Santiago skips midnight on September 5. September 10 must still have a known count.
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+            let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 9, day: 4, hour: 12)))
             let query = AiringTimelineQuery(
                 candidates: [entry.libraryIdentity], language: .english,
-                fetcherID: ObjectIdentifier(UpNextWidgetPublisher.self), now: now, timeZone: .gmt
+                fetcherID: ObjectIdentifier(UpNextWidgetPublisher.self), now: now, timeZone: calendar.timeZone
             )
             func project(_ records: [Int: AiringTimelineShowRecord]) throws -> UpNextWidgetSnapshot {
                 let content = AiringTimelineBuilder.content(records: records, query: query, now: now)
+                #expect(content.stripDays.map { calendar.component(.hour, from: $0) } == [0, 1, 0, 0, 0, 0, 0])
                 let projection = try #require(
                     UpNextWidgetPublisher.project(
                         content: content, query: query, entries: [entry.libraryIdentity: entry],

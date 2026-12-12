@@ -384,7 +384,9 @@ enum AiringTimelineBuilder {
         var day = first
         while day <= last {
             stripDays.append(day)
-            day = calendar.date(byAdding: .day, value: 1, to: day)!
+            // A day starting at 01:00 after a skipped midnight can still end at midnight.
+            guard let next = calendar.dateInterval(of: .day, for: day)?.end, next > day else { break }
+            day = next
         }
         return AiringTimelineContent(
             today: query.today, days: days, stripDays: stripDays, hasCompleteSchedule: hasCompleteSchedule
