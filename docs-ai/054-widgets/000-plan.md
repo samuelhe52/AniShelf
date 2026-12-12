@@ -68,8 +68,9 @@ Slices, each its own PR, merged before the next starts:
   download otherwise). Output: downsampled to the size the widget draws (thumbnail about
   240 px long edge, single-item poster about 540 px), encoded compactly (HEIC or JPEG at
   about 0.7), stored in the App Group under a stable hash of the source URL.
-- After each publish, the writer deletes every image no current snapshot references, and
-  holds the folder under a hard cap of 5 MB. Measured on 2026-12-06: a 360×540 poster
+- The writer deletes images no current snapshot references. The 5 MB budget covers
+  schedule and progress widgets; shelf artwork scales with the installed selections
+  ([010](010-full-shelf.md)). Measured on 2026-12-06: a 360×540 poster
   re-encoded as HEIC is 33–55 KB; a 160×240 JPEG is 17–24 KB.
 
 ### Up Next freshness (no background refresh)
@@ -138,12 +139,10 @@ Slices, each its own PR, merged before the next starts:
 - Continue Watching: watching entries by latest `trackingUpdatedAt`, with progress
   ("EP 8 / 12"). It shows a "behind" count only where stored episode air dates make it
   certain. Small one show, medium three, large six; Lock Screen rectangular one.
-- From Your Shelf: `AppIntentConfiguration` with a category (the app's term) and a
-  status filter (all, plan to watch, watching, watched, dropped, favorites). The app
-  picks about 24 titles for each installed configuration (read through `WidgetCenter`),
-  plus a default pool for configurations it has not seen yet, and prepares their images.
-  Rotation is hourly by default. Large can show one title or Three Picks. Each title
-  opens its own entry.
+- From Your Shelf and Three Picks share the full library index and export artwork for
+  the union of their selections. Each widget filters by category, watch status, entry
+  type and favorites. Rotation is hourly by default. Each title opens its own entry.
+  From Your Shelf can show watch anniversaries ([010](010-full-shelf.md)).
 - Published on library save, debounced, only when the widgets' payload changed. This
   includes saves applied by sync.
 
@@ -178,7 +177,7 @@ category and status filter).
 | Episodes leave at airtime | Samuel's choice. Keeping today's aired episodes would pair with a mark-watched action later. |
 | Same shows as Timeline, no widget setting | Samuel's choice; one rule for both surfaces. |
 | `accentedDesaturated` images | Samuel's default; judged on device. Full color was the alternative. |
-| Pre-picked pools for the random widget | The widget never needs the whole library. |
+| Full shelf export | Replaces daily pages, which skipped or repeated titles at different rotation speeds. |
 | Tap switches to Timeline and opens the card | Episode cards belong to the Timeline style on iOS (052.006). The fallback is the entry detail. |
 | Mac, iPad Week, pinned show deferred | This run verifies on the iPhone simulator only; pinned show needs 019. |
 
@@ -198,3 +197,6 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-07: "+1" removed from Continue Watching (Open Timeline control kept); cancelled-sync failure record fixed — see [007-remove-plus-one.md](007-remove-plus-one.md)
 - Updated 2026-12-12: artwork and rotation for single-entry widgets — see [008-single-entry-polish.md](008-single-entry-polish.md)
 - Updated 2026-12-12: list and synopsis changes, Week Ahead and Three Picks — see [009-week-and-picks.md](009-week-and-picks.md)
+- Updated 2026-12-12: replaced the shelf pages and shared image cap, separated Three Picks and added memories and subject-aware crops — see [010-full-shelf.md](010-full-shelf.md)
+- Updated 2026-12-12: preserve groups in each widget frame and isolate synchronous Vision requests — see [011-artwork-framing.md](011-artwork-framing.md)
+- Updated 2026-12-12: score visible artwork windows while preserving groups and allowing for bottom captions — see [012-attention-windows.md](012-attention-windows.md)

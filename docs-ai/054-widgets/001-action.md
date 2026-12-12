@@ -36,6 +36,12 @@ Claude Code orchestrated.
   was added by Samuel during the run.
 - Up Next large originally fit whole day groups. [009](009-week-and-picks.md) moves
   the dates into the rows so the last visible day can be partial.
+- [010](010-full-shelf.md) replaces the original daily shelf pages with full exports.
+  Three Picks now has a separate gallery entry and shares the shelf snapshot.
+- [011](011-artwork-framing.md) adds group bounds and attention to exported artwork.
+  Each widget chooses its crop after measuring the frame.
+- [012](012-attention-windows.md) keeps group protection and scores the visible
+  attention in each candidate crop, with a preference for space above captions.
 
 ## Open questions
 
