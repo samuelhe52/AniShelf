@@ -235,6 +235,12 @@ struct UpNextWidgetTests {
         #expect(stack?.thumbnails == ["thumbnail.jpg", nil])
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path) == ["thumbnail.jpg"])
 
+        // A legacy oversized file must be charged at its actual size, even on a cache hit.
+        try Data(repeating: 1, count: 11).write(to: files.image("thumbnail.jpg"))
+        #expect(try publish(snapshot))
+        #expect(UpNextWidgetSnapshot.read(from: files)?.imageFilenames.isEmpty == true)
+        #expect(!FileManager.default.fileExists(atPath: files.image("thumbnail.jpg").path))
+
         let empty = UpNextWidgetSnapshot(hasTrackedShows: false, rows: [])
         #expect(try publish(empty))
         #expect(UpNextWidgetSnapshot.read(from: files) == empty)

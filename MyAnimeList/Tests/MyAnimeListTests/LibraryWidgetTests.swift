@@ -7,6 +7,7 @@
 
 import DataProvider
 import Foundation
+import Kingfisher
 import Synchronization
 import Testing
 
@@ -77,6 +78,28 @@ struct LibraryWidgetTests {
     }
 
     #if os(iOS)
+        @Test func shelfReadsFromDiskWithoutDisplacingAppImages() async throws {
+            let cache = ImageCache(name: "WidgetTests-\(UUID())")
+            defer { cache.clearDiskCache() }
+            let manager = KingfisherManager(downloader: .default, cache: cache)
+            let source = try #require(TMDbImage(path: "/widget.jpg", variant: .backdrop))
+            try await cache.storeToDisk(
+                TestImageData.jpeg, forKey: source.url.cacheKey,
+                processorIdentifier: source.processor.identifier, expiration: .days(1))
+
+            let options = WidgetPublisher.imageOptions(for: source) + [.onlyFromCache]
+            let cold = try await manager.retrieveImage(with: source.url, options: options)
+            #expect(cold.cacheType == .disk)
+            #expect(cache.memoryStorageCacheCost == 0)
+
+            // An ordinary app read promotes the same file. The widget can still reuse that hit.
+            _ = try await manager.retrieveImage(
+                with: source.url, options: [.processor(source.processor), .onlyFromCache])
+            let warm = try await manager.retrieveImage(with: source.url, options: options)
+            #expect(warm.cacheType == .memory)
+            #expect(cache.memoryStorageCacheCost > 0)
+        }
+
         @MainActor @Test func threePicksAloneExportsAllMatchingArtAndReusesItAcrossLaunches() async throws {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }

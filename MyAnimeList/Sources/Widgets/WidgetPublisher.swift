@@ -14,10 +14,12 @@
     import WidgetKit
 
     extension WidgetPosterSize {
+        private static let hexBytes = (0...255).map { String(format: "%02x", $0) }
+
         func filename(for url: URL) -> String {
             let variant = self == .thumbnail ? "" : "\nfocus-v3"
             let key = Data("\(url.absoluteString)\n\(rawValue)\(variant)".utf8)
-            let hash = SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined()
+            let hash = SHA256.hash(data: key).map { Self.hexBytes[Int($0)] }.joined()
             return "\(hash).jpg"
         }
 
@@ -262,6 +264,11 @@
             }
         }
 
+        static func imageOptions(for source: TMDbImage) -> KingfisherOptionsInfo {
+            // Reuse the app's cache without filling it with decoded images from an entire shelf.
+            [.processor(source.processor), .scaleFactor(1), .memoryCacheExpiration(.expired)]
+        }
+
         private static func prepareImages(
             _ sources: Set<TMDbImage>, _ needed: [String: WidgetPosterSize]
         ) async -> [String: Data] {
@@ -275,7 +282,7 @@
                     group.addTask {
                         do {
                             let result = try await KingfisherManager.shared.retrieveImage(
-                                with: source.url, options: [.processor(source.processor), .scaleFactor(1)]
+                                with: source.url, options: imageOptions(for: source)
                             )
                             guard !Task.isCancelled, let image = result.image.cgImage else { return .init() }
                             return await encode(image, for: source.url, sizes: sizes)
