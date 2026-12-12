@@ -40,6 +40,7 @@ struct ContinueWatchingWidget: Widget {
         .configurationDisplayName("Continue Watching")
         .description("See your progress on the shows you’re watching.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -118,6 +119,7 @@ struct FromYourShelfWidget: Widget {
         .configurationDisplayName("From Your Shelf")
         .description("Rediscover a show or movie from your library.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
