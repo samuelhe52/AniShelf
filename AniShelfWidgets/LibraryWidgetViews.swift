@@ -287,27 +287,37 @@ struct FromYourShelfView: View {
     @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
-        Group {
-            if let selection = entry.selection, let pick = selection.picks.first {
-                if selection.picks.count > 1 {
-                    ShelfPicks(picks: selection.picks, presentation: entry.presentation)
-                } else {
-                    ShelfSpotlight(pick: pick, memory: selection.memory)
-                        .widgetURL(WidgetRoute.entry(pick.id).url)
-                        .privacySensitive()
-                }
-            } else {
-                WidgetEmptyState(
-                    title: title, icon: "books.vertical.fill",
-                    message: entry.selection == nil ? "Shelf unavailable" : "No titles match your filters",
-                    recovery: entry.selection == nil ? "Open AniShelf to update" : "Edit Widget to change filters"
-                )
-                .padding(margins)
-                .widgetURL(WidgetRoute.library.url)
-            }
+        // Dissolve the entire composition together, including reordered Three Picks strips.
+        // A timeline reload with the same titles should keep the current card in place.
+        let pickIDs = entry.selection?.picks.map(\.id) ?? []
+        ZStack {
+            card
+                .id(pickIDs)
+                .transition(.opacity)
         }
+        .animation(.easeInOut(duration: 0.5), value: pickIDs)
         .redacted(reason: entry.presentation.redaction)
         .accessibilityHidden(entry.presentation == .placeholder)
+    }
+
+    @ViewBuilder private var card: some View {
+        if let selection = entry.selection, let pick = selection.picks.first {
+            if selection.picks.count > 1 {
+                ShelfPicks(picks: selection.picks, presentation: entry.presentation)
+            } else {
+                ShelfSpotlight(pick: pick, memory: selection.memory)
+                    .widgetURL(WidgetRoute.entry(pick.id).url)
+                    .privacySensitive()
+            }
+        } else {
+            WidgetEmptyState(
+                title: title, icon: "books.vertical.fill",
+                message: entry.selection == nil ? "Shelf unavailable" : "No titles match your filters",
+                recovery: entry.selection == nil ? "Open AniShelf to update" : "Edit Widget to change filters"
+            )
+            .padding(margins)
+            .widgetURL(WidgetRoute.library.url)
+        }
     }
 }
 
@@ -534,7 +544,7 @@ fileprivate struct ShelfSynopsis: View {
         SynopsisLayout {
             fallback.hidden().accessibilityHidden(true)
             ViewThatFits(in: .vertical) {
-                ForEach(sentenceEnds.reversed(), id: \.self) { end in
+                ForEach(sentenceEnds.enumerated().reversed(), id: \.offset) { _, end in
                     Text(verbatim: String(text[..<end]))
                         .fixedSize(horizontal: false, vertical: true)
                 }
