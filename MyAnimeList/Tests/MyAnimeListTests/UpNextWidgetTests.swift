@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import DataProvider
 import Foundation
 import Testing
 
@@ -146,8 +147,9 @@ struct UpNextWidgetTests {
         var episode = row(episode: 1, day: .now)
         episode.thumbnail = "thumbnail.jpg"
         episode.poster = "poster.jpg"
+        episode.backdrop = "backdrop.jpg"
         let snapshot = UpNextWidgetSnapshot(hasTrackedShows: true, rows: [episode])
-        let images = ["thumbnail.jpg": Data(repeating: 1, count: 6), "poster.jpg": Data(repeating: 2, count: 6)]
+        let images = ["thumbnail.jpg": Data([1]), "poster.jpg": Data([2]), "backdrop.jpg": Data([3])]
         func publish(_ snapshot: UpNextWidgetSnapshot, images: [String: Data] = [:]) throws -> Bool {
             let plan = try writer.plan(
                 .init(upNext: snapshot), installedShelfFilters: [], availableArtwork: Set(images.keys)
@@ -159,6 +161,7 @@ struct UpNextWidgetTests {
         #expect(try publish(snapshot, images: images))
         #expect(try !publish(snapshot, images: images))
         episode.poster = nil
+        episode.backdrop = nil
         #expect(UpNextWidgetSnapshot.read(from: files)?.rows == [episode])
         #expect(try FileManager.default.contentsOfDirectory(atPath: files.images.path) == ["thumbnail.jpg"])
 
@@ -184,6 +187,37 @@ struct UpNextWidgetTests {
     }
 
     #if os(iOS)
+        @MainActor @Test func projectsBackdropsForLaterUpcomingRowsAsWellAsTheLead() throws {
+            let entries = (1...3).map { id in
+                AnimeEntry(
+                    name: "Show \(id)", type: .series, posterPath: "/poster-\(id).jpg",
+                    backdropPath: id == 3 ? nil : "/backdrop-\(id).jpg", tmdbID: id
+                )
+            }
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.libraryIdentity, $0) })
+            let query = AiringTimelineQuery(
+                candidates: Set(byID.keys), language: .english, fetcherID: ObjectIdentifier(UpNextWidgetPublisher.self),
+                now: now
+            )
+            let rows = entries.enumerated().map { index, entry in
+                AiringTimelineRow(
+                    seriesID: index + 1, entryID: entry.libraryIdentity, day: query.today,
+                    episode: nil, kind: .expected(nil))
+            }
+            let content = AiringTimelineContent(
+                today: query.today, days: [.init(date: query.today, rows: rows)], stripDays: [query.today]
+            )
+            let projection = try #require(
+                UpNextWidgetPublisher.project(content: content, query: query, entries: byID, now: now)
+            )
+            let backdrops = try entries.prefix(2).map { try #require($0.backdropImage) }
+            let firstBackdrops: [String?] = backdrops.map { WidgetPosterSize.backdrop.filename(for: $0.url) }
+            #expect(projection.snapshot.rows.map(\.backdrop) == firstBackdrops + [nil])
+            #expect(Set(projection.sources.filter { $0.variant == .backdrop }) == Set(backdrops))
+            #expect(projection.snapshot.rows.last?.poster != nil)
+        }
+
         @MainActor @Test func oneWindowClaimsEachRouteWithFallbackForDisconnectedTarget() {
             let coordinator = WidgetRouteCoordinator()
             coordinator.receive(.timeline, target: "target")

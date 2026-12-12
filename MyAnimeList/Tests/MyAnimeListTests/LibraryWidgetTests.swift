@@ -13,6 +13,63 @@ import Testing
 @testable import MyAnimeList
 
 struct LibraryWidgetTests {
+    @Test func backdropReferencesRoundTripAndMissingBackdropsLeavePosterFallbacks() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = WidgetSnapshotFiles(directory: directory)
+        let writer = WidgetSnapshotWriter(files: files)
+        let row = UpNextWidgetRow(
+            episode: .init(entryID: "series:1", seriesID: 1, seasonNumber: 1, episodeNumber: 1),
+            title: "One", episodeTitle: nil, day: .init(), airtime: nil, poster: "poster.jpg", backdrop: "backdrop.jpg"
+        )
+        let watching = ContinueWatchingSnapshot.Row(
+            id: "series:1", title: "One", poster: "poster.jpg", backdrop: "backdrop.jpg"
+        )
+        var shelfPick = pick("series:1", poster: "poster.jpg")
+        shelfPick.backdrop = "backdrop.jpg"
+        shelfPick.synopsis = "A short overview."
+        let snapshots = WidgetSnapshots(
+            upNext: .init(hasTrackedShows: true, rows: [row]),
+            continueWatching: .init(rows: [watching]),
+            shelf: .init(categories: [], pools: [.init(filter: .all, picks: [shelfPick])])
+        )
+        let images = ["poster.jpg": Data([1]), "backdrop.jpg": Data([2])]
+
+        let plan = try writer.plan(snapshots, installedShelfFilters: [.all], availableArtwork: Set(images.keys))
+        #expect(plan.artworkToPrepare == ["poster.jpg": .poster, "backdrop.jpg": .backdrop])
+        try writer.write(plan, images: images)
+        #expect(UpNextWidgetSnapshot.read(from: files)?.rows == [row])
+        #expect(ContinueWatchingSnapshot.read(from: files)?.rows == [watching])
+        #expect(FromYourShelfSnapshot.read(from: files)?.pool(for: .all)?.picks == [shelfPick])
+
+        try FileManager.default.removeItem(at: files.image("backdrop.jpg"))
+        try writer.write(writer.plan(snapshots, installedShelfFilters: [.all]))
+        let fallback = WidgetSnapshots(reading: files)
+        #expect(fallback.imageFilenames == ["poster.jpg"])
+        #expect(fallback.upNext?.rows.first?.backdrop == nil)
+        #expect(fallback.continueWatching?.rows.first?.backdrop == nil)
+        #expect(fallback.shelf?.pool(for: .all)?.picks.first?.backdrop == nil)
+        #expect(fallback.shelf?.pool(for: .all)?.picks.first?.poster == "poster.jpg")
+        #expect(fallback.shelf?.pool(for: .all)?.picks.first?.synopsis == shelfPick.synopsis)
+    }
+
+    @Test func shelfBudgetCoversDistinctPicksBeforeAdmittingAlternatePosters() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let writer = WidgetSnapshotWriter(
+            files: .init(directory: directory), imageBudget: 12, imageCharge: { _ in 6 }
+        )
+        var withBackdrop = pick("one", poster: "one-poster.jpg")
+        withBackdrop.backdrop = "one-backdrop.jpg"
+        let posterOnly = pick("two", poster: "two-poster.jpg")
+        let snapshots = WidgetSnapshots(
+            shelf: .init(categories: [], pools: [.init(filter: .all, picks: [withBackdrop, posterOnly])])
+        )
+        let plan = try writer.plan(
+            snapshots, installedShelfFilters: [.all], availableArtwork: snapshots.imageFilenames
+        )
+        #expect(plan.artworkToPrepare == ["one-backdrop.jpg": .backdrop, "two-poster.jpg": .poster])
+    }
+
     @Test func removingAnUninstalledKindReclaimsBudgetAndKeepsSharedImages() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -504,6 +561,67 @@ struct LibraryWidgetTests {
             #expect(disabledRow.title == enabledRow.title)
             #expect(disabledRow.progress == nil)
             #expect(series.latestEpisodeProgressSummary?.watchedThroughEpisode == 4)
+        }
+
+        @MainActor @Test func publisherPreparesBackdropsForWatchingSpotlightAndEveryShelfPick() async throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let files = WidgetSnapshotFiles(directory: directory)
+            let longSynopsis = String(repeating: "旅", count: 410)
+            let entries = (1...2).map { id in
+                let entry = AnimeEntry(
+                    name: "Show \(id)", overview: "  Original\n synopsis  ",
+                    overviewTranslations: ["ja-JP": "別の紹介", "zh-CN": id == 1 ? "  \(longSynopsis)  " : " \n "],
+                    type: .series, posterPath: "/poster-\(id).jpg",
+                    backdropPath: "/backdrop-\(id).jpg", tmdbID: id
+                )
+                entry.watchStatus = .watching
+                return entry
+            }
+            let (watching, sources) = LibraryWidgetPublisher.continueWatching(from: entries, tracksProgress: false)
+            let lead = try #require(watching.rows.first)
+            let other = try #require(watching.rows.last)
+            let backdrops = try entries.map { try #require($0.backdropImage) }
+            let expected = Dictionary(
+                uniqueKeysWithValues: zip(entries, backdrops).map { entry, source in
+                    (entry.libraryIdentity.rawID, WidgetPosterSize.backdrop.filename(for: source.url))
+                })
+            #expect(lead.backdrop == expected[lead.id])
+            #expect(other.thumbnail != nil)
+            #expect(other.backdrop == nil)
+            #expect(sources.filter { $0.variant == .backdrop }.count == 1)
+
+            let publisher = WidgetPublisher(
+                prepareArtwork: { sources, requested in
+                    #expect(Set(sources.filter { $0.variant == .backdrop }) == Set(backdrops))
+                    #expect(Set(requested.filter { $0.value == .backdrop }.keys) == Set(expected.values))
+                    return .init(images: requested.mapValues { _ in Data([1]) })
+                },
+                reload: { _ in }
+            )
+            await publisher.updateInstallations(
+                .init(kinds: [.continueWatching, .fromYourShelf], shelfFilters: [.all]), files: files
+            )
+            await publisher.publish(
+                .init(continueWatching: watching), sources: sources, files: files,
+                library: .init(
+                    revision: .init(store: ObjectIdentifier(entries[0]), number: 1),
+                    shelf: ShelfWidgetProjection(entries: entries, categories: [], appLocalization: "zh-Hans"),
+                    preparesArtwork: true, onlyIfUnpublished: false
+                )
+            )
+            let published = WidgetSnapshots(reading: files)
+            #expect(published.continueWatching?.rows.first?.backdrop == expected[lead.id])
+            let picks = try #require(published.shelf?.pool(for: .all)?.picks)
+            #expect(picks.count == expected.count)
+            for pick in picks {
+                #expect(pick.backdrop == expected[pick.id])
+            }
+            #expect(
+                picks.first { $0.id == entries[0].libraryIdentity.rawID }?.synopsis
+                    == String(longSynopsis.prefix(399)) + "…")
+            #expect(picks.first { $0.id == entries[1].libraryIdentity.rawID }?.synopsis == "Original synopsis")
+            #expect(expected.values.allSatisfy { FileManager.default.fileExists(atPath: files.image($0).path) })
         }
 
     #endif

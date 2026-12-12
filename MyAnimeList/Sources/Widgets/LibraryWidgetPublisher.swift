@@ -155,14 +155,17 @@
             var sources: Set<TMDbImage> = []
             let rows = watching.prefix(6).enumerated().map { index, entry in
                 let source = entry.posterImage(.posterThumbnail)
+                let backdrop = index == 0 ? entry.backdropImage : nil
                 if let source { sources.insert(source) }
+                if let backdrop { sources.insert(backdrop) }
                 return ContinueWatchingSnapshot.Row(
                     id: entry.libraryIdentity.rawID,
                     title: entry.displayName,
                     seasonNumber: entry.seasonNumber,
                     progress: tracksProgress ? progress(for: entry) : nil,
                     thumbnail: source.map { WidgetPosterSize.thumbnail.filename(for: $0.url) },
-                    poster: index == 0 ? source.map { WidgetPosterSize.poster.filename(for: $0.url) } : nil
+                    poster: index == 0 ? source.map { WidgetPosterSize.poster.filename(for: $0.url) } : nil,
+                    backdrop: backdrop.map { WidgetPosterSize.backdrop.filename(for: $0.url) }
                 )
             }
             return (ContinueWatchingSnapshot(rows: rows), sources)
@@ -216,14 +219,21 @@
             let rank: Data
             let pick: FromYourShelfSnapshot.Pick
             let posterPath: String?
+            let backdropPath: String?
         }
 
         private let categories: [FromYourShelfSnapshot.Category]
         private let ranked: [Candidate]
 
         @MainActor
-        init(entries: [AnimeEntry], categories: [LibraryCategory], releaseTimeZone: TimeZone = .autoupdatingCurrent) {
+        init(
+            entries: [AnimeEntry], categories: [LibraryCategory],
+            releaseTimeZone: TimeZone = .autoupdatingCurrent,
+            appLocalization: String = Bundle.main.preferredLocalizations.first ?? "en"
+        ) {
             let categoryIDs = Set(categories.map(\.id))
+            let languageCode = Locale.Language(identifier: appLocalization).languageCode?.identifier
+            let translationKey = languageCode.flatMap(Language.init(rawValue:))?.rawValueWithRegion ?? appLocalization
             // TMDb decodes date-only metadata at Gregorian midnight in the current time zone.
             var releaseCalendar = Calendar(identifier: .gregorian)
             releaseCalendar.timeZone = releaseTimeZone
@@ -234,10 +244,24 @@
                     id: id, title: entry.displayName, seasonNumber: entry.seasonNumber,
                     status: Self.shelfStatus(entry.watchStatus),
                     favorite: entry.favorite, categoryIDs: categoryIDs.intersection(entry.categoryIDs).sorted(),
-                    releaseYear: entry.onAirDate.map { releaseCalendar.component(.year, from: $0) }
+                    releaseYear: entry.onAirDate.map { releaseCalendar.component(.year, from: $0) },
+                    synopsis: Self.synopsis(from: entry.overviewTranslations[translationKey])
+                        ?? Self.synopsis(from: entry.overview)
                 )
-                return Candidate(rank: Self.rank(id), pick: pick, posterPath: entry.selectedPosterPath)
+                return Candidate(
+                    rank: Self.rank(id), pick: pick, posterPath: entry.selectedPosterPath,
+                    backdropPath: entry.backdropPath
+                )
             }.sorted { $0.rank.lexicographicallyPrecedes($1.rank) }
+        }
+
+        private static func synopsis(from overview: String?) -> String? {
+            guard let text = overview?.split(whereSeparator: \.isWhitespace).joined(separator: " "), !text.isEmpty
+            else { return nil }
+            let limit = 400
+            let prefix = text.prefix(limit)
+            guard prefix.endIndex < text.endIndex else { return text }
+            return prefix.dropLast().trimmingCharacters(in: .whitespaces) + "…"
         }
 
         func snapshot(
@@ -289,6 +313,10 @@
                     if let source = TMDbImage(path: item.posterPath, variant: .posterThumbnail) {
                         if preparesArtwork { sources.insert(source) }
                         pick.poster = WidgetPosterSize.poster.filename(for: source.url)
+                    }
+                    if let source = TMDbImage(path: item.backdropPath, variant: .backdrop) {
+                        if preparesArtwork { sources.insert(source) }
+                        pick.backdrop = WidgetPosterSize.backdrop.filename(for: source.url)
                     }
                     return pick
                 }
