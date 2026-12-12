@@ -6306,6 +6306,22 @@
         }
       }
     },
+    "Every 15 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每15分钟"
+          }
+        }
+      }
+    },
     "Every 3 Hours" : {
       "localizations" : {
         "ja" : {
@@ -6334,6 +6350,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每30分钟"
+          }
+        }
+      }
+    },
+    "Every 5 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每5分钟"
           }
         }
       }
@@ -6752,6 +6784,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收藏"
+          }
+        }
+      }
+    },
+    "Favorites Only" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りのみ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅限收藏"
           }
         }
       }
@@ -13964,6 +14012,22 @@
         }
       }
     },
+    "Show Memories" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "思い出を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示回忆"
+          }
+        }
+      }
+    },
     "Show Poster Progress Bar" : {
       "localizations" : {
         "ja" : {
@@ -14123,22 +14187,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录TMDb"
-          }
-        }
-      }
-    },
-    "Single Pick" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1作品"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "单部作品"
           }
         }
       }

@@ -11,10 +11,11 @@ import WidgetKit
 @main
 struct AniShelfWidgetBundle: WidgetBundle {
     var body: some Widget {
+        FromYourShelfWidget()
+        ThreePicksWidget()
+        WeekAheadWidget()
         UpNextWidget()
         ContinueWatchingWidget()
-        FromYourShelfWidget()
-        WeekAheadWidget()
         OpenTimelineControl()
     }
 }
@@ -112,9 +113,9 @@ struct FromYourShelfWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(
             kind: FromYourShelfSnapshot.kind.rawValue,
-            intent: FromYourShelfConfiguration.self, provider: FromYourShelfProvider()
+            intent: FromYourShelfConfiguration.self, provider: FromYourShelfProvider<FromYourShelfConfiguration>()
         ) { entry in
-            FromYourShelfView(entry: entry)
+            FromYourShelfView(entry: entry, title: "From Your Shelf")
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("From Your Shelf")
@@ -124,72 +125,74 @@ struct FromYourShelfWidget: Widget {
     }
 }
 
-struct FromYourShelfEntry: TimelineEntry {
-    let date: Date
-    let pool: FromYourShelfSnapshot.Pool?
-    var interval = FromYourShelfSnapshot.rotationInterval
-    var layout: ShelfWidgetLayout = .singlePick
-    var presentation: WidgetEntryPresentation = .live
-
-    var pick: FromYourShelfSnapshot.Pick? { pool?.pick(at: date, every: interval) }
-
-    var threePicks: [FromYourShelfSnapshot.Pick]? {
-        layout == .threePicks ? pool?.threePicks(at: date, every: interval) : nil
+struct ThreePicksWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(
+            kind: WidgetSnapshotKind.threePicks.rawValue,
+            intent: ThreePicksConfiguration.self, provider: FromYourShelfProvider<ThreePicksConfiguration>()
+        ) { entry in
+            FromYourShelfView(entry: entry, title: "Three Picks")
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Three Picks")
+        .description("Rediscover three shows or movies from your library.")
+        .supportedFamilies([.systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
-fileprivate struct FromYourShelfProvider: AppIntentTimelineProvider {
+struct FromYourShelfEntry: TimelineEntry {
+    let date: Date
+    let selection: ShelfSelection?
+    var presentation: WidgetEntryPresentation = .live
+}
+
+fileprivate struct FromYourShelfProvider<Intent: ShelfWidgetConfiguration>: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> FromYourShelfEntry {
-        FromYourShelfEntry(date: .now, pool: sample(for: .singlePick), presentation: .placeholder)
+        FromYourShelfEntry(date: .now, selection: sample, presentation: .placeholder)
     }
 
-    func snapshot(for configuration: FromYourShelfConfiguration, in context: Context) async -> FromYourShelfEntry {
-        let snapshot = self.snapshot
-        let layout = context.family == .systemLarge ? configuration.layout : .singlePick
-        let pool =
-            snapshot?.pool(for: configuration.filter)
-            ?? (snapshot == nil && context.isPreview ? sample(for: layout) : nil)
-        return FromYourShelfEntry(
-            date: .now, pool: pool, interval: configuration.rotation.interval, layout: layout,
-            presentation: context.isPreview ? .preview : .live
+    func snapshot(for configuration: Intent, in context: Context) async -> FromYourShelfEntry {
+        let now = Date.now
+        if context.isPreview { return FromYourShelfEntry(date: now, selection: sample, presentation: .preview) }
+        var shelf = shelf(for: configuration)
+        return FromYourShelfEntry(date: now, selection: shelf?.selection(at: now))
+    }
+
+    func timeline(for configuration: Intent, in context: Context) async -> Timeline<FromYourShelfEntry> {
+        let now = Date.now
+        guard var shelf = shelf(for: configuration) else {
+            return Timeline(entries: [FromYourShelfEntry(date: now, selection: nil)], policy: .never)
+        }
+
+        var entries = [FromYourShelfEntry(date: now, selection: shelf.selection(at: now))]
+        guard shelf.rotates else { return Timeline(entries: entries, policy: .never) }
+
+        let horizon = now.addingTimeInterval(86_400)
+        var date = shelf.nextDate(after: now)
+        while date < horizon && entries.count < 24 {
+            entries.append(FromYourShelfEntry(date: date, selection: shelf.selection(at: date)))
+            date = shelf.nextDate(after: date)
+        }
+        return Timeline(entries: entries, policy: .after(date))
+    }
+
+    private func shelf(for configuration: Intent) -> ShelfRotation? {
+        guard let snapshot = WidgetSnapshotFiles.shared.flatMap(FromYourShelfSnapshot.read) else { return nil }
+        return ShelfRotation(
+            picks: snapshot.picks(for: configuration.filter), interval: configuration.rotation.interval,
+            threePicks: Intent.threePicks, showMemories: configuration.showMemories, start: snapshot.rotationStart
         )
     }
 
-    func timeline(for configuration: FromYourShelfConfiguration, in context: Context) async -> Timeline<
-        FromYourShelfEntry
-    > {
-        let now = Date.now
-        let interval = configuration.rotation.interval
-        let pool = snapshot?.pool(for: configuration.filter)
-        let layout = context.family == .systemLarge ? configuration.layout : .singlePick
-        func entry(at date: Date) -> FromYourShelfEntry {
-            FromYourShelfEntry(date: date, pool: pool, interval: interval, layout: layout)
-        }
-        guard let pool, pool.picks.count > 1 else {
-            return Timeline(entries: [entry(at: now)], policy: .never)
-        }
-
-        // Lay out about a day of rotations, then reload at the next one.
-        let index = pool.rotationIndex(at: now, every: interval)
-        let count = max(1, Int(86_400 / interval))
-        let entries = (0..<count).map { offset in
-            entry(at: offset == 0 ? now : pool.rotationDate(at: index + offset, every: interval))
-        }
-        return Timeline(entries: entries, policy: .after(pool.rotationDate(at: index + count, every: interval)))
-    }
-
-    private var snapshot: FromYourShelfSnapshot? {
-        WidgetSnapshotFiles.shared.flatMap(FromYourShelfSnapshot.read)
-    }
-
-    private func sample(for layout: ShelfWidgetLayout) -> FromYourShelfSnapshot.Pool {
-        let scenes = layout == .threePicks ? WidgetSampleArtwork.allCases : [.lighthouse]
+    private var sample: ShelfSelection {
+        let scenes = Intent.threePicks ? WidgetSampleArtwork.allCases : [.lighthouse]
         let picks = scenes.map { artwork in
             FromYourShelfSnapshot.Pick(
                 id: artwork.rawValue, title: artwork.title, status: .watched, favorite: false,
                 categoryIDs: [], poster: artwork.rawValue
             )
         }
-        return .init(filter: .all, picks: picks)
+        return ShelfSelection(picks: picks, memory: nil)
     }
 }

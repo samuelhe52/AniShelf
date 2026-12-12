@@ -9,8 +9,8 @@ import SwiftUI
 import WidgetKit
 
 struct ShelfPicks: View {
-    let entry: FromYourShelfEntry
     let picks: [FromYourShelfSnapshot.Pick]
+    let presentation: WidgetEntryPresentation
     @Environment(\.widgetContentMargins) private var margins
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
@@ -26,7 +26,7 @@ struct ShelfPicks: View {
                 label(for: pick, overArtwork: overlay)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: overlay ? .bottomLeading : .leading)
                     .accessibilityElement(children: .combine)
-                    .widgetRowLink(to: .entry(pick.id), enabled: entry.presentation.isLive)
+                    .widgetRowLink(to: .entry(pick.id), enabled: presentation.isLive)
                     .background {
                         if overlay {
                             GeometryReader { bounds in

@@ -6,7 +6,6 @@
 //
 
 #if os(iOS)
-    import CryptoKit
     import DataProvider
     import OSLog
     import SwiftData
@@ -90,7 +89,9 @@
             guard let installations = try? await currentInstallations(), !Task.isCancelled else {
                 return
             }
-            let libraryKinds = installations.kinds.intersection([.continueWatching, .fromYourShelf])
+            let libraryKinds = Set(installations.kinds.map(\.snapshotKind)).intersection([
+                .continueWatching, .fromYourShelf
+            ])
             installedKinds = libraryKinds
             let files = snapshotFiles()
             await publisher.updateInstallations(installations, files: files)
@@ -216,14 +217,13 @@
 
     struct ShelfWidgetProjection: Sendable {
         private struct Candidate: Sendable {
-            let rank: Data
             let pick: FromYourShelfSnapshot.Pick
             let posterPath: String?
             let backdropPath: String?
         }
 
         private let categories: [FromYourShelfSnapshot.Category]
-        private let ranked: [Candidate]
+        private let candidates: [Candidate]
 
         @MainActor
         init(
@@ -238,21 +238,23 @@
             var releaseCalendar = Calendar(identifier: .gregorian)
             releaseCalendar.timeZone = releaseTimeZone
             self.categories = categories.map { .init(id: $0.id, name: $0.name) }
-            ranked = entries.map { entry in
+            // The extension shuffles indices. Keep the input stable across fetches and saves.
+            candidates = entries.map { entry in
                 let id = entry.libraryIdentity.rawID
+                let memorable = entry.favorite || entry.entryScore?.value == 5
                 let pick = FromYourShelfSnapshot.Pick(
                     id: id, title: entry.displayName, seasonNumber: entry.seasonNumber,
                     status: Self.shelfStatus(entry.watchStatus),
                     favorite: entry.favorite, categoryIDs: categoryIDs.intersection(entry.categoryIDs).sorted(),
                     releaseYear: entry.onAirDate.map { releaseCalendar.component(.year, from: $0) },
                     synopsis: Self.synopsis(from: entry.overviewTranslations[translationKey])
-                        ?? Self.synopsis(from: entry.overview)
+                        ?? Self.synopsis(from: entry.overview),
+                    isMovie: entry.type == .movie,
+                    dateStarted: memorable ? entry.dateStarted : nil,
+                    dateFinished: memorable ? entry.dateFinished : nil
                 )
-                return Candidate(
-                    rank: Self.rank(id), pick: pick, posterPath: entry.selectedPosterPath,
-                    backdropPath: entry.backdropPath
-                )
-            }.sorted { $0.rank.lexicographicallyPrecedes($1.rank) }
+                return Candidate(pick: pick, posterPath: entry.selectedPosterPath, backdropPath: entry.backdropPath)
+            }.sorted { $0.pick.id < $1.pick.id }
         }
 
         private static func synopsis(from overview: String?) -> String? {
@@ -265,72 +267,25 @@
         }
 
         func snapshot(
-            filters: Set<ShelfWidgetFilter>, previous: FromYourShelfSnapshot?, now: Date, preparesArtwork: Bool
+            filters: Set<ShelfWidgetFilter>, rotationStart: Date, preparesArtwork: Bool
         ) -> (FromYourShelfSnapshot, Set<TMDbImage>) {
-            let hour = FromYourShelfSnapshot.rotationHour(at: now)
-            let pageSize = FromYourShelfSnapshot.poolLimit
-            let previousPools = previous?.pools ?? []
-            let ordered = filters.sorted {
-                if $0.categoryID != $1.categoryID { return ($0.categoryID ?? "") < ($1.categoryID ?? "") }
-                return $0.status.rawValue < $1.status.rawValue
-            }
             var sources: Set<TMDbImage> = []
-            let pools = ordered.map { filter in
-                let matches = ranked.filter { filter.includes($0.pick) }
-                let previousPool = previousPools.first { $0.filter == filter }
-                var start = 0
-                var firstHour: Int?
-                var pageStartID: String?
-                if matches.count > pageSize {
-                    // Use the actual last page, even if the app missed several daily rotations.
-                    firstHour = previousPool?.firstHour ?? hour
-                    pageStartID = previousPool?.pageStartID ?? previousPool?.picks.first?.id
-                    if let cursor = pageStartID {
-                        let rank = Self.rank(cursor)
-                        start = matches.firstIndex { !$0.rank.lexicographicallyPrecedes(rank) } ?? 0
-                    }
-                    if preparesArtwork, let previousHour = previousPool?.firstHour, hour - previousHour >= pageSize {
-                        start = (start + pageSize) % matches.count
-                        firstHour = hour
-                        pageStartID = matches[start].pick.id
-                    }
-                    pageStartID = pageStartID ?? matches[start].pick.id
+            let all = filters.contains(.all)
+            let picks = candidates.map { item in
+                var pick = item.pick
+                // Keep metadata for immediate filter edits, but only export art for installed selections.
+                guard all || filters.contains(where: { $0.includes(pick) }) else { return pick }
+                if let source = TMDbImage(path: item.backdropPath, variant: .backdrop) {
+                    if preparesArtwork { sources.insert(source) }
+                    pick.backdrop = WidgetPosterSize.backdrop.filename(for: source.url)
                 }
-                let window = (0..<min(matches.count, pageSize)).map { matches[(start + $0) % matches.count] }
-                let page: [Candidate]
-                if !preparesArtwork, let previousPool, firstHour != nil {
-                    // Keep still-matching titles and refill only seats vacated by library changes.
-                    let matchesByID = Dictionary(uniqueKeysWithValues: matches.map { ($0.pick.id, $0) })
-                    let retained = previousPool.picks.compactMap { matchesByID[$0.id] }
-                    let retainedIDs = Set(retained.map(\.pick.id))
-                    page =
-                        retained + window.filter { !retainedIDs.contains($0.pick.id) }.prefix(pageSize - retained.count)
-                } else {
-                    page = window
+                if let source = TMDbImage(path: item.posterPath, variant: .posterThumbnail) {
+                    if preparesArtwork { sources.insert(source) }
+                    pick.poster = WidgetPosterSize.poster.filename(for: source.url)
                 }
-                let picks = page.map { item in
-                    var pick = item.pick
-                    if let source = TMDbImage(path: item.posterPath, variant: .posterThumbnail) {
-                        if preparesArtwork { sources.insert(source) }
-                        pick.poster = WidgetPosterSize.poster.filename(for: source.url)
-                    }
-                    if let source = TMDbImage(path: item.backdropPath, variant: .backdrop) {
-                        if preparesArtwork { sources.insert(source) }
-                        pick.backdrop = WidgetPosterSize.backdrop.filename(for: source.url)
-                    }
-                    return pick
-                }
-                return FromYourShelfSnapshot.Pool(
-                    filter: filter, picks: picks, firstHour: firstHour, pageStartID: pageStartID,
-                    rolloverRetryStartedAt: firstHour == previousPool?.firstHour
-                        ? previousPool?.rolloverRetryStartedAt : nil
-                )
+                return pick
             }
-            return (FromYourShelfSnapshot(categories: categories, pools: pools), sources)
-        }
-
-        private static func rank(_ id: String) -> Data {
-            Data(SHA256.hash(data: Data(id.utf8)))
+            return (FromYourShelfSnapshot(categories: categories, picks: picks, rotationStart: rotationStart), sources)
         }
 
         private static func shelfStatus(_ status: AnimeEntry.WatchStatus) -> ShelfWidgetStatus {

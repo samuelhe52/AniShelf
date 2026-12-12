@@ -216,7 +216,7 @@ struct UpNextWidgetTests {
         ]
         func publish(_ snapshot: UpNextWidgetSnapshot, images: [String: Data] = [:]) throws -> Bool {
             let plan = try writer.plan(
-                .init(upNext: snapshot), installedShelfFilters: [], availableArtwork: Set(images.keys)
+                .init(upNext: snapshot), availableArtwork: Set(images.keys)
             )
             var changed = false
             try writer.write(plan, images: images) { _ in changed = true }
@@ -373,7 +373,7 @@ struct UpNextWidgetTests {
             let files = WidgetSnapshotFiles(directory: directory)
             let reloads = Mutex<[WidgetSnapshotKind]>([])
             let publisher = WidgetPublisher(
-                prepareArtwork: { _, needed in .init(images: needed.mapValues { _ in Data([1]) }) },
+                prepareArtwork: { _, needed in needed.mapValues { _ in Data([1]) } },
                 reload: { kind in reloads.withLock { $0.append(kind) } }
             )
             let installation = WidgetInstallations(kinds: [.weekAhead])

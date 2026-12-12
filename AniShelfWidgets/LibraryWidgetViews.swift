@@ -283,22 +283,24 @@ fileprivate struct WatchingProgress: View {
 
 struct FromYourShelfView: View {
     let entry: FromYourShelfEntry
+    let title: LocalizedStringResource
     @Environment(\.widgetContentMargins) private var margins
-    @Environment(\.widgetFamily) private var family
 
     var body: some View {
         Group {
-            if family == .systemLarge, let picks = entry.threePicks {
-                ShelfPicks(entry: entry, picks: picks)
-            } else if let pick = entry.pick {
-                ShelfSpotlight(pick: pick)
-                    .widgetURL(WidgetRoute.entry(pick.id).url)
-                    .privacySensitive()
+            if let selection = entry.selection, let pick = selection.picks.first {
+                if selection.picks.count > 1 {
+                    ShelfPicks(picks: selection.picks, presentation: entry.presentation)
+                } else {
+                    ShelfSpotlight(pick: pick, memory: selection.memory)
+                        .widgetURL(WidgetRoute.entry(pick.id).url)
+                        .privacySensitive()
+                }
             } else {
                 WidgetEmptyState(
-                    title: "From Your Shelf", icon: "books.vertical.fill",
-                    message: entry.pool == nil ? "Shelf unavailable" : "No titles match your filters",
-                    recovery: entry.pool == nil ? "Open AniShelf to update" : "Edit Widget to change filters"
+                    title: title, icon: "books.vertical.fill",
+                    message: entry.selection == nil ? "Shelf unavailable" : "No titles match your filters",
+                    recovery: entry.selection == nil ? "Open AniShelf to update" : "Edit Widget to change filters"
                 )
                 .padding(margins)
                 .widgetURL(WidgetRoute.library.url)
@@ -311,6 +313,7 @@ struct FromYourShelfView: View {
 
 fileprivate struct ShelfSpotlight: View {
     let pick: FromYourShelfSnapshot.Pick
+    let memory: ShelfMemory?
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.widgetContentMargins) private var margins
@@ -323,15 +326,23 @@ fileprivate struct ShelfSpotlight: View {
             let large = family == .systemLarge
             let small = family == .systemSmall
             if (accessible && !large) || (small && !showsContainerBackground && renderingMode != .accented) {
-                ShelfTitle(pick: pick, font: .title2, lines: small ? 3 : 6)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(margins)
+                Group {
+                    if let memory {
+                        ShelfMemoryDetails(pick: pick, memory: memory)
+                    } else {
+                        ShelfTitle(pick: pick, font: .title2, lines: small ? 3 : 6)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(margins)
             } else if small || large {
                 WidgetArtworkBand(
                     filename: pick.backdrop ?? pick.poster, fallbackFilename: pick.poster,
                     flexibleHeight: accessible
                 ) {
-                    if accessible {
+                    if let memory {
+                        ShelfMemoryDetails(pick: pick, memory: memory)
+                    } else if accessible {
                         ShelfLargeAccessibleDetails(pick: pick)
                     } else if large {
                         ShelfLargeDetails(pick: pick)
@@ -340,15 +351,45 @@ fileprivate struct ShelfSpotlight: View {
                     }
                 }
             } else {
-                ShelfMediumArtwork(pick: pick, overlaysTitle: renderingMode == .fullColor && showsContainerBackground)
+                ShelfMediumArtwork(
+                    pick: pick, memory: memory, overlaysTitle: renderingMode == .fullColor && showsContainerBackground
+                )
             }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
+fileprivate struct ShelfMemoryDetails: View {
+    let pick: FromYourShelfSnapshot.Pick
+    let memory: ShelfMemory
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetBandTitleLines) private var bandTitleLines
+
+    var body: some View {
+        let small = family == .systemSmall
+        VStack(alignment: .leading, spacing: small ? 3 : 6) {
+            ShelfTitle(
+                pick: pick, font: small ? .headline : .title2, lines: small ? bandTitleLines : 2, showsSeason: false)
+            anniversary
+                .font((small ? Font.caption : .subheadline).weight(.medium))
+                .lineLimit(small ? 3 : 2)
+                .minimumScaleFactor(0.7)
+                .layoutPriority(1)
+        }
+    }
+
+    private var anniversary: Text {
+        switch memory {
+        case .started(let years): Text("You started this \(years) years ago today")
+        case .finished(let years): Text("You finished this \(years) years ago today")
+        }
+    }
+}
+
 fileprivate struct ShelfMediumArtwork: View {
     let pick: FromYourShelfSnapshot.Pick
+    let memory: ShelfMemory?
     let overlaysTitle: Bool
     @Environment(\.widgetContentMargins) private var margins
 
@@ -370,8 +411,14 @@ fileprivate struct ShelfMediumArtwork: View {
                         startPoint: .bottom, endPoint: .top
                     )
                     .accessibilityHidden(true)
-                    ShelfTitleWithMetadata(pick: pick, font: .title2, lines: 2, overArtwork: true)
-                        .padding(margins)
+                    if let memory {
+                        ShelfMemoryDetails(pick: pick, memory: memory)
+                            .foregroundStyle(.white)
+                            .padding(margins)
+                    } else {
+                        ShelfTitleWithMetadata(pick: pick, font: .title2, lines: 2, overArtwork: true)
+                            .padding(margins)
+                    }
                 }
             } else {
                 HStack(spacing: 0) {
@@ -379,8 +426,14 @@ fileprivate struct ShelfMediumArtwork: View {
                         filename: pick.backdrop ?? pick.poster, width: size.width * 0.40, height: size.height,
                         isHero: true, roundedCorners: .trailing, fallbackFilename: pick.poster
                     )
-                    ShelfTitle(pick: pick, font: .title2, lines: 3)
-                        .padding(margins)
+                    Group {
+                        if let memory {
+                            ShelfMemoryDetails(pick: pick, memory: memory)
+                        } else {
+                            ShelfTitle(pick: pick, font: .title2, lines: 3)
+                        }
+                    }
+                    .padding(margins)
                 }
             }
         }
@@ -447,7 +500,7 @@ extension ShelfWidgetStatus {
         case .watching: "Watching"
         case .watched: "Watched"
         case .dropped: "Dropped"
-        case .all, .favorites: nil
+        case .all: nil
         }
     }
 }

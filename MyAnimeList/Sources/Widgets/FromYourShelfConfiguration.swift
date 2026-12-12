@@ -14,30 +14,46 @@
 
         @Parameter(title: "Category") var category: ShelfWidgetCategory?
         @Parameter(title: "Status", default: .all) var status: ShelfWidgetStatus
+        @Parameter(title: "Entry Type", default: .all) var entryType: ShelfWidgetEntryType
+        @Parameter(title: "Favorites Only", default: false) var favoritesOnly: Bool
         @Parameter(title: "Rotation", default: .hour) var rotation: ShelfWidgetRotation
-        @Parameter(title: "Layout", default: .singlePick) var layout: ShelfWidgetLayout
+        @Parameter(title: "Show Memories", default: true) var showMemories: Bool
+    }
 
-        static var parameterSummary: some ParameterSummary {
-            When(widgetFamily: .equalTo, .systemLarge) {
-                Summary {
-                    \.$category
-                    \.$status
-                    \.$rotation
-                    \.$layout
-                }
-            } otherwise: {
-                Summary {
-                    \.$category
-                    \.$status
-                    \.$rotation
-                }
-            }
-        }
+    struct ThreePicksConfiguration: WidgetConfigurationIntent {
+        static let title: LocalizedStringResource = "Three Picks"
 
+        @Parameter(title: "Category") var category: ShelfWidgetCategory?
+        @Parameter(title: "Status", default: .all) var status: ShelfWidgetStatus
+        @Parameter(title: "Entry Type", default: .all) var entryType: ShelfWidgetEntryType
+        @Parameter(title: "Favorites Only", default: false) var favoritesOnly: Bool
+        @Parameter(title: "Rotation", default: .hour) var rotation: ShelfWidgetRotation
+    }
+
+    protocol ShelfWidgetConfiguration: WidgetConfigurationIntent {
+        static var threePicks: Bool { get }
+        var category: ShelfWidgetCategory? { get }
+        var status: ShelfWidgetStatus { get }
+        var entryType: ShelfWidgetEntryType { get }
+        var favoritesOnly: Bool { get }
+        var rotation: ShelfWidgetRotation { get }
+        var showMemories: Bool { get }
+    }
+
+    extension FromYourShelfConfiguration: ShelfWidgetConfiguration {
+        static let threePicks = false
+    }
+
+    extension ThreePicksConfiguration: ShelfWidgetConfiguration {
+        static let threePicks = true
+        var showMemories: Bool { false }
+    }
+
+    extension ShelfWidgetConfiguration {
         var filter: ShelfWidgetFilter {
             ShelfWidgetFilter(
                 categoryID: category?.id == ShelfWidgetCategory.allID ? nil : category?.id,
-                status: status
+                status: status, entryType: entryType, favoritesOnly: favoritesOnly
             )
         }
     }
@@ -49,23 +65,22 @@
             .planToWatch: "Plan to Watch",
             .watching: "Watching",
             .watched: "Watched",
-            .dropped: "Dropped",
-            .favorites: "Favorites"
+            .dropped: "Dropped"
         ]
     }
 
-    enum ShelfWidgetLayout: String, AppEnum {
-        case singlePick
-        case threePicks
-
-        static let typeDisplayRepresentation: TypeDisplayRepresentation = "Layout"
+    extension ShelfWidgetEntryType: AppEnum {
+        static let typeDisplayRepresentation: TypeDisplayRepresentation = "Entry Type"
         static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-            .singlePick: "Single Pick",
-            .threePicks: "Three Picks"
+            .all: "All",
+            .movies: "Movies",
+            .series: "Series"
         ]
     }
 
     enum ShelfWidgetRotation: String, AppEnum {
+        case fiveMinutes
+        case fifteenMinutes
         case halfHour
         case hour
         case threeHours
@@ -75,6 +90,8 @@
 
         static let typeDisplayRepresentation: TypeDisplayRepresentation = "Rotation"
         static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
+            .fiveMinutes: "Every 5 Minutes",
+            .fifteenMinutes: "Every 15 Minutes",
             .halfHour: "Every 30 Minutes",
             .hour: "Every Hour",
             .threeHours: "Every 3 Hours",
@@ -85,6 +102,8 @@
 
         var interval: TimeInterval {
             switch self {
+            case .fiveMinutes: 300
+            case .fifteenMinutes: 900
             case .halfHour: 1_800
             case .hour: 3_600
             case .threeHours: 10_800

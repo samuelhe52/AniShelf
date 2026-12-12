@@ -117,6 +117,22 @@
         }
       }
     },
+    "All" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
+          }
+        }
+      }
+    },
     "All Categories" : {
       "localizations" : {
         "ja" : {
@@ -213,22 +229,6 @@
         }
       }
     },
-    "Edit Widget to change filters" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「ウィジェットを編集」で条件を変更"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在「编辑小组件」中更改筛选条件"
-          }
-        }
-      }
-    },
     "EP %lld" : {
       "localizations" : {
         "ja" : {
@@ -257,6 +257,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第%1$lld集／共%2$lld集"
+          }
+        }
+      }
+    },
+    "Edit Widget to change filters" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ウィジェットを編集」で条件を変更"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「编辑小组件」中更改筛选条件"
+          }
+        }
+      }
+    },
+    "Entry Type" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "項目タイプ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动画类型"
           }
         }
       }
@@ -325,6 +357,22 @@
         }
       }
     },
+    "Every 15 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每15分钟"
+          }
+        }
+      }
+    },
     "Every 3 Hours" : {
       "localizations" : {
         "ja" : {
@@ -353,6 +401,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每30分钟"
+          }
+        }
+      }
+    },
+    "Every 5 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每5分钟"
           }
         }
       }
@@ -405,18 +469,18 @@
         }
       }
     },
-    "Favorites" : {
+    "Favorites Only" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "お気に入り"
+            "value" : "お気に入りのみ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收藏"
+            "value" : "仅限收藏"
           }
         }
       }
@@ -437,22 +501,6 @@
         }
       }
     },
-    "Layout" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レイアウト"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "布局"
-          }
-        }
-      }
-    },
     "Library unavailable" : {
       "localizations" : {
         "ja" : {
@@ -465,6 +513,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "资料库不可用"
+          }
+        }
+      }
+    },
+    "Movies" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映画"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电影"
           }
         }
       }
@@ -763,6 +827,22 @@
         }
       }
     },
+    "Rediscover three shows or movies from your library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリから3作品をランダムに表示します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从收藏库中随机挑选三部作品。"
+          }
+        }
+      }
+    },
     "Rotation" : {
       "localizations" : {
         "ja" : {
@@ -923,6 +1003,22 @@
         }
       }
     },
+    "Series" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シリーズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "动画系列"
+          }
+        }
+      }
+    },
     "Set a show to Watching." : {
       "localizations" : {
         "ja" : {
@@ -955,18 +1051,18 @@
         }
       }
     },
-    "Single Pick" : {
+    "Show Memories" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1作品"
+            "value" : "思い出を表示"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "单部作品"
+            "value" : "显示回忆"
           }
         }
       }
@@ -1256,6 +1352,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未来7天"
+          }
+        }
+      }
+    },
+    "You finished this %lld years ago today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You finished this %lld year ago today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You finished this %lld years ago today"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前の今日、見終えました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前的今天，你看完了这部作品"
+          }
+        }
+      }
+    },
+    "You started this %lld years ago today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You started this %lld year ago today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You started this %lld years ago today"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前の今日、見始めました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年前的今天，你开始看这部作品"
           }
         }
       }

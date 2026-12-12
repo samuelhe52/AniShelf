@@ -12,9 +12,15 @@ enum WidgetSnapshotKind: String, CaseIterable {
     case weekAhead = "WeekAhead"
     case continueWatching = "ContinueWatching"
     case fromYourShelf = "FromYourShelf"
+    case threePicks = "ThreePicks"
 
-    /// Week Ahead is a second reader of the Up Next snapshot, not another file.
-    var snapshotKind: Self { self == .weekAhead ? .upNext : self }
+    var snapshotKind: Self {
+        switch self {
+        case .weekAhead: .upNext
+        case .threePicks: .fromYourShelf
+        default: self
+        }
+    }
 }
 
 struct WidgetSnapshotFiles: Sendable {
