@@ -248,6 +248,20 @@
             }
         }
 
+        // Vision waits synchronously for work it dispatches. Concurrent schedule and shelf
+        // exports can otherwise block every cooperative worker before Vision gets a turn.
+        private static let encodingQueue = DispatchQueue(label: "WidgetPublisher.encode", qos: .utility)
+
+        private static func encode(_ image: CGImage, for url: URL, sizes: [WidgetPosterSize]) async -> [String: Data] {
+            await withCheckedContinuation { continuation in
+                encodingQueue.async {
+                    var images: [String: Data] = [:]
+                    for size in sizes { images[size.filename(for: url)] = size.encode(image) }
+                    continuation.resume(returning: images)
+                }
+            }
+        }
+
         private static func prepareImages(
             _ sources: Set<TMDbImage>, _ needed: [String: WidgetPosterSize]
         ) async -> [String: Data] {
@@ -264,9 +278,7 @@
                                 with: source.url, options: [.processor(source.processor), .scaleFactor(1)]
                             )
                             guard !Task.isCancelled, let image = result.image.cgImage else { return .init() }
-                            var images: [String: Data] = [:]
-                            for size in sizes { images[size.filename(for: source.url)] = size.encode(image) }
-                            return images
+                            return await encode(image, for: source.url, sizes: sizes)
                         } catch {
                             return .init()
                         }
