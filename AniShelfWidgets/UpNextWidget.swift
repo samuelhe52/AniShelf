@@ -20,6 +20,7 @@ struct UpNextWidget: Widget {
             .systemSmall, .systemMedium, .systemLarge,
             .accessoryRectangular, .accessoryInline, .accessoryCircular
         ])
+        .contentMarginsDisabled()
     }
 }
 

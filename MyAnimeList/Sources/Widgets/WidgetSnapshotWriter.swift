@@ -86,17 +86,21 @@ struct WidgetSnapshotWriter {
             with next: FromYourShelfSnapshot, images: [String: Data], permanentlyUnavailable: Set<String>
         ) -> Set<ShelfWidgetFilter> {
             rollovers.filter { filter in
-                let admitted = snapshots.shelf?.pools.first { $0.filter == filter }?.picks.compactMap(\.poster) ?? []
-                if admitted.contains(where: {
-                    artworkToPrepare[$0] != nil && images[$0] == nil && !permanentlyUnavailable.contains($0)
+                let admitted = snapshots.shelf?.pools.first { $0.filter == filter }?.picks ?? []
+                if admitted.contains(where: { pick in
+                    let filenames = pick.artworkFilenames
+                    return filenames.allSatisfy { artworkToPrepare[$0] != nil && images[$0] == nil }
+                        && filenames.contains { !permanentlyUnavailable.contains($0) }
                 }) {
                     return true
                 }
                 // A tight budget may admit no replacement artwork. Keep an illustrated page
-                // if the proposed page has posters that could be prepared on a later publish.
-                return admitted.isEmpty
-                    && (current?.pools.first { $0.filter == filter }?.picks.contains { $0.poster != nil } == true)
-                    && (next.pools.first { $0.filter == filter }?.picks.compactMap(\.poster).contains {
+                // if the proposed page has artwork that could be prepared on a later publish.
+                return admitted.allSatisfy { $0.artworkFilenames.isEmpty }
+                    && (current?.pools.first { $0.filter == filter }?.picks.contains {
+                        !$0.artworkFilenames.isEmpty
+                    } == true)
+                    && (next.pools.first { $0.filter == filter }?.picks.flatMap(\.artworkFilenames).contains {
                         !permanentlyUnavailable.contains($0)
                     } == true)
             }
@@ -127,8 +131,15 @@ struct WidgetSnapshotWriter {
             return filename
         }
 
-        snapshots.upNext?.mapImages { admit($0, size: $1, within: &remaining, charged: &admitted) }
-        snapshots.continueWatching?.mapImages { admit($0, size: $1, within: &remaining, charged: &admitted) }
+        // Admit the thumbnails and poster fallbacks before optional landscape artwork.
+        for backdrops in [false, true] {
+            func admitPriority(_ filename: String?, size: WidgetPosterSize) -> String? {
+                guard (size == .backdrop) == backdrops else { return filename }
+                return admit(filename, size: size, within: &remaining, charged: &admitted)
+            }
+            snapshots.upNext?.mapImages(admitPriority)
+            snapshots.continueWatching?.mapImages(admitPriority)
+        }
 
         if let shelf = snapshots.shelf {
             let poolCount = installedShelfFilters.count
@@ -139,18 +150,28 @@ struct WidgetSnapshotWriter {
                 var budget = share
                 var charged = Set<String>()
                 for index in pool.picks.indices {
+                    pool.picks[index].backdrop = admit(
+                        pool.picks[index].backdrop, size: .backdrop, within: &budget, charged: &charged
+                    )
+                    if pool.picks[index].backdrop == nil {
+                        pool.picks[index].poster = admit(
+                            pool.picks[index].poster, size: .poster, within: &budget, charged: &charged
+                        )
+                    }
+                }
+                // Spend the rest of this pool's share on poster alternatives.
+                for index in pool.picks.indices where pool.picks[index].backdrop != nil {
                     pool.picks[index].poster = admit(
-                        pool.picks[index].poster, size: .poster, within: &budget, charged: &charged)
+                        pool.picks[index].poster, size: .poster, within: &budget, charged: &charged
+                    )
                 }
                 admitted.formUnion(charged)
                 return pool
             }
             // A fallback pool can reuse admitted images without taking a share from installed filters.
             for index in pools.indices where !installedShelfFilters.contains(pools[index].filter) {
-                for pick in pools[index].picks.indices {
-                    if let filename = pools[index].picks[pick].poster, !admitted.contains(filename) {
-                        pools[index].picks[pick].poster = nil
-                    }
+                pools[index].mapImages { filename, _ in
+                    filename.flatMap { admitted.contains($0) ? $0 : nil }
                 }
             }
             snapshots.shelf = FromYourShelfSnapshot(categories: shelf.categories, pools: pools)

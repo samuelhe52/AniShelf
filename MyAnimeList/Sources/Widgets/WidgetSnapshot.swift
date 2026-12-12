@@ -36,11 +36,12 @@ struct WidgetSnapshotFiles: Sendable {
 enum WidgetPosterSize: Int, CaseIterable, Sendable {
     case thumbnail = 240
     case poster = 540
+    case backdrop = 960
 
     var byteLimit: Int {
         switch self {
         case .thumbnail: 24_000
-        case .poster: 72_000
+        case .poster, .backdrop: 72_000
         }
     }
 }
@@ -95,6 +96,9 @@ struct UpNextWidgetSnapshot: WidgetSnapshot {
             rows[index].thumbnail = try transform(rows[index].thumbnail, .thumbnail)
             rows[index].poster = try transform(rows[index].poster, .poster)
         }
+        for index in rows.indices {
+            rows[index].backdrop = try transform(rows[index].backdrop, .backdrop)
+        }
     }
 
     func upcoming(at date: Date, calendar: Calendar) -> [UpNextWidgetRow] {
@@ -147,6 +151,7 @@ struct UpNextWidgetRow: Codable, Sendable, Equatable, Identifiable {
     let airtime: Date?
     var thumbnail: String?
     var poster: String?
+    var backdrop: String?
 
     var id: WidgetRoute.Episode { episode }
 

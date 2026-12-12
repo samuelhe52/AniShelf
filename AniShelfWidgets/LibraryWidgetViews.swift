@@ -12,6 +12,9 @@ struct ContinueWatchingView: View {
     let entry: ContinueWatchingEntry
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.widgetContentMargins) private var margins
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
 
     private let heading: LocalizedStringResource = "Continue Watching"
     private let icon = "play.circle.fill"
@@ -26,17 +29,28 @@ struct ContinueWatchingView: View {
                         row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
                         accessory: true
                     )
+                    .padding(margins)
                     .widgetURL(WidgetRoute.entry(first.id).url)
                 case .systemSmall:
-                    VStack(alignment: .leading, spacing: 7) {
-                        if !textSize.isAccessibilitySize {
-                            WidgetHeading(title: heading, icon: icon)
+                    let spotlight = WatchingSpotlight(
+                        row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
+                        accessory: false, separatesSeason: textSize.isAccessibilitySize
+                    )
+                    Group {
+                        if !textSize.isAccessibilitySize, showsContainerBackground || renderingMode == .accented,
+                            let artwork = first.backdrop ?? first.poster ?? first.thumbnail
+                        {
+                            WidgetArtworkBand(filename: artwork, fallbackFilename: first.poster ?? first.thumbnail) {
+                                WatchingSpotlight(
+                                    row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
+                                    accessory: false, titleLines: nil
+                                )
+                            }
+                        } else {
+                            spotlight
+                                .frame(maxHeight: .infinity, alignment: .center)
+                                .padding(margins)
                         }
-                        WatchingSpotlight(
-                            row: first, behind: entry.behindCount(for: first), presentation: entry.presentation,
-                            accessory: false, separatesSeason: textSize.isAccessibilitySize
-                        )
-                        .frame(maxHeight: .infinity, alignment: .center)
                     }
                     .widgetURL(WidgetRoute.entry(first.id).url)
                 default:
@@ -46,22 +60,24 @@ struct ContinueWatchingView: View {
                             rows.count,
                             textSize.isAccessibilitySize ? (large ? 3 : 2) : ContinueWatchingEntry.rowLimit(for: family)
                         )
-                    VStack(alignment: .leading, spacing: large ? 10 : 5) {
+                    VStack(alignment: .leading, spacing: large ? 12 : 10) {
                         if !textSize.isAccessibilitySize || large {
                             WidgetHeading(title: heading, icon: icon)
                         }
                         ViewThatFits(in: .vertical) {
                             ForEach((1...limit).reversed(), id: \.self) { count in
                                 WatchingList(rows: rows.prefix(count), entry: entry, large: large)
-                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
+                        .frame(maxHeight: .infinity, alignment: .top)
                     }
+                    .padding(margins.forList(in: family))
                 }
             } else if family == .accessoryRectangular {
                 Text(entry.snapshot == nil ? "Open AniShelf" : "No shows in progress")
                     .font(.headline)
                     .minimumScaleFactor(0.7)
+                    .padding(margins)
                     .widgetURL(WidgetRoute.library.url)
             } else {
                 WidgetEmptyState(
@@ -69,6 +85,7 @@ struct ContinueWatchingView: View {
                     message: entry.snapshot == nil ? "Library unavailable" : "No shows in progress",
                     recovery: entry.snapshot == nil ? "Open AniShelf to load your library." : "Set a show to Watching."
                 )
+                .padding(margins)
                 .widgetURL(WidgetRoute.library.url)
             }
         }
@@ -90,25 +107,23 @@ fileprivate struct WatchingSpotlight: View {
     let accessory: Bool
     var linksToEntry = false
     var separatesSeason = false
+    /// Nil follows the artwork band's title allowance.
+    var titleLines: Int? = 2
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.widgetBandTitleLines) private var bandTitleLines
 
     var body: some View {
         let accessible = textSize.isAccessibilitySize
-        VStack(alignment: .leading, spacing: accessory ? 2 : 5) {
-            HStack(alignment: .center, spacing: 8) {
-                if !accessory, !accessible, let thumbnail = row.poster ?? row.thumbnail {
-                    WidgetPoster(filename: thumbnail, width: 39, height: 56)
-                }
-                LibraryWidgetTitle(title: row.title, seasonNumber: row.seasonNumber)
-                    .font(accessory ? (accessible ? Font.subheadline : .caption).weight(.semibold) : .headline)
-                    .lineLimit(
-                        accessory ? (accessible ? 1 : 2) : (accessible ? 2 : 3), reservesSpace: accessory && !accessible
-                    )
-                    .minimumScaleFactor(accessible ? 0.75 : 1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .layoutPriority(1)
-            .widgetRowLink(to: .entry(row.id), enabled: linksToEntry && presentation.isLive)
+        let titleLines = self.titleLines ?? bandTitleLines
+        let spacing: CGFloat = accessory ? 2 : (self.titleLines == nil ? 3 : 5)
+        VStack(alignment: .leading, spacing: spacing) {
+            LibraryWidgetTitle(title: row.title, seasonNumber: row.seasonNumber)
+                .font(accessory ? (accessible ? Font.subheadline : .caption).weight(.semibold) : .headline)
+                .lineLimit(accessory && accessible ? 1 : titleLines, reservesSpace: accessory && !accessible)
+                .minimumScaleFactor(accessible || titleLines == 1 ? 0.75 : 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
+                .widgetRowLink(to: .entry(row.id), enabled: linksToEntry && presentation.isLive)
             if let progress = row.progress {
                 WatchingProgress(progress: progress, behind: behind, separatesSeason: separatesSeason)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,7 +141,7 @@ fileprivate struct WatchingList: View {
 
     var body: some View {
         let accessible = textSize.isAccessibilitySize
-        VStack(alignment: .leading, spacing: large ? 6 : 3) {
+        WidgetRowStack(spacing: large ? 6 : 2) {
             ForEach(rows) { row in
                 if accessible {
                     WatchingSpotlight(
@@ -136,8 +151,8 @@ fileprivate struct WatchingList: View {
                 } else {
                     HStack(spacing: 9) {
                         let height: CGFloat = large ? 42 : 32
-                        WidgetPoster(filename: row.thumbnail, width: height * 2 / 3, height: height)
-                        VStack(alignment: .leading, spacing: 2) {
+                        WidgetArtwork(filename: row.thumbnail, width: height * 2 / 3, height: height)
+                        VStack(alignment: .leading, spacing: large ? 2 : 0) {
                             LibraryWidgetTitle(title: row.title, seasonNumber: row.seasonNumber)
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
@@ -208,36 +223,21 @@ fileprivate struct WatchingProgress: View {
 
 struct FromYourShelfView: View {
     let entry: FromYourShelfEntry
-    @Environment(\.widgetFamily) private var family
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    private let heading: LocalizedStringResource = "From Your Shelf"
-    private let icon = "books.vertical.fill"
+    @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
         Group {
             if let pick = entry.pick {
-                if textSize.isAccessibilitySize, family != .systemLarge {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if family != .systemSmall {
-                            WidgetHeading(title: heading, icon: icon)
-                        }
-                        ShelfTitle(pick: pick, font: .title2, lines: family == .systemSmall ? 3 : 6)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                ShelfSpotlight(pick: pick)
                     .widgetURL(WidgetRoute.entry(pick.id).url)
                     .privacySensitive()
-                } else {
-                    ShelfSpotlight(pick: pick, heading: heading, icon: icon)
-                        .widgetURL(WidgetRoute.entry(pick.id).url)
-                        .privacySensitive()
-                }
             } else {
                 WidgetEmptyState(
-                    title: heading, icon: icon,
+                    title: "From Your Shelf", icon: "books.vertical.fill",
                     message: entry.pool == nil ? "Shelf unavailable" : "No titles match your filters",
                     recovery: entry.pool == nil ? "Open AniShelf to update" : "Edit Widget to change filters"
                 )
+                .padding(margins)
                 .widgetURL(WidgetRoute.library.url)
             }
         }
@@ -248,106 +248,198 @@ struct FromYourShelfView: View {
 
 fileprivate struct ShelfSpotlight: View {
     let pick: FromYourShelfSnapshot.Pick
-    let heading: LocalizedStringResource
-    let icon: String
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .subheadline) private var smallTitleHeight = 38.0
-    @ScaledMetric(relativeTo: .caption) private var seasonHeight = 17.0
+    @Environment(\.widgetContentMargins) private var margins
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
 
     var body: some View {
-        GeometryReader { geometry in
-            if textSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 8) {
-                    ViewThatFits(in: .vertical) {
-                        ForEach((1...5).reversed(), id: \.self) { lines in
-                            VStack(alignment: .leading, spacing: 8) {
-                                WidgetHeading(title: heading, icon: icon)
-                                ShelfTitle(pick: pick, font: .title2, lines: lines)
-                                ShelfDetails(pick: pick, inline: true)
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            ShelfTitle(pick: pick, font: .headline, lines: 2)
-                                .layoutPriority(1)
-                            ShelfDetails(pick: pick, inline: true)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+        Group {
+            let accessible = textSize.isAccessibilitySize
+            let large = family == .systemLarge
+            let small = family == .systemSmall
+            if (accessible && !large) || (small && !showsContainerBackground && renderingMode != .accented) {
+                ShelfTitle(pick: pick, font: .title2, lines: small ? 3 : 6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(margins)
+            } else if small || large {
+                WidgetArtworkBand(
+                    filename: pick.backdrop ?? pick.poster, fallbackFilename: pick.poster,
+                    flexibleHeight: accessible
+                ) {
+                    if accessible {
+                        ShelfLargeAccessibleDetails(pick: pick)
+                    } else if large {
+                        ShelfLargeDetails(pick: pick)
+                    } else {
+                        ShelfTitleWithMetadata(pick: pick, font: .headline, lines: nil, prefersSeason: true)
                     }
-                    .layoutPriority(1)
-                    ShelfArtwork(poster: pick.poster)
-                        .frame(minHeight: geometry.size.height / 3)
-                }
-            } else if family == .systemSmall {
-                VStack(alignment: .leading, spacing: 5) {
-                    WidgetHeading(title: heading, icon: icon)
-                    ShelfArtwork(poster: pick.poster)
-                    ShelfTitle(pick: pick, font: .subheadline, lines: 2)
-                        .frame(
-                            height: smallTitleHeight + (pick.seasonNumber == nil ? 0 : seasonHeight),
-                            alignment: .topLeading)
                 }
             } else {
-                let large = family == .systemLarge
-                let width = min(
-                    geometry.size.height * (large ? 2 / 3 : 0.91),
-                    geometry.size.width * (large ? 0.54 : 0.40)
-                )
-                let spacing: CGFloat = large ? 14 : 12
-                HStack(alignment: .top, spacing: spacing) {
-                    WidgetPoster(filename: pick.poster, width: width, height: geometry.size.height, isHero: true)
-                    VStack(alignment: .leading, spacing: large ? 12 : 7) {
-                        WidgetHeading(title: heading, icon: icon)
-                        ShelfTitle(pick: pick, font: .title2, lines: large ? 7 : 3)
-                            .frame(maxHeight: large ? nil : .infinity, alignment: .leading)
-                        if large {
-                            ShelfDetails(pick: pick)
-                        }
-                    }
-                    .frame(width: max(0, geometry.size.width - width - spacing), alignment: .leading)
-                }
+                ShelfMediumArtwork(pick: pick, overlaysTitle: renderingMode == .fullColor && showsContainerBackground)
             }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-fileprivate struct ShelfDetails: View {
+fileprivate struct ShelfMediumArtwork: View {
     let pick: FromYourShelfSnapshot.Pick
-    var inline = false
+    let overlaysTitle: Bool
+    @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
-        let layout =
-            inline
-            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
-        layout {
-            switch pick.status {
-            case .planToWatch: Text("Plan to Watch")
-            case .watching: Text("Watching")
-            case .watched: Text("Watched")
-            case .dropped: Text("Dropped")
-            case .all, .favorites: EmptyView()
-            }
-            if let year = pick.releaseYear {
-                Text(year, format: .number.grouping(.never))
+        GeometryReader { geometry in
+            let size = geometry.size
+            if overlaysTitle, let filename = pick.backdrop ?? pick.poster {
+                ZStack(alignment: .bottomLeading) {
+                    WidgetArtwork(
+                        filename: filename, width: size.width, height: size.height, isHero: true,
+                        roundedCorners: .none, fallbackFilename: pick.poster
+                    )
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black.opacity(0.88), location: 0),
+                            .init(color: .black.opacity(0.66), location: 0.35),
+                            .init(color: .clear, location: 0.80)
+                        ],
+                        startPoint: .bottom, endPoint: .top
+                    )
+                    .accessibilityHidden(true)
+                    ShelfTitleWithMetadata(pick: pick, font: .title2, lines: 2, overArtwork: true)
+                        .padding(margins)
+                }
+            } else {
+                HStack(spacing: 0) {
+                    WidgetArtwork(
+                        filename: pick.backdrop ?? pick.poster, width: size.width * 0.40, height: size.height,
+                        isHero: true, roundedCorners: .trailing, fallbackFilename: pick.poster
+                    )
+                    ShelfTitle(pick: pick, font: .title2, lines: 3)
+                        .padding(margins)
+                }
             }
         }
-        .font(.caption)
-        .widgetSecondaryText()
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
     }
 }
 
-fileprivate struct ShelfArtwork: View {
-    let poster: String?
+fileprivate struct ShelfTitleWithMetadata: View {
+    let pick: FromYourShelfSnapshot.Pick
+    let font: Font
+    /// Nil follows the artwork band's title allowance.
+    let lines: Int?
+    var prefersSeason = false
+    var overArtwork = false
+    @Environment(\.widgetBandTitleLines) private var bandTitleLines
 
     var body: some View {
-        GeometryReader { art in
-            if art.size.height > 0 {
-                WidgetPoster(filename: poster, width: art.size.width, height: art.size.height, isHero: true)
+        VStack(alignment: .leading, spacing: 3) {
+            ShelfTitle(pick: pick, font: font, lines: lines ?? bandTitleLines, showsSeason: false)
+                .foregroundStyle(overArtwork ? Color.white : .primary)
+            ShelfMetadata(pick: pick, prefersSeason: prefersSeason, overArtwork: overArtwork)
+        }
+    }
+}
+
+fileprivate struct ShelfMetadata: View {
+    let pick: FromYourShelfSnapshot.Pick
+    var prefersSeason = false
+    var overArtwork = false
+
+    var body: some View {
+        if let label {
+            Group {
+                if overArtwork {
+                    label.foregroundStyle(.white.opacity(0.86))
+                } else {
+                    label.widgetSecondaryText()
+                }
+            }
+            .font(.caption)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+        }
+    }
+
+    private var label: Text? {
+        if prefersSeason, let season = pick.seasonNumber {
+            return Text("Season \(season)")
+        }
+        let status = pick.status.widgetLabel.map { Text($0) }
+        let year = pick.releaseYear.map { Text($0, format: .number.grouping(.never)) }
+        return switch (status, year) {
+        case (let status?, let year?): Text("\(status) · \(year)")
+        case (let status?, nil): status
+        case (nil, let year?): year
+        case (nil, nil): nil
+        }
+    }
+}
+
+extension ShelfWidgetStatus {
+    fileprivate var widgetLabel: LocalizedStringResource? {
+        switch self {
+        case .planToWatch: "Plan to Watch"
+        case .watching: "Watching"
+        case .watched: "Watched"
+        case .dropped: "Dropped"
+        case .all, .favorites: nil
+        }
+    }
+}
+
+fileprivate struct ShelfLargeDetails: View {
+    let pick: FromYourShelfSnapshot.Pick
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ShelfTitleWithMetadata(pick: pick, font: .headline, lines: 2)
+                .layoutPriority(1)
+            if let synopsis = pick.synopsis {
+                ShelfSynopsis(text: synopsis)
+                    .lineLimit(3)
+            }
+        }
+    }
+}
+
+fileprivate struct ShelfSynopsis: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.footnote)
+            .typesettingLanguage(.explicit(WidgetTypesetting.language))
+            .foregroundStyle(.primary)
+    }
+}
+
+fileprivate struct ShelfLargeAccessibleDetails: View {
+    let pick: FromYourShelfSnapshot.Pick
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            if let synopsis = pick.synopsis {
+                VStack(alignment: .leading, spacing: 8) {
+                    ShelfTitle(pick: pick, font: .title2, lines: 5)
+                    ShelfMetadata(pick: pick)
+                    ShelfSynopsis(text: synopsis)
+                        .lineLimit(2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach((1...5).reversed(), id: \.self) { lines in
+                VStack(alignment: .leading, spacing: 8) {
+                    ShelfTitle(pick: pick, font: .title2, lines: lines)
+                    ShelfMetadata(pick: pick)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                ShelfTitle(pick: pick, font: .headline, lines: 2)
+                    .layoutPriority(1)
+                ShelfMetadata(pick: pick)
             }
         }
     }
@@ -357,6 +449,7 @@ fileprivate struct ShelfTitle: View {
     let pick: FromYourShelfSnapshot.Pick
     let font: Font
     let lines: Int
+    var showsSeason = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -367,7 +460,7 @@ fileprivate struct ShelfTitle: View {
                 .minimumScaleFactor(0.85)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let season = pick.seasonNumber {
+            if showsSeason, let season = pick.seasonNumber {
                 Text("Season \(season)")
                     .font(.caption)
                     .widgetSecondaryText()

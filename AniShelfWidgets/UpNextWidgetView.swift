@@ -12,6 +12,7 @@ struct UpNextWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.widgetContentMargins) private var margins
     let entry: UpNextEntry
 
     var body: some View {
@@ -33,6 +34,7 @@ struct UpNextWidgetView: View {
                 UpNextHomeView(entry: entry, rows: rows)
             }
         }
+        .padding(family == .systemSmall ? EdgeInsets() : margins.forList(in: family))
         .typesettingLanguage(WidgetTypesetting.language)
         .widgetURL(route(to: rows.first).url)
         .redacted(reason: entry.presentation.redaction)
@@ -137,31 +139,30 @@ fileprivate struct UpNextHomeView: View {
     let rows: [UpNextWidgetRow]
     @Environment(\.widgetFamily) private var family
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
         let large = family == .systemLarge
         let accessible = textSize.isAccessibilitySize
-        if let first = rows.first {
-            VStack(alignment: .leading, spacing: large ? 9 : 5) {
+        if let first = rows.first, family == .systemSmall {
+            NextEpisodeSpotlight(row: first, entry: entry)
+                .privacySensitive()
+        } else if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: large ? 12 : 10) {
                 if !accessible || large {
                     WidgetHeading(title: "Up Next", icon: "calendar")
                 }
-                if family == .systemSmall {
-                    NextEpisodeSpotlight(row: first, entry: entry)
-                        .privacySensitive()
-                } else {
-                    GeometryReader { geometry in
-                        let limit = min(rows.count, accessible ? (large ? 3 : 2) : (large ? 6 : 3))
-                        ViewThatFits(in: .vertical) {
-                            ForEach((1...limit).reversed(), id: \.self) { count in
-                                ScheduleList(
-                                    rows: Array(rows.prefix(count)), entry: entry, large: large,
-                                    single: rows.count == 1, width: geometry.size.width
-                                )
-                                .fixedSize(horizontal: false, vertical: true)
-                            }
+                GeometryReader { geometry in
+                    let limit = min(rows.count, accessible ? (large ? 3 : 2) : (large ? 6 : 3))
+                    ViewThatFits(in: .vertical) {
+                        ForEach((1...limit).reversed(), id: \.self) { count in
+                            ScheduleList(
+                                rows: Array(rows.prefix(count)), entry: entry, large: large,
+                                single: rows.count == 1, width: geometry.size.width
+                            )
                         }
                     }
+                    .frame(maxHeight: .infinity, alignment: .top)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -169,6 +170,7 @@ fileprivate struct UpNextHomeView: View {
             WidgetEmptyState(
                 title: "Up Next", icon: "calendar", message: entry.emptyMessage, recovery: entry.emptyRecovery
             )
+            .padding(family == .systemSmall ? margins : EdgeInsets())
         }
     }
 }
@@ -178,43 +180,45 @@ fileprivate struct NextEpisodeSpotlight: View {
     let entry: UpNextEntry
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.showsWidgetContainerBackground) private var showsContainerBackground
-    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.widgetContentMargins) private var margins
 
     var body: some View {
         let standby = !showsContainerBackground && renderingMode != .accented
         let accessible = textSize.isAccessibilitySize
-        ViewThatFits(in: .vertical) {
-            if let time = row.airtime, time.timeIntervalSince(entry.date) <= 86_400 {
-                spotlight(standby: standby, accessible: accessible, titleLines: 3, countdownTo: time)
-                spotlight(standby: standby, accessible: accessible, titleLines: 2, countdownTo: time)
+        let countdown = row.airtime.flatMap { $0.timeIntervalSince(entry.date) <= 86_400 ? $0 : nil }
+        Group {
+            if !standby, !accessible, let artwork = row.backdrop ?? row.poster ?? row.thumbnail {
+                WidgetArtworkBand(filename: artwork, fallbackFilename: row.poster ?? row.thumbnail) {
+                    UpNextBandDetails(row: row, entry: entry)
+                }
+            } else {
+                ViewThatFits(in: .vertical) {
+                    if let countdown {
+                        spotlight(standby: standby, accessible: accessible, titleLines: 3, countdownTo: countdown)
+                        spotlight(standby: standby, accessible: accessible, titleLines: 2, countdownTo: countdown)
+                    }
+                    spotlight(standby: standby, accessible: accessible, titleLines: 3, countdownTo: nil)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(margins)
             }
-            spotlight(standby: standby, accessible: accessible, titleLines: 3, countdownTo: nil)
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func spotlight(standby: Bool, accessible: Bool, titleLines: Int, countdownTo: Date?) -> some View {
+    private func spotlight(
+        standby: Bool, accessible: Bool, titleLines: Int, countdownTo: Date?
+    ) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .center, spacing: 7) {
-                if !standby, !accessible, let artwork = row.poster ?? row.thumbnail {
-                    WidgetPoster(filename: artwork, width: 34, height: 51)
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: row.title)
-                        .font((standby ? Font.title3 : .headline).weight(.semibold))
-                        .lineLimit(titleLines)
-                        .minimumScaleFactor(accessible ? 0.8 : 1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
-                    if let number = row.episode.episodeNumber {
-                        Text("Episode \(number)")
-                            .font(.caption)
-                            .widgetSecondaryText()
-                            .lineLimit(1)
-                            .minimumScaleFactor(accessible ? 0.75 : 1)
-                    }
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: row.title)
+                    .font((standby ? Font.title3 : .headline).weight(.semibold))
+                    .lineLimit(titleLines)
+                    .minimumScaleFactor(accessible ? 0.8 : 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+                episodeLabel
             }
             .frame(maxHeight: .infinity, alignment: .center)
             VStack(alignment: .leading, spacing: 2) {
@@ -224,36 +228,86 @@ fileprivate struct NextEpisodeSpotlight: View {
                     .minimumScaleFactor(accessible ? 0.72 : 0.85)
                     .layoutPriority(1)
                 if let countdownTo {
-                    Text(
-                        .currentDate,
-                        format: .reference(to: countdownTo, allowedFields: [.hour, .minute, .second], maxFieldCount: 1)
-                    )
-                    .font(.caption2)
-                    .widgetSecondaryText()
+                    countdownLabel(to: countdownTo)
                 }
             }
             .lineLimit(1)
         }
+    }
+
+    @ViewBuilder private var episodeLabel: some View {
+        if let number = row.episode.episodeNumber {
+            Text("Episode \(number)")
+                .font(.caption)
+                .widgetSecondaryText()
+                .lineLimit(1)
+                .minimumScaleFactor(textSize.isAccessibilitySize ? 0.75 : 1)
+        }
+    }
+
+    private func countdownLabel(to date: Date) -> some View {
+        Text(
+            .currentDate,
+            format: .reference(to: date, allowedFields: [.hour, .minute, .second], maxFieldCount: 1)
+        )
+        .font(.caption2)
+        .widgetSecondaryText()
+    }
+}
+
+fileprivate struct UpNextBandDetails: View {
+    let row: UpNextWidgetRow
+    let entry: UpNextEntry
+    @Environment(\.widgetBandTitleLines) private var titleLines
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: row.title)
+                .font(.headline.weight(.semibold))
+                .typesettingLanguage(.explicit(WidgetTypesetting.language))
+                .lineLimit(titleLines)
+                .minimumScaleFactor(0.85)
+            WidgetAiringTime(row: row, entry: entry, includesEpisode: true)
+                .font(.caption)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .widgetSecondaryText()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 fileprivate struct WidgetAiringTime: View {
     let row: UpNextWidgetRow
     let entry: UpNextEntry
+    var includesEpisode = false
     @Environment(\.locale) private var locale
 
     var body: some View {
+        if includesEpisode, let number = row.episode.episodeNumber {
+            ViewThatFits(in: .horizontal) {
+                ScalableEpisodeLabel(minimumScale: 0.8) {
+                    Text("Episode \(number) · \(timeLabel)")
+                        .minimumScaleFactor(0.8)
+                }
+                timeLabel
+            }
+        } else {
+            timeLabel
+        }
+    }
+
+    private var timeLabel: Text {
         if let time = row.airtime, entry.calendar.isDate(time, inSameDayAs: entry.date) {
             let clock = time.formatted(.dateTime.hour().minute().locale(locale))
-            if entry.calendar.component(.hour, from: time) >= 18 {
-                Text("Tonight \(clock)")
-            } else {
-                Text("Today \(clock)")
+            guard entry.calendar.component(.hour, from: time) >= 18 else {
+                return Text("Today \(clock)")
             }
+            return Text("Tonight \(clock)")
         } else if let time = row.airtime {
-            Text(time, format: .dateTime.weekday(.abbreviated).hour().minute().locale(locale))
+            return Text(time, format: .dateTime.weekday(.abbreviated).hour().minute().locale(locale))
         } else {
-            Text(entry.displayDay(for: row), format: .dateTime.month(.abbreviated).day().locale(locale))
+            return Text(entry.displayDay(for: row), format: .dateTime.month(.abbreviated).day().locale(locale))
         }
     }
 }
@@ -271,7 +325,7 @@ fileprivate struct ScheduleList: View {
         let days = Dictionary(grouping: rows, by: entry.displayDay)
         let times = rows.map(clock)
         let widestLabels = large ? times : times + days.keys.sorted().map(dayName)
-        VStack(alignment: .leading, spacing: large ? 8 : 4) {
+        WidgetRowStack(spacing: large ? 8 : 4) {
             if large {
                 ForEach(days.keys.sorted(), id: \.self) { day in
                     VStack(alignment: .leading, spacing: 4) {
@@ -373,7 +427,7 @@ fileprivate struct ScheduleRow: View {
             .frame(maxWidth: timeWidthLimit, alignment: .leading)
             .fixedSize(horizontal: true, vertical: false)
             if let posterHeight {
-                WidgetPoster(filename: poster, width: posterHeight * 2 / 3, height: posterHeight)
+                WidgetArtwork(filename: poster, width: posterHeight * 2 / 3, height: posterHeight)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: row.title)

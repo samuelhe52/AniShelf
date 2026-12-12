@@ -14,7 +14,7 @@
     final class UpNextWidgetPublisher {
         static let shared = UpNextWidgetPublisher()
 
-        private struct Projection: Equatable {
+        struct Projection: Equatable {
             let snapshot: UpNextWidgetSnapshot
             let sources: Set<TMDbImage>
         }
@@ -109,17 +109,35 @@
 
         func publish(content: AiringTimelineContent, query: AiringTimelineQuery, library: LibraryStore) {
             guard hasInstalledWidget, let files = WidgetSnapshotFiles.shared else { return }
-            let now = Date.now
-            guard let end = query.calendar.date(byAdding: .day, value: 14, to: query.today) else { return }
+            guard let projection = Self.project(content: content, query: query, entries: library.airingTimelineEntries)
+            else { return }
+            guard projection != pending else { return }
+            task?.cancel()
+            pending = projection
+            task = Task(priority: .utility) {
+                await WidgetPublisher.shared.publish(
+                    .init(upNext: projection.snapshot), sources: projection.sources, files: files
+                )
+                guard !Task.isCancelled else { return }
+                pending = nil
+            }
+        }
 
-            let entries = library.airingTimelineEntries
+        static func project(
+            content: AiringTimelineContent, query: AiringTimelineQuery, entries: [LibraryEntryIdentity: AnimeEntry],
+            now: Date = .now
+        ) -> Projection? {
+            guard let end = query.calendar.date(byAdding: .day, value: 14, to: query.today) else { return nil }
+
             var sources: Set<TMDbImage> = []
             var rows: [UpNextWidgetRow] = []
             for day in content.days where day.date >= query.today && day.date < end {
                 for row in day.rows where !row.kind.isAired(at: now) {
                     guard let entry = entries[row.entryID] else { continue }
-                    let source = TMDbImage(path: entry.selectedPosterPath, variant: .posterThumbnail)
+                    let source = entry.posterImage(.posterThumbnail)
+                    let backdrop = entry.backdropImage
                     if let source { sources.insert(source) }
+                    if let backdrop { sources.insert(backdrop) }
                     rows.append(
                         UpNextWidgetRow(
                             episode: .init(
@@ -131,7 +149,8 @@
                             day: query.calendar.dateComponents([.year, .month, .day], from: row.day),
                             airtime: row.kind.exactTime,
                             thumbnail: source.map { WidgetPosterSize.thumbnail.filename(for: $0.url) },
-                            poster: source.map { WidgetPosterSize.poster.filename(for: $0.url) }
+                            poster: source.map { WidgetPosterSize.poster.filename(for: $0.url) },
+                            backdrop: backdrop.map { WidgetPosterSize.backdrop.filename(for: $0.url) }
                         )
                     )
                     if rows.count == 40 { break }
@@ -139,17 +158,9 @@
                 if rows.count == 40 { break }
             }
 
-            let projection = Projection(
+            return Projection(
                 snapshot: .init(hasTrackedShows: !query.candidates.isEmpty, rows: rows), sources: sources
             )
-            guard projection != pending else { return }
-            task?.cancel()
-            pending = projection
-            task = Task(priority: .utility) {
-                await WidgetPublisher.shared.publish(.init(upNext: projection.snapshot), sources: sources, files: files)
-                guard !Task.isCancelled else { return }
-                pending = nil
-            }
         }
     }
 

@@ -40,6 +40,7 @@ struct ContinueWatchingWidget: Widget {
         .configurationDisplayName("Continue Watching")
         .description("See your progress on the shows you’re watching.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -116,17 +117,19 @@ struct FromYourShelfWidget: Widget {
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("From Your Shelf")
-        .description("Rediscover a show or movie from your library every hour.")
+        .description("Rediscover a show or movie from your library.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
 struct FromYourShelfEntry: TimelineEntry {
     let date: Date
     let pool: FromYourShelfSnapshot.Pool?
+    var interval = FromYourShelfSnapshot.rotationInterval
     var presentation: WidgetEntryPresentation = .live
 
-    var pick: FromYourShelfSnapshot.Pick? { pool?.pick(at: date) }
+    var pick: FromYourShelfSnapshot.Pick? { pool?.pick(at: date, every: interval) }
 }
 
 fileprivate struct FromYourShelfProvider: AppIntentTimelineProvider {
@@ -139,6 +142,7 @@ fileprivate struct FromYourShelfProvider: AppIntentTimelineProvider {
         return FromYourShelfEntry(
             date: .now,
             pool: snapshot?.pool(for: configuration.filter) ?? (snapshot == nil && context.isPreview ? sample : nil),
+            interval: configuration.rotation.interval,
             presentation: context.isPreview ? .preview : .live
         )
     }
@@ -147,20 +151,24 @@ fileprivate struct FromYourShelfProvider: AppIntentTimelineProvider {
         FromYourShelfEntry
     > {
         let now = Date.now
+        let interval = configuration.rotation.interval
         let pool = snapshot?.pool(for: configuration.filter)
-        let current = FromYourShelfEntry(date: now, pool: pool)
+        let current = FromYourShelfEntry(date: now, pool: pool, interval: interval)
         guard let pool, pool.picks.count > 1 else {
             return Timeline(entries: [current], policy: .never)
         }
 
-        let interval = FromYourShelfSnapshot.rotationInterval
-        let hour = floor(now.timeIntervalSince1970 / interval)
-        let upcoming = (1..<24).map { offset in
-            FromYourShelfEntry(date: Date(timeIntervalSince1970: (hour + Double(offset)) * interval), pool: pool)
+        // Lay out about a day of rotations, then reload at the next one.
+        let index = pool.rotationIndex(at: now, every: interval)
+        let count = max(1, Int(86_400 / interval))
+        let upcoming = (1..<count).map { offset in
+            FromYourShelfEntry(
+                date: pool.rotationDate(at: index + offset, every: interval), pool: pool, interval: interval
+            )
         }
         return Timeline(
             entries: [current] + upcoming,
-            policy: .after(Date(timeIntervalSince1970: (hour + 24) * interval))
+            policy: .after(pool.rotationDate(at: index + count, every: interval))
         )
     }
 

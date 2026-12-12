@@ -31,6 +31,7 @@ struct ContinueWatchingSnapshot: WidgetSnapshot {
         var progress: Progress?
         var thumbnail: String?
         var poster: String?
+        var backdrop: String?
     }
 
     struct Progress: Codable, Sendable, Equatable {
@@ -82,6 +83,7 @@ struct ContinueWatchingSnapshot: WidgetSnapshot {
         for index in rows.indices {
             rows[index].thumbnail = try transform(rows[index].thumbnail, .thumbnail)
             rows[index].poster = try transform(rows[index].poster, .poster)
+            rows[index].backdrop = try transform(rows[index].backdrop, .backdrop)
         }
     }
 }
@@ -177,7 +179,13 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
         let favorite: Bool
         let categoryIDs: [String]
         var poster: String?
+        var backdrop: String?
         var releaseYear: Int?
+        var synopsis: String?
+
+        var artworkFilenames: [String] {
+            [poster, backdrop].compactMap { $0 }
+        }
     }
 
     struct Pool: Codable, Sendable, Equatable {
@@ -190,10 +198,21 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
         // Persist the first failed attempt while this page is held, including across app launches.
         var rolloverRetryStartedAt: Date?
 
-        func pick(at date: Date) -> Pick? {
+        /// Rotation counts from the page's first hour, so a new page starts at its first pick.
+        func rotationIndex(at date: Date, every interval: TimeInterval) -> Int {
+            let start = Double(firstHour ?? 0) * FromYourShelfSnapshot.rotationInterval
+            return Int(floor((date.timeIntervalSince1970 - start) / interval))
+        }
+
+        func rotationDate(at index: Int, every interval: TimeInterval) -> Date {
+            let start = Double(firstHour ?? 0) * FromYourShelfSnapshot.rotationInterval
+            return Date(timeIntervalSince1970: start + Double(index) * interval)
+        }
+
+        func pick(at date: Date, every interval: TimeInterval = FromYourShelfSnapshot.rotationInterval) -> Pick? {
             guard !picks.isEmpty else { return nil }
-            let hour = FromYourShelfSnapshot.rotationHour(at: date)
-            return picks[FromYourShelfSnapshot.cyclicIndex(hour - (firstHour ?? 0), count: picks.count)]
+            let index = rotationIndex(at: date, every: interval)
+            return picks[FromYourShelfSnapshot.cyclicIndex(index, count: picks.count)]
         }
     }
 
@@ -220,10 +239,18 @@ struct FromYourShelfSnapshot: WidgetSnapshot {
 
     mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {
         for poolIndex in pools.indices {
-            for pickIndex in pools[poolIndex].picks.indices {
-                pools[poolIndex].picks[pickIndex].poster = try transform(
-                    pools[poolIndex].picks[pickIndex].poster, .poster)
-            }
+            try pools[poolIndex].mapImages(transform)
+        }
+    }
+}
+
+extension FromYourShelfSnapshot.Pool {
+    mutating func mapImages(_ transform: (String?, WidgetPosterSize) throws -> String?) rethrows {
+        for index in picks.indices {
+            picks[index].poster = try transform(picks[index].poster, .poster)
+        }
+        for index in picks.indices {
+            picks[index].backdrop = try transform(picks[index].backdrop, .backdrop)
         }
     }
 }
