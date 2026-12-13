@@ -10,8 +10,12 @@ import WidgetKit
 
 struct UpNextWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetSnapshotKind.upNext.rawValue, provider: UpNextProvider()) { entry in
+        AppIntentConfiguration(
+            kind: WidgetSnapshotKind.upNext.rawValue,
+            intent: WidgetArtworkConfiguration.self, provider: UpNextProvider()
+        ) { entry in
             UpNextWidgetView(entry: entry)
+                .environment(\.widgetFullColorArtwork, entry.fullColorArtwork)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Up Next")
@@ -34,6 +38,7 @@ struct UpNextEntry: TimelineEntry {
     let calendar: Calendar
     var presentation: WidgetEntryPresentation = .live
     var usesCounts = false
+    var fullColorArtwork = false
 
     var weekAhead: [WeekAheadDay] {
         snapshot?.weekAhead?.week(at: date, calendar: calendar) ?? []
@@ -66,7 +71,7 @@ struct UpNextEntry: TimelineEntry {
     }
 }
 
-struct UpNextProvider: TimelineProvider {
+struct UpNextProvider: AppIntentTimelineProvider {
     var weekAhead = false
 
     private var calendar: Calendar {
@@ -93,7 +98,7 @@ struct UpNextProvider: TimelineProvider {
         )
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (UpNextEntry) -> Void) {
+    func snapshot(for configuration: WidgetArtworkConfiguration, in context: Context) async -> UpNextEntry {
         let now = Date.now
         let counts = usesCounts(in: context)
         var snapshot = WidgetSnapshotFiles.shared.flatMap(UpNextWidgetSnapshot.read)
@@ -108,15 +113,13 @@ struct UpNextProvider: TimelineProvider {
                 snapshot = sample(at: now, counts: counts)
             }
         }
-        completion(
-            UpNextEntry(
-                date: now, snapshot: snapshot,
-                calendar: calendar, presentation: context.isPreview ? .preview : .live, usesCounts: counts
-            )
+        return UpNextEntry(
+            date: now, snapshot: snapshot, calendar: calendar, presentation: context.isPreview ? .preview : .live,
+            usesCounts: counts, fullColorArtwork: configuration.fullColorArtwork
         )
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<UpNextEntry>) -> Void) {
+    func timeline(for configuration: WidgetArtworkConfiguration, in context: Context) async -> Timeline<UpNextEntry> {
         let now = Date.now
         let counts = usesCounts(in: context)
         let calendar = self.calendar
@@ -125,10 +128,13 @@ struct UpNextProvider: TimelineProvider {
             counts
             ? snapshot?.weekAhead?.entryDates(from: now, calendar: calendar)
             : snapshot?.entryDates(from: now, calendar: calendar)
+        let fullColorArtwork = configuration.fullColorArtwork
         let entries = (dates ?? [now]).map {
-            UpNextEntry(date: $0, snapshot: snapshot, calendar: calendar, usesCounts: counts)
+            UpNextEntry(
+                date: $0, snapshot: snapshot, calendar: calendar, usesCounts: counts, fullColorArtwork: fullColorArtwork
+            )
         }
-        completion(Timeline(entries: entries, policy: .never))
+        return Timeline(entries: entries, policy: .never)
     }
 
     private func sample(at now: Date, counts: Bool) -> UpNextWidgetSnapshot {

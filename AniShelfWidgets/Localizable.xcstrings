@@ -165,6 +165,22 @@
         }
       }
     },
+    "Always Show in Full Color" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常にフルカラーで表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终全彩显示"
+          }
+        }
+      }
+    },
     "AniShelf Screen" : {
       "localizations" : {
         "ja" : {
@@ -177,6 +193,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AniShelf页面"
+          }
+        }
+      }
+    },
+    "Artwork" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アートワーク"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插图"
           }
         }
       }

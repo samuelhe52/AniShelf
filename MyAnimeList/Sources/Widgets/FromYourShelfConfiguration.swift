@@ -17,6 +17,7 @@ struct FromYourShelfConfiguration: WidgetConfigurationIntent {
     @Parameter(title: "Favorites Only", default: false) var favoritesOnly: Bool
     @Parameter(title: "Rotation", default: .hour) var rotation: ShelfWidgetRotation
     @Parameter(title: "Show Memories", default: true) var showMemories: Bool
+    @Parameter(title: "Always Show in Full Color", default: false) var fullColorArtwork: Bool
 }
 
 struct ThreePicksConfiguration: WidgetConfigurationIntent {
@@ -27,6 +28,7 @@ struct ThreePicksConfiguration: WidgetConfigurationIntent {
     @Parameter(title: "Entry Type", default: .all) var entryType: ShelfWidgetEntryType
     @Parameter(title: "Favorites Only", default: false) var favoritesOnly: Bool
     @Parameter(title: "Rotation", default: .hour) var rotation: ShelfWidgetRotation
+    @Parameter(title: "Always Show in Full Color", default: false) var fullColorArtwork: Bool
 }
 
 protocol ShelfWidgetConfiguration: WidgetConfigurationIntent {
@@ -37,6 +39,7 @@ protocol ShelfWidgetConfiguration: WidgetConfigurationIntent {
     var favoritesOnly: Bool { get }
     var rotation: ShelfWidgetRotation { get }
     var showMemories: Bool { get }
+    var fullColorArtwork: Bool { get }
 }
 
 extension FromYourShelfConfiguration: ShelfWidgetConfiguration {

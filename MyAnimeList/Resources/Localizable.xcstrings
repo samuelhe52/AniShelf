@@ -2056,6 +2056,22 @@
         }
       }
     },
+    "Always Show in Full Color" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常にフルカラーで表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终全彩显示"
+          }
+        }
+      }
+    },
     "Always review the results before creating a category." : {
       "localizations" : {
         "ja" : {
