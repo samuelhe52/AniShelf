@@ -5,8 +5,8 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/11/22.
 //
 
-import SubjectFrame
 import Foundation
+import SubjectFrame
 
 /// All layer frames are y-up. Only the selector's inputs and output are y-down.
 package struct BackdropPlacement {
@@ -53,8 +53,11 @@ package struct BackdropPlacement {
         imageFrame = CGRect(
             x: screen.minX + image.minX, y: screen.maxY - image.maxY, width: image.width, height: image.height)
 
-        // Only pre-analysis snapshots used a conservative box-overlap rule instead of attention.
-        if analysis == nil, subjectAwareText, !subjects.isEmpty, !leftFrame.isEmpty {
+        // Vision can return boxes without a usable grid, just like older snapshots.
+        if subjectAwareText, !subjects.isEmpty, !leftFrame.isEmpty,
+            artwork.attention?.count != ArtworkAnalysis.gridSize * ArtworkAnalysis.gridSize
+                || artwork.attention?.contains(where: { $0 != 0 }) != true
+        {
             let (left, right) = coverage(by: regions)
             side = left >= 0.32 && right <= 0.18 && left - right >= 0.22 ? .right : .left
         }
@@ -77,7 +80,7 @@ package struct BackdropPlacement {
         return (left, right)
     }
 
-    /// Project onto the opening frame only for old snapshots and the demo overlay.
+    /// Project onto the opening frame for the box fallback and demo overlay.
     package var regions: [Region] {
         subjects.compactMap { subject in
             let box = subject.bounds.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))

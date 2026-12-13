@@ -5,10 +5,10 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/11/20.
 //
 
-import SubjectFrame
 import Foundation
 import ImageIO
 import QuartzCore
+import SubjectFrame
 import Testing
 import UniformTypeIdentifiers
 
@@ -125,6 +125,25 @@ struct ScreenSaverKitTests {
         #expect(
             placement([.init(bounds: partialLeft, confidence: 0.95), .init(bounds: partialRight, confidence: 0.95)])
                 == .left)
+    }
+
+    @Test
+    func backdropUsesBoxesOnlyWhenAttentionIsUnavailable() {
+        let screen = CGRect(x: 0, y: 0, width: 1_600, height: 900)
+        let text = CGRect(x: 60, y: 60, width: 400, height: 100)
+        let subject = ArtworkAnalysis.Subject(
+            bounds: CGRect(x: 0.02, y: 0.53, width: 0.28, height: 0.45), confidence: 0.9)
+        func side(_ grid: Data?, enabled: Bool = true) -> BackdropPlacement.Side {
+            BackdropPlacement(
+                analysis: .init(subjects: [subject], attention: grid),
+                imageSize: screen.size, screen: screen, leftFrame: text, subjectAwareText: enabled
+            ).side
+        }
+        #expect(side(nil) == .right)
+        #expect(side(Data([255])) == .right)
+        #expect(side(Data(count: ArtworkAnalysis.gridSize * ArtworkAnalysis.gridSize)) == .right)
+        #expect(side(nil, enabled: false) == .left)
+        #expect(side(Self.attention(x: 0.9, y: 0.9)) == .left)
     }
 
     @Test
