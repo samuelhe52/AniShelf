@@ -6,17 +6,19 @@
 //
 
 #if os(macOS)
+    import SubjectFrame
     import Foundation
-    import ScreenSaverArtworkAnalysis
     import ScreenSaverKit
 
     actor ScreenSaverSnapshotWriter {
         private struct SaliencyCache: Codable {
             let revision: Int
             let modifiedAt: Date
-            let regions: [ScreenSaverManifest.Entry.SalientRegion]
+            let analysis: ArtworkAnalysis
         }
 
+        // Revision 3 adds independent framing profiles. Reuse the HEIC, not the previous analysis.
+        private static let saliencyRevision = 3
         private static let saliencyExtension = "saliency.json"
         private let directory: URL
         private var lastCompletedFiles: Set<String>?
@@ -66,8 +68,8 @@
             }
             try FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
             try encoded.data.write(to: destination, options: .atomic)
-            if let regions = encoded.image.backdropRegions, let modifiedAt = Self.modificationDate(destination) {
-                Self.cacheSaliency(regions, for: destination, modifiedAt: modifiedAt)
+            if let analysis = encoded.image.backdropAnalysis, let modifiedAt = Self.modificationDate(destination) {
+                Self.cacheSaliency(analysis, for: destination, modifiedAt: modifiedAt)
             }
         }
 
@@ -80,30 +82,29 @@
             var result = image
             if Self.isRegularFile(sidecar), let data = try? Data(contentsOf: sidecar),
                 let cached = try? JSONDecoder().decode(SaliencyCache.self, from: data),
-                cached.revision == BackdropSaliency.cacheRevision, cached.modifiedAt == modifiedAt
+                cached.revision == Self.saliencyRevision, cached.modifiedAt == modifiedAt
             {
-                result.backdropRegions = cached.regions
-            } else if let regions = try await ScreenSaverImageExporter.analyzeBackdrop(image, in: directory) {
+                result.backdropAnalysis = cached.analysis
+            } else if let analysis = try await ScreenSaverImageExporter.analyzeBackdrop(image, in: directory) {
                 try validateDirectories()
                 guard let modifiedAt, Self.modificationDate(try imageURL(named: image.filename)) == modifiedAt else {
                     return image
                 }
-                result.backdropRegions = regions
-                Self.cacheSaliency(regions, for: file, modifiedAt: modifiedAt)
+                result.backdropAnalysis = analysis
+                Self.cacheSaliency(analysis, for: file, modifiedAt: modifiedAt)
             }
             return result
         }
 
         private static func cacheSaliency(
-            _ regions: [ScreenSaverManifest.Entry.SalientRegion], for image: URL, modifiedAt: Date
+            _ analysis: ArtworkAnalysis, for image: URL, modifiedAt: Date
         ) {
             let sidecar = image.appendingPathExtension(saliencyExtension)
             let properties = try? sidecar.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
             guard properties?.isSymbolicLink != true,
                 properties?.isRegularFile == true || !FileManager.default.fileExists(atPath: sidecar.path())
             else { return }
-            let cached = SaliencyCache(
-                revision: BackdropSaliency.cacheRevision, modifiedAt: modifiedAt, regions: regions)
+            let cached = SaliencyCache(revision: saliencyRevision, modifiedAt: modifiedAt, analysis: analysis)
             guard let data = try? JSONEncoder().encode(cached) else { return }
             try? data.write(to: sidecar, options: .atomic)
         }
