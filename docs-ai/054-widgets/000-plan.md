@@ -210,3 +210,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-13: retain cached rows and require fresh schedules for widget counts — see [015-schedule-freshness.md](015-schedule-freshness.md)
 - Updated 2026-12-13: extend the five existing widgets to native Mac, replacing the iOS-only target and App Group decision — see [016-native-mac.md](016-native-mac.md)
 - Updated 2026-12-13: replace separate clear and tinted layouts with a fade behind captions — see [017-artwork-fade.md](017-artwork-fade.md)
+- Updated 2026-12-13: separate Mac Debug and installed widget registrations — see [018-mac-debug-registration.md](018-mac-debug-registration.md)

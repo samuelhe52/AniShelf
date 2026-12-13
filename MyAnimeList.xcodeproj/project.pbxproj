@@ -1193,6 +1193,7 @@
 				"REGISTER_APP_GROUPS[sdk=macosx*]" = NO;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.samuelhe.MyAnimeList.Widgets;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = com.samuelhe.MyAnimeList.Widgets.debug;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
