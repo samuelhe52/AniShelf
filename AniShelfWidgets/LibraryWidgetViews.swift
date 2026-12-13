@@ -455,25 +455,28 @@ struct ShelfBackdrop: View {
     let size: CGSize
     let isStrip: Bool
     @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.widgetFullColorArtwork) private var fullColorArtwork
 
     var body: some View {
         let image = WidgetArtwork(
             filename: pick.backdrop ?? pick.poster, width: size.width, height: size.height, isHero: true,
             hasBottomCaption: true, roundedCorners: .none, fallbackFilename: pick.poster
         )
-        if renderingMode == .fullColor {
+        if renderingMode == .fullColor || (renderingMode == .accented && fullColorArtwork) {
             image.overlay {
-                LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(isStrip ? 0.8 : 0.88), location: 0),
-                        .init(color: .black.opacity(isStrip ? 0.6 : 0.66), location: 0.35),
-                        .init(color: .clear, location: 0.8)
-                    ], startPoint: .bottom, endPoint: .top
-                )
-                if isStrip {
+                WidgetArtworkScrim {
                     LinearGradient(
-                        colors: [.black.opacity(0.55), .clear], startPoint: .bottomLeading, endPoint: .trailing
+                        stops: [
+                            .init(color: .black.opacity(isStrip ? 0.8 : 0.88), location: 0),
+                            .init(color: .black.opacity(isStrip ? 0.6 : 0.66), location: 0.35),
+                            .init(color: .clear, location: 0.8)
+                        ], startPoint: .bottom, endPoint: .top
                     )
+                    if isStrip {
+                        LinearGradient(
+                            colors: [.black.opacity(0.55), .clear], startPoint: .bottomLeading, endPoint: .trailing
+                        )
+                    }
                 }
             }
             .accessibilityHidden(true)

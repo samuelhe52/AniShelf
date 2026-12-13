@@ -200,7 +200,26 @@ struct WidgetArtwork: View {
     }
 }
 
-/// WidgetKit can tint a dark scrim white. Fade the artwork into the system material instead.
+/// WidgetKit tints ordinary gradients white. Mask a full-color black pixel instead
+/// of rasterizing another copy of the artwork for each caption.
+struct WidgetArtworkScrim<Shade: View>: View {
+    @ViewBuilder var shade: Shade
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        if renderingMode == .accented {
+            Image(size: CGSize(width: 1, height: 1), opaque: true) { context in
+                context.fill(Path(CGRect(x: 0, y: 0, width: 1, height: 1)), with: .color(.black))
+            }
+            .resizable()
+            .widgetAccentedRenderingMode(.fullColor)
+            .mask { ZStack { shade } }
+        } else {
+            shade
+        }
+    }
+}
+
 struct WidgetArtworkFade: View {
     let textStart: CGFloat
 
@@ -227,6 +246,11 @@ struct WidgetArtworkBand<Details: View>: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFullColorArtwork) private var fullColorArtwork
+
+    private var usesScrim: Bool {
+        renderingMode == .fullColor || (family == .systemSmall && renderingMode == .accented && fullColorArtwork)
+    }
 
     var body: some View {
         GeometryReader { bounds in
@@ -271,17 +295,19 @@ struct WidgetArtworkBand<Details: View>: View {
             roundedCorners: .none,
             fallbackFilename: fallbackFilename
         )
-        if renderingMode == .fullColor {
+        if usesScrim {
             image.overlay {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: max(0, textStart - 0.36)),
-                        .init(color: .black.opacity(0.22), location: max(0, textStart - 0.20)),
-                        .init(color: .black.opacity(0.70), location: textStart),
-                        .init(color: .black.opacity(0.90), location: 1)
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
+                WidgetArtworkScrim {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: max(0, textStart - 0.36)),
+                            .init(color: .black.opacity(0.22), location: max(0, textStart - 0.20)),
+                            .init(color: .black.opacity(0.70), location: textStart),
+                            .init(color: .black.opacity(0.90), location: 1)
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                }
             }
             .accessibilityHidden(true)
         } else {
@@ -298,9 +324,9 @@ struct WidgetArtworkBand<Details: View>: View {
                     bottom: fullBleed ? max(0, margins.bottom - 3) : margins.bottom, trailing: margins.trailing
                 )
             )
-            .environment(\.colorScheme, renderingMode == .fullColor ? .dark : colorScheme)
+            .environment(\.colorScheme, usesScrim ? .dark : colorScheme)
             .environment(\.widgetBandTitleLines, fullBleed ? 2 : 1)
-            .environment(\.widgetHasArtworkScrim, renderingMode == .fullColor)
+            .environment(\.widgetHasArtworkScrim, usesScrim)
     }
 
     /// WidgetKit can't render `backgroundExtensionEffect()`, so this draws the same idea:

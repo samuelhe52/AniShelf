@@ -114,10 +114,9 @@ Slices, each its own PR, merged before the next starts:
 
 ### Rendering
 
-- Keep artwork framing and captions fixed across appearances. Darken the image behind
-  text in full color; fade it into the system material in clear and tinted modes.
-- Clear and tinted appearances recolor artwork by default. Each widget can keep its
-  artwork in full color instead ([019](019-full-color.md)).
+- Keep artwork framing and captions fixed across appearances. Clear and Tinted
+  recolor artwork and fade it into the system material by default. With full color
+  enabled, compact layouts darken the image behind captions instead ([019](019-full-color.md)).
 - Check every size in light, dark, tinted, and clear appearances.
 
 ### Tap route
