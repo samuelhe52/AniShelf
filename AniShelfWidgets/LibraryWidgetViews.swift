@@ -467,14 +467,14 @@ struct ShelfBackdrop: View {
                 WidgetArtworkScrim {
                     LinearGradient(
                         stops: [
-                            .init(color: .black.opacity(isStrip ? 0.8 : 0.88), location: 0),
-                            .init(color: .black.opacity(isStrip ? 0.6 : 0.66), location: 0.35),
-                            .init(color: .clear, location: 0.8)
+                            .init(color: .black.opacity(isStrip ? 0.70 : 0.88), location: 0),
+                            .init(color: .black.opacity(isStrip ? 0.45 : 0.66), location: 0.35),
+                            .init(color: .clear, location: isStrip ? 0.65 : 0.8)
                         ], startPoint: .bottom, endPoint: .top
                     )
                     if isStrip {
                         LinearGradient(
-                            colors: [.black.opacity(0.55), .clear], startPoint: .bottomLeading, endPoint: .trailing
+                            colors: [.black.opacity(0.30), .clear], startPoint: .bottomLeading, endPoint: .trailing
                         )
                     }
                 }
