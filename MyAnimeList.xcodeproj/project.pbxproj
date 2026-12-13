@@ -20,10 +20,10 @@
 		9FFCB76E2EC896520088FF36 /* Collections in Frameworks */ = {isa = PBXBuildFile; productRef = 9FFCB76D2EC896520088FF36 /* Collections */; };
 		9FC4E0422F00000000000001 /* ScreenSaverKit in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = 9FC4E0422F00000000000002 /* ScreenSaverKit */; };
 		9FC4E0422F00000000000003 /* ScreenSaverKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9FC4E0422F00000000000004 /* ScreenSaverKit */; };
-		9FCC00550000000000000011 /* CaptionCrop in Frameworks */ = {isa = PBXBuildFile; productRef = 9FCC00550000000000000002 /* CaptionCrop */; };
-		9FCC00550000000000000012 /* CaptionCropVision in Frameworks */ = {isa = PBXBuildFile; productRef = 9FCC00550000000000000003 /* CaptionCropVision */; };
-		9FCC00550000000000000013 /* CaptionCrop in Frameworks */ = {isa = PBXBuildFile; productRef = 9FCC00550000000000000004 /* CaptionCrop */; };
-		9FCC00550000000000000014 /* CaptionCrop in Frameworks */ = {isa = PBXBuildFile; productRef = 9FCC00550000000000000002 /* CaptionCrop */; };
+		9FCC00550000000000000011 /* SubjectFrame in Frameworks */ = {isa = PBXBuildFile; productRef = 9FCC00550000000000000002 /* SubjectFrame */; };
+		9FCC00550000000000000012 /* SubjectFrameVision in Frameworks */ = {isa = PBXBuildFile; productRef = 9FCC00550000000000000003 /* SubjectFrameVision */; };
+		9FCC00550000000000000013 /* SubjectFrame in Frameworks */ = {isa = PBXBuildFile; productRef = 9FCC00550000000000000004 /* SubjectFrame */; };
+		9FCC00550000000000000014 /* SubjectFrame in Frameworks */ = {isa = PBXBuildFile; productRef = 9FCC00550000000000000002 /* SubjectFrame */; };
 		9FC4E0422F00000000000005 /* AniShelf.saver in Embed Screen Saver */ = {isa = PBXBuildFile; fileRef = 9FC4E0422F00000000000006 /* AniShelf.saver */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9FA17E520000000000000001 /* AiringNotificationContent.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000002 /* AiringNotificationContent.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9FA17E530000000000000001 /* AniShelfWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000002 /* AniShelfWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -350,8 +350,8 @@
 			files = (
 				9F11BF702FF91280009372EF /* SwiftDraw in Frameworks */,
 				9FC4E0422F00000000000001 /* ScreenSaverKit in Frameworks */,
-				9FCC00550000000000000011 /* CaptionCrop in Frameworks */,
-				9FCC00550000000000000012 /* CaptionCropVision in Frameworks */,
+				9FCC00550000000000000011 /* SubjectFrame in Frameworks */,
+				9FCC00550000000000000012 /* SubjectFrameVision in Frameworks */,
 				9F93FC222DE202E10071FB56 /* DataProvider in Frameworks */,
 				9F1BC6CD2E7F028100221B77 /* AlertToast in Frameworks */,
 				9FB6FEF12D8FCE5A00B423D0 /* Kingfisher in Frameworks */,
@@ -369,7 +369,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9F8F3B3C3009D56A00812833 /* DataProvider in Frameworks */,
-				9FCC00550000000000000014 /* CaptionCrop in Frameworks */,
+				9FCC00550000000000000014 /* SubjectFrame in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -400,7 +400,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9FCC00550000000000000013 /* CaptionCrop in Frameworks */,
+				9FCC00550000000000000013 /* SubjectFrame in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -480,8 +480,8 @@
 				9FFCB76D2EC896520088FF36 /* Collections */,
 				9F11BF6F2FF91280009372EF /* SwiftDraw */,
 				9FC4E0422F00000000000002 /* ScreenSaverKit */,
-				9FCC00550000000000000002 /* CaptionCrop */,
-				9FCC00550000000000000003 /* CaptionCropVision */,
+				9FCC00550000000000000002 /* SubjectFrame */,
+				9FCC00550000000000000003 /* SubjectFrameVision */,
 			);
 			productName = MyAnimeList;
 			productReference = 9F8D66302D055FEF00CF355D /* AniShelf.app */;
@@ -502,7 +502,7 @@
 			);
 			name = MyAnimeListTests;
 			packageProductDependencies = (
-				9FCC00550000000000000002 /* CaptionCrop */,
+				9FCC00550000000000000002 /* SubjectFrame */,
 				9F93FC212DE202E10071FB56 /* DataProvider */,
 			);
 			productName = MyAnimeListTests;
@@ -590,7 +590,7 @@
 			);
 			name = AniShelfWidgets;
 			packageProductDependencies = (
-				9FCC00550000000000000004 /* CaptionCrop */,
+				9FCC00550000000000000004 /* SubjectFrame */,
 			);
 			productName = AniShelfWidgets;
 			productReference = 9FA17E530000000000000002 /* AniShelfWidgets.appex */;
@@ -638,7 +638,7 @@
 				9FFCB76C2EC896520088FF36 /* XCRemoteSwiftPackageReference "swift-collections" */,
 				9F11BF6E2FF9127F009372EF /* XCRemoteSwiftPackageReference "SwiftDraw" */,
 				9FC4E0422F00000000000011 /* XCLocalSwiftPackageReference "ScreenSaverKit" */,
-				9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "CaptionCrop" */,
+				9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "SubjectFrame" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9F8D66312D055FEF00CF355D /* Products */;
@@ -719,7 +719,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -euo pipefail\n# ScreenSaverKit/Package.swift pins the exact CaptionCrop version linked into the saver.\ncd \"${SRCROOT}\"\nbuild=$(find ScreenSaver ScreenSaverKit/Sources/ScreenSaverKit ScreenSaverKit/Package.swift -type f ! -name .DS_Store -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -c1-16)\nplist=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n/usr/libexec/PlistBuddy -c \"Delete :AniShelfScreenSaverBuild\" \"${plist}\" 2>/dev/null || true\n/usr/libexec/PlistBuddy -c \"Add :AniShelfScreenSaverBuild string ${build}\" \"${plist}\"\n";
+			shellScript = "set -euo pipefail\n# ScreenSaverKit/Package.swift pins the exact SubjectFrame version linked into the saver.\ncd \"${SRCROOT}\"\nbuild=$(find ScreenSaver ScreenSaverKit/Sources/ScreenSaverKit ScreenSaverKit/Package.swift -type f ! -name .DS_Store -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -c1-16)\nplist=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n/usr/libexec/PlistBuddy -c \"Delete :AniShelfScreenSaverBuild\" \"${plist}\" 2>/dev/null || true\n/usr/libexec/PlistBuddy -c \"Add :AniShelfScreenSaverBuild string ${build}\" \"${plist}\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -1321,12 +1321,12 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "CaptionCrop" */ = {
+		9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "SubjectFrame" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/samuelhe52/CaptionCrop.git";
+			repositoryURL = "https://github.com/samuelhe52/SubjectFrame.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.2.0;
+				version = 0.3.0;
 			};
 		};
 		9F11BF6E2FF9127F009372EF /* XCRemoteSwiftPackageReference "SwiftDraw" */ = {
@@ -1432,20 +1432,20 @@
 			package = 9FC4E0422F00000000000011 /* XCLocalSwiftPackageReference "ScreenSaverKit" */;
 			productName = ScreenSaverKit;
 		};
-		9FCC00550000000000000002 /* CaptionCrop */ = {
+		9FCC00550000000000000002 /* SubjectFrame */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "CaptionCrop" */;
-			productName = CaptionCrop;
+			package = 9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "SubjectFrame" */;
+			productName = SubjectFrame;
 		};
-		9FCC00550000000000000003 /* CaptionCropVision */ = {
+		9FCC00550000000000000003 /* SubjectFrameVision */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "CaptionCrop" */;
-			productName = CaptionCropVision;
+			package = 9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "SubjectFrame" */;
+			productName = SubjectFrameVision;
 		};
-		9FCC00550000000000000004 /* CaptionCrop */ = {
+		9FCC00550000000000000004 /* SubjectFrame */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "CaptionCrop" */;
-			productName = CaptionCrop;
+			package = 9FCC00550000000000000001 /* XCRemoteSwiftPackageReference "SubjectFrame" */;
+			productName = SubjectFrame;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -7,8 +7,8 @@
 
 #if os(macOS)
     import AppKit
-    import CaptionCrop
-    import CaptionCropVision
+    import SubjectFrame
+    import SubjectFrameVision
     import Kingfisher
     import ScreenSaverKit
     import SwiftUI

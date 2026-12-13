@@ -6,8 +6,8 @@
 //
 
 import AppKit
-import CaptionCrop
-import CaptionCropVision
+import SubjectFrame
+import SubjectFrameVision
 import CoreText
 import ImageIO
 import ScreenSaverKit

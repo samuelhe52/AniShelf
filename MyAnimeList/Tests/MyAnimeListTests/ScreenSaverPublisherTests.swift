@@ -6,7 +6,7 @@
 //
 
 #if os(macOS) && DEBUG
-    import CaptionCrop
+    import SubjectFrame
     import CryptoKit
     import DataProvider
     import Foundation

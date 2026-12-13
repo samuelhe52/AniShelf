@@ -6,7 +6,7 @@
 //
 
 import AppKit
-import CaptionCrop
+import SubjectFrame
 import CoreText
 import QuartzCore
 

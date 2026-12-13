@@ -14,18 +14,18 @@ let package = Package(
     products: [
         .library(name: "ScreenSaverKit", targets: ["ScreenSaverKit"])
     ],
-    dependencies: [.package(url: "https://github.com/samuelhe52/CaptionCrop.git", exact: "0.2.0")],
+    dependencies: [.package(url: "https://github.com/samuelhe52/SubjectFrame.git", exact: "0.3.0")],
     targets: [
-        .target(name: "ScreenSaverKit", dependencies: [.product(name: "CaptionCrop", package: "CaptionCrop")]),
+        .target(name: "ScreenSaverKit", dependencies: [.product(name: "SubjectFrame", package: "SubjectFrame")]),
         // Plays layouts over the local snapshot for design review: `make run-saver-demo`.
         .executableTarget(
             name: "ScreenSaverDemo",
             dependencies: [
-                "ScreenSaverKit", .product(name: "CaptionCrop", package: "CaptionCrop"),
-                .product(name: "CaptionCropVision", package: "CaptionCrop")
+                "ScreenSaverKit", .product(name: "SubjectFrame", package: "SubjectFrame"),
+                .product(name: "SubjectFrameVision", package: "SubjectFrame")
             ]),
         .testTarget(
             name: "ScreenSaverKitTests",
-            dependencies: ["ScreenSaverKit", .product(name: "CaptionCrop", package: "CaptionCrop")])
+            dependencies: ["ScreenSaverKit", .product(name: "SubjectFrame", package: "SubjectFrame")])
     ]
 )

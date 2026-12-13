@@ -6,7 +6,7 @@
 //
 
 #if os(macOS)
-    import CaptionCrop
+    import SubjectFrame
     import DataProvider
     import Foundation
     import ScreenSaverKit

@@ -6,8 +6,8 @@
 //
 
 #if os(macOS)
-    import CaptionCrop
-    import CaptionCropVision
+    import SubjectFrame
+    import SubjectFrameVision
     import CryptoKit
     import Foundation
     import ImageIO

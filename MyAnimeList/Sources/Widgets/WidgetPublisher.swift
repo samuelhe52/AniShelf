@@ -5,8 +5,8 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
-import CaptionCrop
-import CaptionCropVision
+import SubjectFrame
+import SubjectFrameVision
 import CryptoKit
 import ImageIO
 import Kingfisher

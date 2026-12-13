@@ -2,7 +2,7 @@
 
 ## Decision
 
-The app and `ScreenSaverKit` pin [CaptionCrop 0.2.0](https://github.com/samuelhe52/CaptionCrop/tree/0.2.0). Local builds and Xcode Cloud need read access to the private package. AniShelf analyzes artwork once; the widget and screen saver read the saved analysis without running Vision.
+The app and `ScreenSaverKit` pin [SubjectFrame 0.3.0](https://github.com/samuelhe52/SubjectFrame/tree/0.3.0). The public package contains the supported API. Experimental selectors remain in a private archive. AniShelf analyzes artwork once; the widget and screen saver read the saved analysis without running Vision.
 
 | Surface | Framing | Caption |
 | --- | --- | --- |

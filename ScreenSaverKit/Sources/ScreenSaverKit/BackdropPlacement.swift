@@ -5,7 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/11/22.
 //
 
-import CaptionCrop
+import SubjectFrame
 import Foundation
 
 /// All layer frames are y-up. Only the selector's inputs and output are y-down.

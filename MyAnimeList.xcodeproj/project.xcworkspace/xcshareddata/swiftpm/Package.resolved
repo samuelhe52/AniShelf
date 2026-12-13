@@ -11,12 +11,12 @@
       }
     },
     {
-      "identity" : "captioncrop",
+      "identity" : "subjectframe",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/samuelhe52/CaptionCrop.git",
+      "location" : "https://github.com/samuelhe52/SubjectFrame.git",
       "state" : {
-        "revision" : "683b20063cbc925bd84168c851c6edf96ba5b5f1",
-        "version" : "0.2.0"
+        "revision" : "f369dab08e92e86c4e7e6e55a446029e8f51d2f8",
+        "version" : "0.3.0"
       }
     },
     {

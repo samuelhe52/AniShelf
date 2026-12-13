@@ -18,11 +18,11 @@ A 16:9 backdrop on a 9:16 display keeps less than a third of its width. A center
 
 ## Design and decisions
 
-Use the private [CaptionCrop](https://github.com/samuelhe52/CaptionCrop) Swift package. Separate Vision from selection so neither extension needs inference. The app owns file formats, invalidation, text layout and failure recovery. Keep old snapshots readable.
+Use the public [SubjectFrame](https://github.com/samuelhe52/SubjectFrame) Swift package. Separate Vision from selection so neither extension needs inference. The app owns file formats, invalidation, text layout and failure recovery. Keep old snapshots readable.
 
 Two diagonal highlights and two on the opposite diagonal can have identical row and column sums, yet opposite corners are safe for a caption. Keep compact projections for framing. Save the two-dimensional map only when the client can move text. The comparison must separate moving the image from moving the text, and must not mistake an attention score for a human judgment.
 
-No extra zoom, external models, public distribution or changes to library data.
+No extra zoom, external models, public distribution of research code or changes to library data.
 
 ## Amendments
 
