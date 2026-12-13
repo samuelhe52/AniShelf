@@ -6,6 +6,7 @@
 //
 
 #if os(macOS) && DEBUG
+    import SubjectFrame
     import CryptoKit
     import DataProvider
     import Foundation
@@ -273,6 +274,29 @@
         }
 
         @Test
+        func cachedEmptyAnalysisExpiresWhenTheImageChangesAndAnUnreadableBackdropRemainsUsable() async throws {
+            let fixture = try Fixture()
+            defer { fixture.cleanup() }
+            let writer = ScreenSaverSnapshotWriter(directory: fixture.snapshot)
+            let encoded = fixture.encodedImage(1)
+            var image = encoded.image
+            image.backdropAnalysis = ArtworkAnalysis()
+            try await writer.store(.init(image: image, data: encoded.data))
+            let cached = try await writer.analyzedBackdrop(encoded.image)
+            #expect(cached.backdropAnalysis == ArtworkAnalysis())
+
+            // The fixture bytes aren't decodable. A stale cache must not turn a read failure into success.
+            let url = fixture.snapshot.appending(path: image.path)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: 1_600_000_000)], ofItemAtPath: url.path())
+            let changed = try await writer.analyzedBackdrop(encoded.image)
+            #expect(changed.backdropAnalysis == nil)
+            #expect(changed.path == image.path)
+            try await writer.removeArtwork(settings: ScreenSaverSettings().manifestSettings)
+            #expect(!FileManager.default.fileExists(atPath: url.appendingPathExtension("saliency.json").path()))
+        }
+
+        @Test
         func changesDebounceAndUnchangedDraftsDoNotExportOrPublish() async throws {
             let fixture = try Fixture()
             defer { fixture.cleanup() }
@@ -524,7 +548,10 @@
             settings.isEnabled = true
             settings.scope = .all
             settings.layout = .backdrop
+            settings.backdropSubjectAwareText = false
             settings.save(to: fixture.defaults)
+            let size = ArtworkAnalysis.gridSize
+            let analysis = ArtworkAnalysis(attention: Data(repeating: 42, count: size * size))
             let publisher = ScreenSaverPublisher(
                 defaults: fixture.defaults, directory: fixture.snapshot,
                 buildDraft: { settings, language in
@@ -537,6 +564,11 @@
                         throw CocoaError(.fileReadCorruptFile)
                     case .backdrop(let url) where url.lastPathComponent == "broken.jpg":
                         throw CocoaError(.fileReadCorruptFile)
+                    case .backdrop:
+                        let encoded = try fixture.encodedImage(for: request)
+                        var image = encoded.image
+                        image.backdropAnalysis = analysis
+                        return .init(image: image, data: encoded.data)
                     default:
                         return try fixture.encodedImage(for: request)
                     }
@@ -548,6 +580,11 @@
             #expect(entries.map(\.id) == ["movie:1", "series:2"])
             #expect(entries.first?.backdrop == nil)
             #expect(entries.last?.backdrop != nil && entries.last?.logo == nil)
+            // The map alone can determine the crop even with Smart Text Placement disabled.
+            #expect(entries.last?.backdropAnalysis == analysis)
+            let path = try #require(entries.last?.backdrop)
+            let cached = try #require(try await writer.existingImage(named: URL(filePath: path).lastPathComponent))
+            #expect(try await writer.analyzedBackdrop(cached).backdropAnalysis == analysis)
             #expect(entries.last?.title == "Text instead")
             #expect(publisher.status.unavailableImageCount == 1)
             #expect(publisher.status.failedPosterCount == 1)

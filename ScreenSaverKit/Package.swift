@@ -12,14 +12,20 @@ let package = Package(
     name: "ScreenSaverKit",
     platforms: [.macOS(.v26)],
     products: [
-        .library(name: "ScreenSaverKit", targets: ["ScreenSaverKit"]),
-        .library(name: "ScreenSaverArtworkAnalysis", targets: ["ScreenSaverArtworkAnalysis"])
+        .library(name: "ScreenSaverKit", targets: ["ScreenSaverKit"])
     ],
+    dependencies: [.package(url: "https://github.com/samuelhe52/SubjectFrame.git", exact: "0.3.0")],
     targets: [
-        .target(name: "ScreenSaverKit"),
-        .target(name: "ScreenSaverArtworkAnalysis", dependencies: ["ScreenSaverKit"]),
+        .target(name: "ScreenSaverKit", dependencies: [.product(name: "SubjectFrame", package: "SubjectFrame")]),
         // Plays layouts over the local snapshot for design review: `make run-saver-demo`.
-        .executableTarget(name: "ScreenSaverDemo", dependencies: ["ScreenSaverKit", "ScreenSaverArtworkAnalysis"]),
-        .testTarget(name: "ScreenSaverKitTests", dependencies: ["ScreenSaverKit"])
+        .executableTarget(
+            name: "ScreenSaverDemo",
+            dependencies: [
+                "ScreenSaverKit", .product(name: "SubjectFrame", package: "SubjectFrame"),
+                .product(name: "SubjectFrameVision", package: "SubjectFrame")
+            ]),
+        .testTarget(
+            name: "ScreenSaverKitTests",
+            dependencies: ["ScreenSaverKit", .product(name: "SubjectFrame", package: "SubjectFrame")])
     ]
 )
