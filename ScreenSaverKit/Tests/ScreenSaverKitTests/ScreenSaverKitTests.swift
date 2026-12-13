@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/11/20.
 //
 
+import CaptionCrop
 import Foundation
 import ImageIO
 import QuartzCore
@@ -14,6 +15,13 @@ import UniformTypeIdentifiers
 @testable import ScreenSaverKit
 
 struct ScreenSaverKitTests {
+    private static func attention(x: CGFloat, y: CGFloat) -> Data {
+        let size = ArtworkAnalysis.gridSize
+        var map = Data(count: size * size)
+        map[Int(y * CGFloat(size)) * size + Int(x * CGFloat(size))] = 255
+        return map
+    }
+
     @Test
     func manifestRoundTrip() throws {
         let fixture = try SnapshotFixture()
@@ -43,7 +51,9 @@ struct ScreenSaverKitTests {
                     posterPixelSize: .init(width: 600, height: 900),
                     backdrop: "images/backdrop.heic",
                     logo: "images/logo.png",
-                    backdropRegions: [.init(bounds: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4), confidence: 0.7)]
+                    backdropAnalysis: .init(
+                        subjects: [.init(bounds: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4), confidence: 0.7)],
+                        attention: Self.attention(x: 0.2, y: 0.3))
                 )
             ]
         )
@@ -56,59 +66,80 @@ struct ScreenSaverKitTests {
 
         var oldManifest = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         var oldEntries = try #require(oldManifest["entries"] as? [[String: Any]])
-        oldEntries[0].removeValue(forKey: "backdropRegions")
+        oldEntries[0].removeValue(forKey: "backdropAnalysis")
         oldEntries[0].removeValue(forKey: "tagline")
         oldManifest["entries"] = oldEntries
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(
             ScreenSaverManifest.self, from: JSONSerialization.data(withJSONObject: oldManifest))
-        #expect(decoded.entries.first?.backdropRegions == nil)
+        #expect(decoded.entries.first?.backdropAnalysis == nil)
+        #expect(decoded.entries.first?.legacyBackdropAnalysis == nil)
         #expect(decoded.entries.first?.tagline == nil)
+
+        // A schema 3 snapshot with Vision boxes puts this subject at the bottom, not the top.
+        oldEntries[0]["backdropRegions"] = [
+            ["bounds": [[0.0, 0.125], [0.25, 0.25]], "confidence": 0.95] as [String: Any]
+        ]
+        oldManifest["entries"] = oldEntries
+        let legacy = try decoder.decode(
+            ScreenSaverManifest.self, from: JSONSerialization.data(withJSONObject: oldManifest))
+        let subject = try #require(legacy.entries.first?.legacyBackdropAnalysis?.subjects.first)
+        #expect(subject.bounds == CGRect(x: 0, y: 0.625, width: 0.25, height: 0.25))
+        let screen = CGRect(x: 0, y: 0, width: 800, height: 450)
+        let text = CGRect(x: 30, y: 40, width: 150, height: 70)
+        func placement(_ enabled: Bool) -> BackdropPlacement {
+            BackdropPlacement(
+                analysis: nil, legacy: legacy.entries.first?.legacyBackdropAnalysis,
+                imageSize: screen.size, screen: screen, leftFrame: text, subjectAwareText: enabled)
+        }
+        #expect(placement(true).side == .right)
+        #expect(placement(false).side == .left)
     }
 
     @Test
-    func backdropPlacementRequiresAConfidentLeftSubjectAndAClearRightSide() {
-        typealias Region = ScreenSaverManifest.Entry.SalientRegion
+    func legacyBackdropMovesTextOnlyForAConfidentLeftSubjectAndAClearRightSide() {
         let screen = CGRect(x: 0, y: 0, width: 1_600, height: 900)
         let text = CGRect(x: 60, y: 60, width: 400, height: 100)
-        let left = CGRect(x: 0.02, y: 0.02, width: 0.28, height: 0.45)
-        let right = CGRect(x: 0.70, y: 0.02, width: 0.28, height: 0.45)
-        let centered = CGRect(x: 0.40, y: 0.05, width: 0.2, height: 0.5)
-        let slightOverlap = CGRect(x: 0.25, y: 0.02, width: 0.1, height: 0.45)
-        let partialLeft = CGRect(x: 0.20, y: 0.02, width: 0.1, height: 0.45)
-        let partialRight = CGRect(x: 0.70, y: 0.02, width: 0.05, height: 0.45)
-        func placement(_ regions: [Region]?) -> BackdropPlacement {
-            BackdropPlacement(regions: regions, imageSize: screen.size, screen: screen, leftFrame: text)
+        let left = CGRect(x: 0.02, y: 0.53, width: 0.28, height: 0.45)
+        let right = CGRect(x: 0.70, y: 0.53, width: 0.28, height: 0.45)
+        let centered = CGRect(x: 0.40, y: 0.45, width: 0.2, height: 0.5)
+        let slightOverlap = CGRect(x: 0.25, y: 0.53, width: 0.1, height: 0.45)
+        let partialLeft = CGRect(x: 0.20, y: 0.53, width: 0.1, height: 0.45)
+        let partialRight = CGRect(x: 0.70, y: 0.53, width: 0.05, height: 0.45)
+        func placement(_ subjects: [ArtworkAnalysis.Subject]) -> BackdropPlacement.Side {
+            BackdropPlacement(
+                analysis: nil, legacy: ArtworkAnalysis(subjects: subjects), imageSize: screen.size, screen: screen,
+                leftFrame: text
+            ).side
         }
 
-        #expect(placement(nil).side == .left)
-        #expect(placement([.init(bounds: left, confidence: 0.64)]).side == .left)
-        #expect(placement([.init(bounds: centered, confidence: 0.90)]).side == .left)
-        #expect(placement([.init(bounds: slightOverlap, confidence: 0.90)]).side == .left)
-        #expect(placement([.init(bounds: left, confidence: 0.65)]).side == .right)
-        #expect(
-            placement([.init(bounds: left, confidence: 0.95), .init(bounds: right, confidence: 0.95)]).side == .left)
-        #expect(
-            placement([.init(bounds: left, confidence: 0.95), .init(bounds: right, confidence: 0.50)]).side == .left)
-        #expect(placement([.init(bounds: partialLeft, confidence: 0.95)]).side == .right)
+        #expect(placement([]) == .left)
+        #expect(placement([.init(bounds: left, confidence: 0.64)]) == .left)
+        #expect(placement([.init(bounds: centered, confidence: 0.90)]) == .left)
+        #expect(placement([.init(bounds: slightOverlap, confidence: 0.90)]) == .left)
+        #expect(placement([.init(bounds: left, confidence: 0.65)]) == .right)
+        #expect(placement([.init(bounds: left, confidence: 0.95), .init(bounds: right, confidence: 0.95)]) == .left)
+        #expect(placement([.init(bounds: left, confidence: 0.95), .init(bounds: right, confidence: 0.50)]) == .left)
+        #expect(placement([.init(bounds: partialLeft, confidence: 0.95)]) == .right)
         #expect(
             placement([.init(bounds: partialLeft, confidence: 0.95), .init(bounds: partialRight, confidence: 0.95)])
-                .side == .left)
+                == .left)
     }
 
     @Test
-    func backdropPlacementMapsTheVisiblePortraitCrop() throws {
+    func legacyBackdropClipsRegionsToTheVisiblePortraitCrop() throws {
         let screen = CGRect(x: 0, y: 0, width: 900, height: 1_600)
         let text = CGRect(x: 60, y: 60, width: 300, height: 120)
         let imageSize = CGSize(width: 1_600, height: 900)
-        let croppedOut = ScreenSaverManifest.Entry.SalientRegion(
-            bounds: CGRect(x: 0, y: 0, width: 0.30, height: 0.5), confidence: 0.9)
-        let partiallyVisible = ScreenSaverManifest.Entry.SalientRegion(
-            bounds: CGRect(x: 0.30, y: 0, width: 0.15, height: 0.5), confidence: 0.9)
+        let croppedOut = ArtworkAnalysis.Subject(
+            bounds: CGRect(x: 0, y: 0.5, width: 0.30, height: 0.5), confidence: 0.9)
+        let partiallyVisible = ArtworkAnalysis.Subject(
+            bounds: CGRect(x: 0.30, y: 0.5, width: 0.15, height: 0.5), confidence: 0.9)
 
         let placement = BackdropPlacement(
-            regions: [croppedOut, partiallyVisible], imageSize: imageSize, screen: screen, leftFrame: text)
+            analysis: nil, legacy: .init(subjects: [croppedOut, partiallyVisible]), imageSize: imageSize,
+            screen: screen, leftFrame: text)
         let mapped = try #require(placement.regions.first)
         #expect(placement.regions.count == 1)
         #expect(abs(mapped.frame.width - 307.78) < 0.01)
@@ -119,11 +150,60 @@ struct ScreenSaverKitTests {
 
         let landscape = CGRect(origin: .zero, size: imageSize)
         let uncropped = BackdropPlacement(
-            regions: [croppedOut], imageSize: imageSize, screen: landscape, leftFrame: text)
+            analysis: nil, legacy: .init(subjects: [croppedOut]), imageSize: imageSize, screen: landscape,
+            leftFrame: text)
         let portrait = BackdropPlacement(
-            regions: [croppedOut], imageSize: imageSize, screen: screen, leftFrame: text)
+            analysis: nil, legacy: .init(subjects: [croppedOut]), imageSize: imageSize, screen: screen, leftFrame: text)
         #expect(uncropped.side == .right)
         #expect(portrait.side == .left)
+    }
+
+    @Test
+    @MainActor
+    func portraitBackdropKeepsTheOffCenterSubjectAndZoomPivotsOnTheViewport() throws {
+        let screen = CGRect(x: 0, y: 0, width: 900, height: 1_600)
+        let bitmap = try #require(
+            CGContext(
+                data: nil, width: 160, height: 90, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )?.makeImage())
+        let analysis = ArtworkAnalysis(
+            subjects: [.init(bounds: CGRect(x: 0.07, y: 0.2, width: 0.08, height: 0.2), confidence: 0.9)],
+            attention: Self.attention(x: 0.1, y: 0.24))
+        let entry = ScreenSaverManifest.Entry(
+            id: "left", poster: "poster", posterPixelSize: .init(width: 160, height: 90), backdropAnalysis: analysis)
+        let layout = ScreenSaverLayouts(size: screen.size, scale: 1)
+        let result = layout.backdrop(entry, image: bitmap, logo: bitmap, details: [], subjectAwareText: false)
+        let photo = result.photo
+        let placement = result.placement
+        let logo = try #require(result.scene.sublayers?.last)
+        #expect(abs(logo.frame.minX - placement.leftFrame.minX) < 0.01)
+        #expect(abs(logo.frame.maxY - placement.leftFrame.maxY) < 0.01)
+        #expect(abs(placement.rightFrame.maxX - (screen.maxX - logo.frame.minX)) < 0.01)
+        #expect(photo.position == CGPoint(x: screen.midX, y: screen.midY))
+        #expect(abs(photo.frame.width - screen.height * 16 / 9) < 0.01)
+        #expect(abs(photo.frame.height - screen.height) < 0.01)
+        let mapped = try #require(placement.regions.first)
+        #expect(abs(mapped.frame.minX - (photo.frame.minX + photo.frame.width * 0.07)) < 0.01)
+        #expect(abs(mapped.frame.minY - 960) < 0.01)
+        #expect(abs(mapped.frame.maxY - 1_280) < 0.01)
+        #expect(screen.contains(mapped.frame))
+    }
+
+    @Test
+    func verticalCropKeepsTopDetailInLayerCoordinatesEvenWithoutACaption() throws {
+        let screen = CGRect(x: 30, y: 40, width: 1_600, height: 900)
+        let analysis = ArtworkAnalysis(
+            subjects: [.init(bounds: CGRect(x: 0.4, y: 0.08, width: 0.2, height: 0.1), confidence: 0.9)],
+            attention: Self.attention(x: 0.5, y: 0.1))
+        let placement = BackdropPlacement(
+            analysis: analysis, imageSize: CGSize(width: 900, height: 1_600), screen: screen, leftFrame: .null)
+        let mapped = try #require(placement.regions.first)
+        #expect(placement.rightFrame.isNull)
+        #expect(placement.imageFrame.midY < screen.minY)
+        #expect(abs(mapped.frame.maxY - (placement.imageFrame.maxY - 0.08 * placement.imageFrame.height)) < 0.01)
+        #expect(abs(mapped.frame.midX - screen.midX) < 0.01)
+        #expect(screen.contains(mapped.frame))
     }
 
     @Test
@@ -690,7 +770,7 @@ struct ScreenSaverKitTests {
         let entry = ScreenSaverManifest.Entry(
             id: "first", title: "Backdrop title", poster: "memory", posterPixelSize: .init(width: 32, height: 18),
             backdrop: "memory",
-            backdropRegions: [.init(bounds: CGRect(x: 0, y: 0, width: 0.4, height: 0.4), confidence: 0.9)]
+            backdropAnalysis: .init(attention: Self.attention(x: 0.1, y: 0.9))
         )
 
         func render(subjectAwareText: Bool) async throws -> CGRect {

@@ -1,0 +1,15 @@
+{
+  "originHash" : "f863623a70d7185f5c72492e01fcdc877caa46de922f774e18ecd244f7fd3936",
+  "pins" : [
+    {
+      "identity" : "captioncrop",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/samuelhe52/CaptionCrop.git",
+      "state" : {
+        "revision" : "683b20063cbc925bd84168c851c6edf96ba5b5f1",
+        "version" : "0.2.0"
+      }
+    }
+  ],
+  "version" : 3
+}

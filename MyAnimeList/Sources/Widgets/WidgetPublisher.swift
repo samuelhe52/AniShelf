@@ -5,6 +5,8 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import CaptionCrop
+import CaptionCropVision
 import CryptoKit
 import ImageIO
 import Kingfisher
@@ -16,28 +18,35 @@ extension WidgetPosterSize {
     private static let hexBytes = (0...255).map { String(format: "%02x", $0) }
 
     func filename(for url: URL) -> String {
-        let variant = self == .thumbnail ? "" : "\nfocus-v3"
+        let variant = self == .thumbnail ? "" : "\nfocus-v5"
         let key = Data("\(url.absoluteString)\n\(rawValue)\(variant)".utf8)
         let hash = SHA256.hash(data: key).map { Self.hexBytes[Int($0)] }.joined()
         return "\(hash).jpg"
     }
 
     func encode(
-        _ image: CGImage, detectFocus: (CGImage) -> WidgetArtworkFocus? = WidgetArtworkFocus.detect
+        _ image: CGImage,
+        analyze: (CGImage) throws -> ArtworkAnalysis = { try ArtworkAnalysis.analyze($0, includeAttentionGrid: false) }
     ) -> Data? {
         let scale = min(1, CGFloat(rawValue) / CGFloat(max(image.width, image.height)))
         var properties: [CFString: Any] = [:]
         for factor in [1.0, 0.8, 0.65] {
             guard let thumbnail = Self.resized(image, scale: scale * factor) else { return nil }
 
-            // Analyze only the first bitmap, not every attempt to meet the JPEG budget.
+            // Reuse one analysis across all JPEG budget attempts. A failed request still exports a centered image.
             if factor == 1, self != .thumbnail {
+                // Keep the widget's resize filter and pixel rounding identical to the original Vision input.
                 let longest = max(thumbnail.width, thumbnail.height)
-                let limit = WidgetPosterSize.poster.rawValue
+                let limit = ArtworkAnalysis.maximumPixelSize
                 let sample =
                     longest <= limit ? thumbnail : Self.resized(thumbnail, scale: CGFloat(limit) / CGFloat(longest))
-                if let sample, let comment = detectFocus(sample)?.exifComment {
-                    properties[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifUserComment: comment]
+                if let sample, let analysis = try? analyze(sample),
+                    analysis.columns != nil || analysis.rows != nil || analysis.group != nil,
+                    let data = try? JSONEncoder().encode(analysis)
+                {
+                    properties[kCGImagePropertyExifDictionary] = [
+                        kCGImagePropertyExifUserComment: String(decoding: data, as: UTF8.self)
+                    ]
                 }
             }
 

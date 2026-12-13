@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import CaptionCrop
 import CoreText
 import QuartzCore
 
@@ -131,7 +132,7 @@ package struct ScreenSaverLayouts {
         logo: CGImage?,
         details: Set<ScreenSaverManifest.Detail>,
         subjectAwareText: Bool = ScreenSaverManifest.Settings.defaultBackdropSubjectAwareText,
-        regionsOverride: [ScreenSaverManifest.Entry.SalientRegion]? = nil,
+        analysisOverride: ArtworkAnalysis? = nil,
         forceLeft: Bool = false
     ) -> (scene: CALayer, photo: CALayer, placement: BackdropPlacement) {
         let padding = unit * 0.07
@@ -168,14 +169,18 @@ package struct ScreenSaverLayouts {
         let taglineFrame = taglineText?.occupiedFrame(x: padding, y: taglineY) ?? .null
         let leftFrame = factsFrame.union(taglineFrame).union(titleFrame).union(markFrame)
         let placement = BackdropPlacement(
-            regions: regionsOverride ?? entry.backdropRegions,
+            analysis: analysisOverride ?? entry.backdropAnalysis, legacy: entry.legacyBackdropAnalysis,
             imageSize: CGSize(width: backdrop.width, height: backdrop.height),
             screen: bounds, leftFrame: leftFrame, subjectAwareText: subjectAwareText)
         let right = !forceLeft && placement.side == .right
 
         let scene = background()
-        let photo = imageLayer(backdrop, frame: bounds)
-        photo.contentsGravity = .resizeAspectFill
+        let frame = placement.imageFrame
+        let photo = imageLayer(backdrop, frame: frame)
+        // Dwell zoom stays centred on the visible crop, not the offscreen centre of the bitmap.
+        photo.anchorPoint = CGPoint(
+            x: (bounds.midX - frame.minX) / frame.width, y: (bounds.midY - frame.minY) / frame.height)
+        photo.position = CGPoint(x: bounds.midX, y: bounds.midY)
         scene.addSublayer(photo)
 
         // Shade only the corner that holds text; the rest of the still stays untouched.

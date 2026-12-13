@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import CaptionCrop
 import ImageIO
 import SwiftUI
 import WidgetKit
@@ -171,12 +172,13 @@ struct WidgetArtwork: View {
             let source = CGImageSourceCreateWithURL(url as CFURL, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return nil }
-        guard isHero, let focus = WidgetArtworkFocus.read(from: source) else { return (image, .zero) }
-        let offset = focus.offset(
-            for: CGSize(width: image.width, height: image.height),
-            in: CGSize(width: width, height: height), hasBottomCaption: hasBottomCaption
+        guard isHero, let analysis = ArtworkAnalysis.read(from: source) else { return (image, .zero) }
+        let frame = CGSize(width: width, height: height)
+        let crop = analysis.crop(
+            imageSize: CGSize(width: image.width, height: image.height), frameSize: frame,
+            hasBottomCaption: hasBottomCaption
         )
-        return (image, offset)
+        return (image, crop.offset(in: frame))
     }
 }
 

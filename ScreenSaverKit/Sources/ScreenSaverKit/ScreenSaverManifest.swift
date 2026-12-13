@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/11/20.
 //
 
+import CaptionCrop
 import Foundation
 
 public struct ScreenSaverManifest: Codable, Equatable, Sendable {
@@ -251,15 +252,23 @@ public struct ScreenSaverManifest: Codable, Equatable, Sendable {
     }
 
     public struct Entry: Codable, Equatable, Sendable {
-        public struct SalientRegion: Codable, Equatable, Sendable {
-            /// Vision coordinates, normalized to the uncropped image with a lower-left origin.
-            public let bounds: CGRect
-            public let confidence: Float
+        // Older schema 3 snapshots stored raw Vision boxes with a lower-left origin.
+        private struct LegacyRegion: Codable, Equatable, Sendable {
+            let bounds: CGRect
+            let confidence: Float
+        }
 
-            public init(bounds: CGRect, confidence: Float) {
-                self.bounds = bounds
-                self.confidence = confidence
-            }
+        private var backdropRegions: [LegacyRegion]?
+
+        var legacyBackdropAnalysis: ArtworkAnalysis? {
+            guard let backdropRegions else { return nil }
+            return ArtworkAnalysis(
+                subjects: backdropRegions.map {
+                    let box = $0.bounds
+                    return .init(
+                        bounds: CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height),
+                        confidence: $0.confidence)
+                })
         }
 
         public struct PixelSize: Codable, Equatable, Sendable {
@@ -294,7 +303,7 @@ public struct ScreenSaverManifest: Codable, Equatable, Sendable {
         public let posterPixelSize: PixelSize
         public let backdrop: String?
         public let logo: String?
-        public let backdropRegions: [SalientRegion]?
+        public let backdropAnalysis: ArtworkAnalysis?
 
         public init(
             id: String,
@@ -316,7 +325,7 @@ public struct ScreenSaverManifest: Codable, Equatable, Sendable {
             posterPixelSize: PixelSize,
             backdrop: String? = nil,
             logo: String? = nil,
-            backdropRegions: [SalientRegion]? = nil
+            backdropAnalysis: ArtworkAnalysis? = nil
         ) {
             self.id = id
             self.title = title
@@ -338,7 +347,7 @@ public struct ScreenSaverManifest: Codable, Equatable, Sendable {
             self.posterPixelSize = posterPixelSize
             self.backdrop = backdrop
             self.logo = logo
-            self.backdropRegions = backdropRegions
+            self.backdropAnalysis = backdropAnalysis
         }
 
         private static func wholeSeconds(_ date: Date) -> Date {

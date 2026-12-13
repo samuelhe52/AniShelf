@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import CaptionCrop
 import Foundation
 import ImageIO
 
@@ -91,18 +92,13 @@ extension WidgetSnapshot {
     }
 }
 
-extension WidgetArtworkFocus {
+extension ArtworkAnalysis {
     static func read(from source: CGImageSource) -> Self? {
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
             let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
-            let comment = exif[kCGImagePropertyExifUserComment] as? String,
-            let focus = try? JSONDecoder().decode(Self.self, from: Data(comment.utf8)),
-            focus.group != nil || focus.attention != nil
+            let comment = exif[kCGImagePropertyExifUserComment] as? String
         else { return nil }
-        if let group = focus.group {
-            guard !group.isEmpty, CGRect(x: 0, y: 0, width: 1, height: 1).contains(group) else { return nil }
-        }
-        return focus
+        return try? JSONDecoder().decode(Self.self, from: Data(comment.utf8))
     }
 }
 

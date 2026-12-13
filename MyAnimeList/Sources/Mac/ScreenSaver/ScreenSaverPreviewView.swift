@@ -7,8 +7,9 @@
 
 #if os(macOS)
     import AppKit
+    import CaptionCrop
+    import CaptionCropVision
     import Kingfisher
-    import ScreenSaverArtworkAnalysis
     import ScreenSaverKit
     import SwiftUI
 
@@ -30,8 +31,6 @@
         }
 
         final class Surface: NSView {
-            private typealias SalientRegion = ScreenSaverManifest.Entry.SalientRegion
-
             private struct Artwork: Equatable {
                 var posters: [TMDbImage] = []
                 var backdrops: [TMDbImage] = []
@@ -44,7 +43,7 @@
             private var entries: [ScreenSaverSnapshotDraft.Entry] = []
             private var artwork = Artwork()
             private var images: [TMDbImage: CGImage] = [:]
-            private var backdropRegions: [TMDbImage: [SalientRegion]] = [:]
+            private var analyses: [TMDbImage: ArtworkAnalysis] = [:]
             private var loading: Task<Void, Never>?
             private var layoutSize: CGSize
 
@@ -137,7 +136,7 @@
                 let wanted = Set(next.posters + next.backdrops + next.logos)
                 let backdrops = Set(next.backdrops)
                 images = images.filter { wanted.contains($0.key) }
-                backdropRegions = backdropRegions.filter { backdrops.contains($0.key) }
+                analyses = analyses.filter { backdrops.contains($0.key) }
                 loading = Task { [weak self] in
                     await self?.load(next.posters)
                     await self?.load(next.backdrops + next.logos, backdrops: backdrops)
@@ -148,7 +147,7 @@
                 let clock = ContinuousClock()
                 var renderedAt: ContinuousClock.Instant?
                 var remaining = artwork.filter { images[$0] == nil }.makeIterator()
-                await withTaskGroup(of: (TMDbImage, CGImage?, [SalientRegion]?).self) { group in
+                await withTaskGroup(of: (TMDbImage, CGImage?, ArtworkAnalysis?).self) { group in
                     func enqueue(_ image: TMDbImage) {
                         group.addTask {
                             // Match the library's display cache. Only the small preview sample may fetch uncached art.
@@ -156,25 +155,25 @@
                                 with: image.url, options: [.processor(image.processor), .scaleFactor(1)]
                             )
                             let bitmap = result?.image.exportCGImage
-                            // Cache the preview's saliency with its thumbnail, independent of the toggle.
-                            let regions: [SalientRegion]? =
+                            // Analyze the preview rendition once, independent of settings and viewport changes.
+                            let analysis: ArtworkAnalysis? =
                                 if let bitmap, backdrops.contains(image), !Task.isCancelled {
-                                    BackdropSaliency.regions(in: bitmap)
+                                    try? ArtworkAnalysis.analyze(bitmap)
                                 } else {
                                     nil
                                 }
-                            return (image, bitmap, regions)
+                            return (image, bitmap, analysis)
                         }
                     }
                     for _ in 0..<4 {
                         guard !Task.isCancelled, let image = remaining.next() else { break }
                         enqueue(image)
                     }
-                    while let (image, bitmap, regions) = await group.next() {
+                    while let (image, bitmap, analysis) = await group.next() {
                         guard !Task.isCancelled else { break }
                         if let bitmap {
                             images[image] = bitmap
-                            backdropRegions[image] = regions
+                            analyses[image] = analysis
                             let now = clock.now
                             if renderedAt.map({ $0.duration(to: now) >= .milliseconds(120) }) ?? true {
                                 renderedAt = now
@@ -201,7 +200,7 @@
                     return entry.manifestEntry(
                         poster: poster, posterPixelSize: .init(width: bitmap.width, height: bitmap.height),
                         backdrop: add(entry.previewBackdrop), logo: add(entry.logo),
-                        backdropRegions: entry.previewBackdrop.flatMap { backdropRegions[$0] })
+                        backdropAnalysis: entry.previewBackdrop.flatMap { analyses[$0] })
                 }
                 renderer.updatePreview(.init(settings: draft.settings, entries: ready, images: bitmaps))
             }

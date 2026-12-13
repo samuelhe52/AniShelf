@@ -378,11 +378,10 @@
                     return entry.manifestEntry(poster: prior.poster, posterPixelSize: prior.posterPixelSize)
                 }
                 let backdrop = entry.backdrop.flatMap { images[.backdrop($0)] }
-                let regions = backdrop?.backdropRegions
                 return entry.manifestEntry(
                     poster: poster.path, posterPixelSize: poster.pixelSize, backdrop: backdrop?.path,
                     logo: backdrop != nil ? entry.logo.flatMap { images[.logo($0)]?.path } : nil,
-                    backdropRegions: regions?.isEmpty == false ? regions : nil)
+                    backdropAnalysis: backdrop?.backdropAnalysis)
             }
         }
 

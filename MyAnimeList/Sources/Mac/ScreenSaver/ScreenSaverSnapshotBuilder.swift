@@ -6,6 +6,7 @@
 //
 
 #if os(macOS)
+    import CaptionCrop
     import DataProvider
     import Foundation
     import ScreenSaverKit
@@ -36,7 +37,7 @@
             /// This entry's text with the given artwork, as the saver reads it.
             func manifestEntry(
                 poster: String, posterPixelSize: ScreenSaverManifest.Entry.PixelSize, backdrop: String? = nil,
-                logo: String? = nil, backdropRegions: [ScreenSaverManifest.Entry.SalientRegion]? = nil
+                logo: String? = nil, backdropAnalysis: ArtworkAnalysis? = nil
             ) -> ScreenSaverManifest.Entry {
                 .init(
                     id: id, title: title, season: season, year: year, airDate: airDate,
@@ -45,8 +46,7 @@
                     genres: genres, status: status, score: score, watchStatus: watchStatus, userScore: userScore,
                     tagline: tagline,
                     overview: overview, poster: poster, posterPixelSize: posterPixelSize, backdrop: backdrop,
-                    logo: logo,
-                    backdropRegions: backdropRegions
+                    logo: logo, backdropAnalysis: backdropAnalysis
                 )
             }
         }

@@ -1,5 +1,5 @@
 {
-  "originHash" : "91105437c745adb0d2b26a7d3286df65c332bea761115239d6eb1ecf014bf714",
+  "originHash" : "24f2e07083f6d3678192fc349470e4d74ba166b97eb9416017b4dd6522d80ed2",
   "pins" : [
     {
       "identity" : "alerttoast",
@@ -8,6 +8,15 @@
       "state" : {
         "branch" : "master",
         "revision" : "e2e7808ff31bcd66066956c4333d04dc4b27a76b"
+      }
+    },
+    {
+      "identity" : "captioncrop",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/samuelhe52/CaptionCrop.git",
+      "state" : {
+        "revision" : "683b20063cbc925bd84168c851c6edf96ba5b5f1",
+        "version" : "0.2.0"
       }
     },
     {

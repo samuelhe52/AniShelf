@@ -6,9 +6,10 @@
 //
 
 import AppKit
+import CaptionCrop
+import CaptionCropVision
 import CoreText
 import ImageIO
-import ScreenSaverArtworkAnalysis
 import ScreenSaverKit
 import UniformTypeIdentifiers
 
@@ -136,15 +137,19 @@ enum DemoCapture {
         }
         let analyzeMissing = CommandLine.arguments.contains("--analyze-missing")
         let details = Set(manifest.settings.details).intersection(ScreenSaverManifest.Detail.available(for: .backdrop))
+        var analyzed: [String: ArtworkAnalysis] = [:]
         for entry in entries {
             guard let path = entry.backdrop else {
                 if ids != nil { throw CaptureError.backdropUnavailable(entry.id) }
                 continue
             }
             let logo = entry.logo.flatMap { reader.image(at: $0, maximumPixelSize: 1_024) }
-            let regions =
-                analyzeMissing && entry.backdropRegions == nil
-                ? BackdropSaliency.regions(in: directory, backdrop: path) : nil
+            if analyzeMissing, entry.backdropAnalysis == nil, analyzed[path] == nil,
+                let thumbnail = reader.image(at: path, maximumPixelSize: ArtworkAnalysis.maximumPixelSize)
+            {
+                analyzed[path] = try? ArtworkAnalysis.analyze(thumbnail)
+            }
+            let analysis = entry.backdropAnalysis ?? analyzed[path]
             for size in sizes {
                 let pixelLimit = Int(ceil(min(max(size.width, size.height), 2_560)))
                 guard let image = reader.image(at: path, maximumPixelSize: pixelLimit) else {
@@ -154,9 +159,9 @@ enum DemoCapture {
                 let layout = ScreenSaverLayouts(size: size, scale: 1)
                 let result = layout.backdrop(
                     entry, image: image, logo: logo, details: details,
-                    subjectAwareText: manifest.settings.backdropSubjectAwareText, regionsOverride: regions)
+                    subjectAwareText: manifest.settings.backdropSubjectAwareText, analysisOverride: analysis)
                 let dimensions = "\(Int(size.width))x\(Int(size.height))"
-                let placement = result.placement
+                let placement = PlacementReport(result.placement)
                 let confidence = placement.regions.map { String(format: "%.2f", $0.confidence) }.joined(separator: ",")
                 print(
                     [
@@ -168,7 +173,7 @@ enum DemoCapture {
                 let stem = entry.id.replacingOccurrences(of: ":", with: "-").replacingOccurrences(of: "/", with: "-")
                 if placement.side == .right {
                     let before = layout.backdrop(
-                        entry, image: image, logo: logo, details: details, regionsOverride: regions, forceLeft: true)
+                        entry, image: image, logo: logo, details: details, analysisOverride: analysis, forceLeft: true)
                     try writeBackdrop(
                         before.scene, placement: placement, drawnSide: .left, size: size,
                         output: output, stem: "\(stem)-\(dimensions)-before-left")
@@ -181,8 +186,25 @@ enum DemoCapture {
         }
     }
 
+    private struct PlacementReport {
+        let side: BackdropPlacement.Side
+        let leftFrame: CGRect
+        let rightFrame: CGRect
+        let regions: [BackdropPlacement.Region]
+        let leftCoverage: CGFloat
+        let rightCoverage: CGFloat
+
+        init(_ placement: BackdropPlacement) {
+            side = placement.side
+            leftFrame = placement.leftFrame
+            rightFrame = placement.rightFrame
+            regions = placement.regions
+            (leftCoverage, rightCoverage) = placement.coverage(by: regions)
+        }
+    }
+
     private static func writeBackdrop(
-        _ scene: CALayer, placement: BackdropPlacement, drawnSide: BackdropPlacement.Side,
+        _ scene: CALayer, placement: PlacementReport, drawnSide: BackdropPlacement.Side,
         size: CGSize, output: URL, stem: String
     ) throws {
         func save(_ context: CGContext, suffix: String) throws {
@@ -207,7 +229,7 @@ enum DemoCapture {
     }
 
     private static func drawPlacement(
-        _ placement: BackdropPlacement, drawnSide: BackdropPlacement.Side, size: CGSize, in context: CGContext
+        _ placement: PlacementReport, drawnSide: BackdropPlacement.Side, size: CGSize, in context: CGContext
     ) {
         let cyan = CGColor(red: 0.26, green: 0.94, blue: 1, alpha: 1)
         let yellow = CGColor(red: 1, green: 0.86, blue: 0.23, alpha: 1)
