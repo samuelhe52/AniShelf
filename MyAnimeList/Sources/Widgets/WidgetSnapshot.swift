@@ -5,9 +5,9 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
-import SubjectFrame
 import Foundation
 import ImageIO
+import SubjectFrame
 
 enum WidgetSnapshotKind: String, CaseIterable {
     case upNext = "UpNext"
@@ -98,7 +98,32 @@ extension ArtworkAnalysis {
             let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
             let comment = exif[kCGImagePropertyExifUserComment] as? String
         else { return nil }
-        return try? JSONDecoder().decode(Self.self, from: Data(comment.utf8))
+        let data = Data(comment.utf8)
+        let decoder = JSONDecoder()
+        if let analysis = try? decoder.decode(Self.self, from: data) { return analysis }
+        return (try? decoder.decode(LegacyWidgetFocus.self, from: data))?.analysis
+    }
+}
+
+fileprivate struct LegacyWidgetFocus: Decodable {
+    struct Attention: Decodable {
+        let columns: Data
+        let rows: Data
+    }
+
+    let group: CGRect?
+    let attention: Attention?
+
+    var analysis: ArtworkAnalysis? {
+        guard group != nil || attention != nil else { return nil }
+        var subjects: [ArtworkAnalysis.Subject] = []
+        if let group {
+            guard !group.isEmpty, CGRect(x: 0, y: 0, width: 1, height: 1).contains(group) else { return nil }
+            // v3 stored only the union of two or more reliable boxes. Preserve that union
+            // and the minimum count SubjectFrame needs to distinguish it from a lone box.
+            subjects = Array(repeating: .init(bounds: group, confidence: 1), count: 2)
+        }
+        return ArtworkAnalysis(subjects: subjects, columns: attention?.columns, rows: attention?.rows)
     }
 }
 

@@ -5,10 +5,10 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
-import SubjectFrame
 import DataProvider
 import Foundation
 import ImageIO
+import SubjectFrame
 import Synchronization
 import Testing
 
@@ -264,6 +264,30 @@ struct UpNextWidgetTests {
         }
         #expect(WidgetRoute(url: URL(string: "https://timeline")!) == nil)
         #expect(WidgetRoute(url: URL(string: "anishelf://timeline?entry=series:30&series=bad")!) == nil)
+    }
+
+    @Test func legacyWidgetJPEGKeepsEdgeSubjectsInASquare() throws {
+        let source = try #require(CGImageSourceCreateWithData(TestImageData.jpeg as CFData, nil))
+        let type = try #require(CGImageSourceGetType(source))
+        var columns = Data(count: ArtworkAnalysis.gridSize)
+        columns[columns.count - 1] = 255
+        let profile = columns.base64EncodedString()
+        for comment in [
+            #"{"group":[[0.7,0.2],[0.3,0.5]]}"#,
+            #"{"attention":{"columns":"\#(profile)","rows":"\#(profile)"}}"#
+        ] {
+            let data = NSMutableData()
+            let destination = try #require(CGImageDestinationCreateWithData(data, type, 1, nil))
+            let exif = [kCGImagePropertyExifUserComment: comment]
+            CGImageDestinationAddImageFromSource(
+                destination, source, 0, [kCGImagePropertyExifDictionary: exif] as CFDictionary)
+            try #require(CGImageDestinationFinalize(destination))
+            let jpeg = try #require(CGImageSourceCreateWithData(data, nil))
+            let focus = try #require(ArtworkAnalysis.read(from: jpeg))
+            let crop = focus.crop(
+                imageSize: CGSize(width: 800, height: 400), frameSize: CGSize(width: 160, height: 160))
+            #expect(crop.rect.contains(CGPoint(x: 0.98, y: 0.5)))
+        }
     }
 
     @Test func artworkFocusSurvivesJPEGAndKeepsAnEdgeSubjectInASquare() throws {

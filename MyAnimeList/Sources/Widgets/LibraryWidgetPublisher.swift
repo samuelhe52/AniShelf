@@ -154,7 +154,7 @@ final class LibraryWidgetPublisher {
             else { return }
             let canPrepareArtwork = preparesArtwork && isForeground
             await publisher.publish(
-                .init(continueWatching: projection.watching), sources: canPrepareArtwork ? projection.sources : [],
+                .init(continueWatching: projection.watching), sources: projection.sources,
                 files: files,
                 library: .init(
                     revision: input.revision, shelf: projection.shelf, preparesArtwork: canPrepareArtwork,
@@ -297,7 +297,7 @@ struct ShelfWidgetProjection: Sendable {
     }
 
     func snapshot(
-        filters: Set<ShelfWidgetFilter>, rotationStart: Date, preparesArtwork: Bool
+        filters: Set<ShelfWidgetFilter>, rotationStart: Date
     ) -> (FromYourShelfSnapshot, Set<TMDbImage>) {
         var sources: Set<TMDbImage> = []
         let all = filters.contains(.all)
@@ -306,11 +306,11 @@ struct ShelfWidgetProjection: Sendable {
             // Keep metadata for immediate filter edits, but only export art for installed selections.
             guard all || filters.contains(where: { $0.includes(pick) }) else { return pick }
             if let source = TMDbImage(path: item.backdropPath, variant: .backdrop) {
-                if preparesArtwork { sources.insert(source) }
+                sources.insert(source)
                 pick.backdrop = WidgetPosterSize.backdrop.filename(for: source.url)
             }
             if let source = TMDbImage(path: item.posterPath, variant: .posterThumbnail) {
-                if preparesArtwork { sources.insert(source) }
+                sources.insert(source)
                 pick.poster = WidgetPosterSize.poster.filename(for: source.url)
             }
             return pick

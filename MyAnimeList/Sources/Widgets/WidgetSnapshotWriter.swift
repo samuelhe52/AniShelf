@@ -52,14 +52,15 @@ struct WidgetSnapshots: Sendable {
         )
     }
 
+    mutating func mapImages(_ transform: (String?, WidgetPosterSize) -> String?) {
+        upNext?.mapImages(transform)
+        continueWatching?.mapImages(transform)
+        shelf?.mapImages(transform)
+    }
+
     func keepingImages(_ filenames: Set<String>) -> Self {
         var snapshots = self
-        func keep(_ filename: String?, _: WidgetPosterSize) -> String? {
-            filename.flatMap { filenames.contains($0) ? $0 : nil }
-        }
-        snapshots.upNext?.mapImages(keep)
-        snapshots.continueWatching?.mapImages(keep)
-        snapshots.shelf?.mapImages(keep)
+        snapshots.mapImages { filename, _ in filename.flatMap { filenames.contains($0) ? $0 : nil } }
         return snapshots
     }
 }
@@ -68,6 +69,7 @@ struct WidgetSnapshotWriter {
     let files: WidgetSnapshotFiles
     var imageBudget = 5_000_000
     var imageCharge: (WidgetPosterSize) -> Int = { $0.byteLimit }
+    var legacyArtwork: [String: String] = [:]
 
     struct Plan {
         let snapshots: WidgetSnapshots
@@ -75,10 +77,22 @@ struct WidgetSnapshotWriter {
     }
 
     func plan(
-        _ updates: WidgetSnapshots, availableArtwork: Set<String> = []
+        _ updates: WidgetSnapshots, availableArtwork: Set<String> = [], resident: Set<String>? = nil
     ) throws -> Plan {
         var snapshots = WidgetSnapshots(reading: files, updates: updates)
-        let resident = try imageNames()
+        let resident = try resident ?? imageNames()
+        if !legacyArtwork.isEmpty {
+            // Resolve aliases before admission so widgets sharing a JPEG pay for it only once.
+            var aliases: [String: String] = [:]
+            for (name, old) in legacyArtwork {
+                if resident.contains(name) || availableArtwork.contains(name) {
+                    aliases[old] = name
+                } else if resident.contains(old) {
+                    aliases[name] = old
+                }
+            }
+            snapshots.mapImages { filename, _ in filename.flatMap { aliases[$0] ?? $0 } }
+        }
         var admitted = Set<String>()
         var missing: [String: WidgetPosterSize] = [:]
         var remaining = imageBudget
@@ -139,10 +153,12 @@ struct WidgetSnapshotWriter {
         let current = try imageNames()
         var written = current.intersection(plan.snapshots.imageFilenames)
         let addingImages = !images.isEmpty && !plan.artworkToPrepare.isEmpty
-        // A batch that only adds artwork needs just one snapshot replacement.
-        if !addingImages || written.count < current.count {
+        let retired = current.subtracting(written)
+        // During an upgrade, keep the old snapshot and JPEGs live until the new files are on disk.
+        let replacingLegacy = addingImages && plan.artworkToPrepare.keys.contains { legacyArtwork[$0] != nil }
+        if !addingImages || (!retired.isEmpty && !replacingLegacy) {
             try save(plan.snapshots.keepingImages(written), changed: &changed)
-            try removeImages(current.subtracting(written))
+            try removeImages(retired)
         }
         guard addingImages else { return }
 
@@ -155,6 +171,7 @@ struct WidgetSnapshotWriter {
                 written.insert(filename)
             }
             try save(plan.snapshots.keepingImages(written), changed: &changed)
+            if replacingLegacy { try removeImages(retired) }
         } catch {
             try? removeImages(imageNames().subtracting(WidgetSnapshots(reading: files).imageFilenames))
             throw error
@@ -189,7 +206,7 @@ struct WidgetSnapshotWriter {
     }
 
     // Only budgeted artwork needs file sizes. The shelf can contain thousands of files.
-    private func imageNames() throws -> Set<String> {
+    func imageNames() throws -> Set<String> {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: files.images.path) else { return [] }
         return Set(try fileManager.contentsOfDirectory(atPath: files.images.path))

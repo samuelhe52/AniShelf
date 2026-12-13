@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import CryptoKit
 import DataProvider
 import Foundation
 import Kingfisher
@@ -226,6 +227,63 @@ struct LibraryWidgetTests {
         #expect(reloads.withLock { Set($0.suffix(2)) } == [.threePicks, .fromYourShelf])
     }
 
+    @MainActor @Test func offlineUpgradeKeepsWidgetArtworkUntilEachReplacementIsReady() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = WidgetSnapshotFiles(directory: directory)
+        let entry = AnimeEntry(
+            name: "Film", type: .movie, posterPath: "/poster.jpg", backdropPath: "/scene.jpg", tmdbID: 1)
+        entry.watchStatus = .watching
+        let (watching, sources) = LibraryWidgetPublisher.continueWatching(from: [entry], tracksProgress: false)
+        let shelf = ShelfWidgetProjection(entries: [entry], categories: [])
+        let row = try #require(watching.rows.first)
+        let newPoster = try #require(row.poster)
+        let newBackdrop = try #require(row.backdrop)
+        func oldName(_ url: URL, _ size: WidgetPosterSize) -> String {
+            let key = Data("\(url.absoluteString)\n\(size.rawValue)\nfocus-v3".utf8)
+            return SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined() + ".jpg"
+        }
+        let poster = oldName(try #require(entry.posterImage(.posterThumbnail)).url, .poster)
+        let backdrop = oldName(try #require(entry.backdropImage).url, .backdrop)
+        let oldImages = [poster: TestImageData.jpeg, backdrop: TestImageData.jpeg]
+        var oldRow = row
+        oldRow.poster = poster
+        oldRow.backdrop = backdrop
+        let writer = WidgetSnapshotWriter(files: files)
+        let old = WidgetSnapshots(continueWatching: .init(rows: [oldRow]))
+        try writer.write(writer.plan(old, availableArtwork: Set(oldImages.keys)), images: oldImages)
+
+        let online = Mutex<Set<WidgetPosterSize>>([])
+        let publisher = WidgetPublisher(
+            prepareArtwork: { _, needed in
+                needed.filter { _, size in online.withLock { $0.contains(size) } }.mapValues { _ in TestImageData.jpeg }
+            }, reload: { _ in })
+        await publisher.updateInstallations(
+            .init(kinds: [.continueWatching, .threePicks], shelfFilters: [.all]), files: files)
+        func publish(_ preparesArtwork: Bool) async {
+            await publisher.publish(
+                .init(continueWatching: watching), sources: sources, files: files,
+                library: .init(
+                    revision: .init(store: ObjectIdentifier(entry), number: 1), shelf: shelf,
+                    preparesArtwork: preparesArtwork, onlyIfUnpublished: false))
+        }
+        for preparesArtwork in [false, true] {
+            await publish(preparesArtwork)
+            #expect(ContinueWatchingSnapshot.read(from: files)?.imageFilenames == [poster, backdrop])
+            #expect(FromYourShelfSnapshot.read(from: files)?.imageFilenames == [backdrop])
+            for (name, data) in oldImages { #expect(try Data(contentsOf: files.image(name)) == data) }
+        }
+        online.withLock { $0 = [.poster] }
+        await publish(true)
+        #expect(ContinueWatchingSnapshot.read(from: files)?.imageFilenames == [newPoster, backdrop])
+        #expect(FromYourShelfSnapshot.read(from: files)?.imageFilenames == [backdrop])
+        online.withLock { $0 = [.backdrop] }
+        await publish(true)
+        #expect(ContinueWatchingSnapshot.read(from: files)?.imageFilenames == [newPoster, newBackdrop])
+        #expect(FromYourShelfSnapshot.read(from: files)?.imageFilenames == [newBackdrop])
+        #expect(try Set(FileManager.default.contentsOfDirectory(atPath: files.images.path)) == [newPoster, newBackdrop])
+    }
+
     @MainActor @Test func failedBackdropFallsBackToPosterWithoutDroppingOtherTitles() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -262,7 +320,7 @@ struct LibraryWidgetTests {
         entries[1].setEntryScore(EntryScore(halves: 10))
         entries[2].setEntryScore(EntryScore(halves: 9))
         let (snapshot, _) = ShelfWidgetProjection(entries: entries, categories: []).snapshot(
-            filters: [.all], rotationStart: day, preparesArtwork: false
+            filters: [.all], rotationStart: day
         )
         #expect(snapshot.picks.compactMap(\.dateStarted) == [day, day])
         #expect(snapshot.picks.filter { $0.dateFinished != nil }.map(\.title) == ["1", "2"])
@@ -277,7 +335,7 @@ struct LibraryWidgetTests {
         let projection = ShelfWidgetProjection(entries: [entry], categories: [], releaseTimeZone: timeZone)
 
         let (snapshot, _) = projection.snapshot(
-            filters: [.all], rotationStart: releaseDate, preparesArtwork: false
+            filters: [.all], rotationStart: releaseDate
         )
         #expect(snapshot.picks.first?.releaseYear == 2026)
     }

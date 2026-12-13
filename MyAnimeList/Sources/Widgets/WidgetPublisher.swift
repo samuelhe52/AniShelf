@@ -5,20 +5,20 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
-import SubjectFrame
-import SubjectFrameVision
 import CryptoKit
 import ImageIO
 import Kingfisher
 import OSLog
+import SubjectFrame
+import SubjectFrameVision
 import UniformTypeIdentifiers
 import WidgetKit
 
 extension WidgetPosterSize {
     private static let hexBytes = (0...255).map { String(format: "%02x", $0) }
 
-    func filename(for url: URL) -> String {
-        let variant = self == .thumbnail ? "" : "\nfocus-v5"
+    func filename(for url: URL, focusVersion: Int = 5) -> String {
+        let variant = self == .thumbnail ? "" : "\nfocus-v\(focusVersion)"
         let key = Data("\(url.absoluteString)\n\(rawValue)\(variant)".utf8)
         let hash = SHA256.hash(data: key).map { Self.hexBytes[Int($0)] }.joined()
         return "\(hash).jpg"
@@ -204,7 +204,7 @@ actor WidgetPublisher {
 
     func publish(
         _ snapshots: WidgetSnapshots, sources: Set<TMDbImage>, files: WidgetSnapshotFiles,
-        library: LibraryPublication? = nil
+        library: LibraryPublication? = nil, preparesArtwork: Bool = true
     ) async {
         guard !Task.isCancelled else { return }
         // Metadata can precede installation. Only confirmed readers can request new artwork.
@@ -217,15 +217,12 @@ actor WidgetPublisher {
 
         var updates = snapshots.keepingKinds(writableKinds)
         let active = installedKinds ?? []
-        var artwork: Set<TMDbImage> = writableKinds.isDisjoint(with: active) ? [] : sources
+        var artwork = sources
         if let library, let shelf = library.shelf, writableKinds.contains(.fromYourShelf) {
             let start =
                 FromYourShelfSnapshot.read(from: files)?.rotationStart
                 ?? Date(timeIntervalSince1970: floor(Date.now.timeIntervalSince1970 / 300) * 300)
-            let (snapshot, sources) = shelf.snapshot(
-                filters: installedShelfFilters, rotationStart: start,
-                preparesArtwork: library.preparesArtwork && active.contains(.fromYourShelf)
-            )
+            let (snapshot, sources) = shelf.snapshot(filters: installedShelfFilters, rotationStart: start)
             updates.shelf = snapshot
             artwork.formUnion(sources)
         }
@@ -233,19 +230,27 @@ actor WidgetPublisher {
         let publication = UUID()
         for kind in updates.kinds { latestPublications[kind] = publication }
         do {
-            let writer = WidgetSnapshotWriter(files: files)
-            // Publish edits immediately, including on data-only syncs. Reuse any exported
-            // artwork before asking Kingfisher for the missing variants.
-            try writer.write(writer.plan(updates), onChange: reloadReaders)
-            if let library {
-                for kind in updates.kinds { writtenRevisions[kind] = library.revision }
-            }
-            guard !artwork.isEmpty else { return }
+            var writer = WidgetSnapshotWriter(files: files)
+            let resident = try writer.imageNames()
             var candidates: [String: TMDbImage] = [:]
             for source in artwork {
                 let sizes: [WidgetPosterSize] = source.variant == .backdrop ? [.backdrop] : [.thumbnail, .poster]
-                for size in sizes { candidates[size.filename(for: source.url)] = source }
+                for size in sizes {
+                    let name = size.filename(for: source.url)
+                    guard !resident.contains(name) else { continue }
+                    candidates[name] = source
+                    // Match the exact source URL and size, even on metadata-only publications.
+                    if size != .thumbnail, !resident.isEmpty {
+                        let old = size.filename(for: source.url, focusVersion: 3)
+                        if resident.contains(old) { writer.legacyArtwork[name] = old }
+                    }
+                }
             }
+            try writer.write(writer.plan(updates, resident: resident), onChange: reloadReaders)
+            if let library {
+                for kind in updates.kinds { writtenRevisions[kind] = library.revision }
+            }
+            guard library?.preparesArtwork ?? preparesArtwork, !updates.kinds.isDisjoint(with: active) else { return }
 
             // Bound both decoded work and encoded bytes in flight. Each completed batch
             // survives cancellation; a failed backdrop makes its poster eligible next.

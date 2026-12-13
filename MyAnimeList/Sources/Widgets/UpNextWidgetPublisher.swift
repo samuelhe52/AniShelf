@@ -16,6 +16,7 @@ final class UpNextWidgetPublisher {
     struct Projection: Equatable {
         let snapshot: UpNextWidgetSnapshot
         let sources: Set<TMDbImage>
+        var preparesArtwork = true
     }
 
     private let publisher: WidgetPublisher
@@ -51,8 +52,9 @@ final class UpNextWidgetPublisher {
         foregroundTask?.cancel()
         guard active else {
             // Keep the local write alive even when the user immediately swipes home.
-            if let pending, !pending.sources.isEmpty {
-                enqueue(Projection(snapshot: pending.snapshot, sources: []))
+            if var pending, pending.preparesArtwork, !pending.sources.isEmpty {
+                pending.preparesArtwork = false
+                enqueue(pending)
             }
             if installedKinds?.isEmpty == false, !receivedTimeline {
                 foregroundTask = Task { await publishCached(library) }
@@ -148,15 +150,14 @@ final class UpNextWidgetPublisher {
         // Timeline can deliver a cached result before WidgetCenter returns, even on a cold tap.
         // Keep references to existing files during discovery, without requesting new images.
         guard
-            let projection = Self.project(
+            var projection = Self.project(
                 content: content, query: query, entries: library.airingTimelineEntries,
                 installedKinds: installedKinds ?? [.upNext, .weekAhead]
             )
         else { return }
         receivedTimeline = true
-        enqueue(
-            isForeground && installedKinds != nil
-                ? projection : Projection(snapshot: projection.snapshot, sources: []))
+        projection.preparesArtwork = isForeground && installedKinds != nil
+        enqueue(projection)
     }
 
     private func enqueue(_ projection: Projection) {
@@ -164,7 +165,9 @@ final class UpNextWidgetPublisher {
         publication?.cancel()
         pending = projection
         publication = Task(priority: .utility) {
-            await publisher.publish(.init(upNext: projection.snapshot), sources: projection.sources, files: files)
+            await publisher.publish(
+                .init(upNext: projection.snapshot), sources: projection.sources, files: files,
+                preparesArtwork: projection.preparesArtwork)
             guard !Task.isCancelled else { return }
             pending = nil
         }
