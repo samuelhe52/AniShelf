@@ -38,9 +38,12 @@ struct AniShelfWidgetBundle: WidgetBundle {
 
 struct ContinueWatchingWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: ContinueWatchingSnapshot.kind.rawValue, provider: ContinueWatchingProvider()) {
-            entry in
+        AppIntentConfiguration(
+            kind: ContinueWatchingSnapshot.kind.rawValue,
+            intent: WidgetArtworkConfiguration.self, provider: ContinueWatchingProvider()
+        ) { entry in
             ContinueWatchingView(entry: entry)
+                .environment(\.widgetFullColorArtwork, entry.fullColorArtwork)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Now Watching")
@@ -59,6 +62,7 @@ struct ContinueWatchingEntry: TimelineEntry {
     let snapshot: ContinueWatchingSnapshot?
     let calendar: Calendar
     var presentation: WidgetEntryPresentation = .live
+    var fullColorArtwork = false
 
     static func rowLimit(for family: WidgetFamily) -> Int {
         switch family {
@@ -73,23 +77,24 @@ struct ContinueWatchingEntry: TimelineEntry {
     }
 }
 
-fileprivate struct ContinueWatchingProvider: TimelineProvider {
+fileprivate struct ContinueWatchingProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ContinueWatchingEntry {
         ContinueWatchingEntry(
             date: .now, snapshot: sample, calendar: ContinueWatchingSnapshot.calendar, presentation: .placeholder
         )
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (ContinueWatchingEntry) -> Void) {
-        completion(
-            ContinueWatchingEntry(
-                date: .now, snapshot: snapshot ?? (context.isPreview ? sample : nil),
-                calendar: ContinueWatchingSnapshot.calendar, presentation: context.isPreview ? .preview : .live
-            )
+    func snapshot(for configuration: WidgetArtworkConfiguration, in context: Context) async -> ContinueWatchingEntry {
+        ContinueWatchingEntry(
+            date: .now, snapshot: snapshot ?? (context.isPreview ? sample : nil),
+            calendar: ContinueWatchingSnapshot.calendar, presentation: context.isPreview ? .preview : .live,
+            fullColorArtwork: configuration.fullColorArtwork
         )
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<ContinueWatchingEntry>) -> Void) {
+    func timeline(for configuration: WidgetArtworkConfiguration, in context: Context) async -> Timeline<
+        ContinueWatchingEntry
+    > {
         let now = Date.now
         let calendar = ContinueWatchingSnapshot.calendar
         let snapshot = self.snapshot
@@ -97,8 +102,11 @@ fileprivate struct ContinueWatchingProvider: TimelineProvider {
             snapshot?.entryDates(
                 from: now, calendar: calendar, rowLimit: ContinueWatchingEntry.rowLimit(for: context.family)
             ) ?? [now]
-        let entries = dates.map { ContinueWatchingEntry(date: $0, snapshot: snapshot, calendar: calendar) }
-        completion(Timeline(entries: entries, policy: .never))
+        let fullColorArtwork = configuration.fullColorArtwork
+        let entries = dates.map {
+            ContinueWatchingEntry(date: $0, snapshot: snapshot, calendar: calendar, fullColorArtwork: fullColorArtwork)
+        }
+        return Timeline(entries: entries, policy: .never)
     }
 
     private var snapshot: ContinueWatchingSnapshot? {
@@ -124,6 +132,7 @@ struct FromYourShelfWidget: Widget {
             intent: FromYourShelfConfiguration.self, provider: FromYourShelfProvider<FromYourShelfConfiguration>()
         ) { entry in
             FromYourShelfView(entry: entry, title: "From Your Shelf")
+                .environment(\.widgetFullColorArtwork, entry.fullColorArtwork)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("From Your Shelf")
@@ -140,6 +149,7 @@ struct ThreePicksWidget: Widget {
             intent: ThreePicksConfiguration.self, provider: FromYourShelfProvider<ThreePicksConfiguration>()
         ) { entry in
             FromYourShelfView(entry: entry, title: "Three Picks")
+                .environment(\.widgetFullColorArtwork, entry.fullColorArtwork)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Three Picks")
@@ -153,6 +163,7 @@ struct FromYourShelfEntry: TimelineEntry {
     let date: Date
     let selection: ShelfSelection?
     var presentation: WidgetEntryPresentation = .live
+    var fullColorArtwork = false
 }
 
 fileprivate struct FromYourShelfProvider<Intent: ShelfWidgetConfiguration>: AppIntentTimelineProvider {
@@ -162,24 +173,31 @@ fileprivate struct FromYourShelfProvider<Intent: ShelfWidgetConfiguration>: AppI
 
     func snapshot(for configuration: Intent, in context: Context) async -> FromYourShelfEntry {
         let now = Date.now
-        if context.isPreview { return FromYourShelfEntry(date: now, selection: sample, presentation: .preview) }
-        var shelf = shelf(for: configuration)
-        return FromYourShelfEntry(date: now, selection: shelf?.selection(at: now))
+        var shelf = context.isPreview ? nil : shelf(for: configuration)
+        return FromYourShelfEntry(
+            date: now, selection: context.isPreview ? sample : shelf?.selection(at: now),
+            presentation: context.isPreview ? .preview : .live, fullColorArtwork: configuration.fullColorArtwork
+        )
     }
 
     func timeline(for configuration: Intent, in context: Context) async -> Timeline<FromYourShelfEntry> {
         let now = Date.now
-        guard var shelf = shelf(for: configuration) else {
-            return Timeline(entries: [FromYourShelfEntry(date: now, selection: nil)], policy: .never)
+        let fullColorArtwork = configuration.fullColorArtwork
+        func entry(at date: Date, selection: ShelfSelection?) -> FromYourShelfEntry {
+            FromYourShelfEntry(date: date, selection: selection, fullColorArtwork: fullColorArtwork)
         }
 
-        var entries = [FromYourShelfEntry(date: now, selection: shelf.selection(at: now))]
+        guard var shelf = shelf(for: configuration) else {
+            return Timeline(entries: [entry(at: now, selection: nil)], policy: .never)
+        }
+
+        var entries = [entry(at: now, selection: shelf.selection(at: now))]
         guard shelf.rotates else { return Timeline(entries: entries, policy: .never) }
 
         let horizon = now.addingTimeInterval(86_400)
         var date = shelf.nextDate(after: now)
         while date < horizon && entries.count < 24 {
-            entries.append(FromYourShelfEntry(date: date, selection: shelf.selection(at: date)))
+            entries.append(entry(at: date, selection: shelf.selection(at: date)))
             date = shelf.nextDate(after: date)
         }
         return Timeline(entries: entries, policy: .after(date))

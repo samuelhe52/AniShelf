@@ -10,9 +10,12 @@ import WidgetKit
 
 struct WeekAheadWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetSnapshotKind.weekAhead.rawValue, provider: UpNextProvider(weekAhead: true)) {
-            entry in
+        AppIntentConfiguration(
+            kind: WidgetSnapshotKind.weekAhead.rawValue,
+            intent: WidgetArtworkConfiguration.self, provider: UpNextProvider(weekAhead: true)
+        ) { entry in
             WeekAheadView(entry: entry)
+                .environment(\.widgetFullColorArtwork, entry.fullColorArtwork)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Week Ahead")
@@ -84,6 +87,7 @@ fileprivate struct WeekDayColumn: View {
             Text(day.date, format: .dateTime.weekday(.abbreviated))
                 .font(.caption2.weight(today ? .bold : .medium))
                 .foregroundStyle(today ? Color.blue : .secondary)
+                .widgetAccentable(today)
             Text(day.date, format: .dateTime.day())
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(highlighted ? (scheme == .dark ? Color.black : .white) : .primary)
@@ -91,6 +95,7 @@ fileprivate struct WeekDayColumn: View {
                 .background {
                     if highlighted { Capsule().fill(.blue) }
                 }
+                .widgetAccentable(today)
             if !textSize.isAccessibilitySize {
                 GeometryReader { bounds in
                     posterStack(in: bounds.size)
@@ -104,17 +109,18 @@ fileprivate struct WeekDayColumn: View {
                 }
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(today ? Color.blue : .primary)
+                .widgetAccentable(today)
             } else {
                 Text(verbatim: "—")
                     .font(.caption2)
                     .accessibilityLabel("Schedule unavailable")
+                    .widgetAccentable(today)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .lineLimit(1)
         .minimumScaleFactor(0.65)
         .monospacedDigit()
-        .widgetAccentable(today)
         .accessibilityElement(children: .combine)
     }
 

@@ -5,10 +5,26 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
-import SubjectFrame
+import AppIntents
 import ImageIO
+import SubjectFrame
 import SwiftUI
 import WidgetKit
+
+struct WidgetArtworkConfiguration: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Artwork"
+
+    @Parameter(title: "Always Show in Full Color", default: false) var fullColorArtwork: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        When(widgetFamily: .oneOf, [.systemSmall, .systemMedium, .systemLarge]) {
+            Summary { \.$fullColorArtwork }
+        } otherwise: {
+            // Lock Screen accessories don't show artwork.
+            Summary()
+        }
+    }
+}
 
 enum WidgetTypesetting {
     // WidgetKit can lay out text under the device language while drawing in the app's language.
@@ -76,6 +92,7 @@ extension EnvironmentValues {
     /// How many lines a small widget's title may take under an artwork band.
     @Entry var widgetBandTitleLines = 1
     @Entry var widgetHasArtworkScrim = false
+    @Entry var widgetFullColorArtwork = false
 
     var widgetIsInStandBy: Bool {
         // A vibrant widget on the Mac desktop can also have its background removed.
@@ -132,6 +149,7 @@ struct WidgetArtwork: View {
     var roundedCorners: RoundedCorners = .all
     var fallbackFilename: String?
     @Environment(\.redactionReasons) private var redaction
+    @Environment(\.widgetFullColorArtwork) private var fullColorArtwork
 
     var body: some View {
         let artwork =
@@ -144,7 +162,7 @@ struct WidgetArtwork: View {
                 if let artwork {
                     Image(decorative: artwork.image, scale: 1)
                         .resizable()
-                        .widgetAccentedRenderingMode(.accentedDesaturated)
+                        .widgetAccentedRenderingMode(fullColorArtwork ? .fullColor : .accentedDesaturated)
                         .scaledToFill()
                         .offset(artwork.offset)
                 } else if !redaction.contains(.placeholder) {

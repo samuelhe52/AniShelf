@@ -116,9 +116,8 @@ Slices, each its own PR, merged before the next starts:
 
 - Keep artwork framing and captions fixed across appearances. Darken the image behind
   text in full color; fade it into the system material in clear and tinted modes.
-- Images use `widgetAccentedRenderingMode(.accentedDesaturated)` (Samuel's default, to
-  be judged on device), so tinted and clear-glass Home Screens recolor them with the
-  rest of the widget.
+- Clear and tinted appearances recolor artwork by default. Each widget can keep its
+  artwork in full color instead ([019](019-full-color.md)).
 - Check every size in light, dark, tinted, and clear appearances.
 
 ### Tap route
@@ -181,7 +180,7 @@ category and status filter).
 | Images produced by the app, budgeted and swept | The extension stays offline and within memory; disk stays small. The fork cached 48 full-size images. |
 | Episodes leave at airtime | Samuel's choice. Keeping today's aired episodes would pair with a mark-watched action later. |
 | Same shows as Timeline, no widget setting | Samuel's choice; one rule for both surfaces. |
-| `accentedDesaturated` images | Samuel's default; judged on device. Full color was the alternative. |
+| `accentedDesaturated` images | Samuel's default. Full color is now a per-widget option ([019](019-full-color.md)). |
 | Full shelf export | Replaces daily pages, which skipped or repeated titles at different rotation speeds. |
 | Tap switches to Timeline and opens the card | Episode cards belong to the Timeline style on iOS (052.006). The fallback is the entry detail. |
 | One extension for iOS and native Mac | Share the layouts and offline data rules. Mac clicks use the window's inspector. |
@@ -211,3 +210,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-13: extend the five existing widgets to native Mac, replacing the iOS-only target and App Group decision — see [016-native-mac.md](016-native-mac.md)
 - Updated 2026-12-13: replace separate clear and tinted layouts with a fade behind captions — see [017-artwork-fade.md](017-artwork-fade.md)
 - Updated 2026-12-13: separate Mac Debug and installed widget registrations — see [018-mac-debug-registration.md](018-mac-debug-registration.md)
+- Updated 2026-12-13: keep artwork in full color per widget — see [019-full-color.md](019-full-color.md)
