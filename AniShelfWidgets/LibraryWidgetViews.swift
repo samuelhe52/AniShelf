@@ -15,7 +15,7 @@ struct ContinueWatchingView: View {
     @Environment(\.widgetContentMargins) private var margins
     @Environment(\.widgetIsInStandBy) private var standby
 
-    private let heading: LocalizedStringResource = "Continue Watching"
+    private let heading: LocalizedStringResource = "Now Watching"
     private let icon = "play.circle.fill"
 
     var body: some View {

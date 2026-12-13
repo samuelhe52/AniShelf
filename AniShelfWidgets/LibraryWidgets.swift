@@ -43,7 +43,7 @@ struct ContinueWatchingWidget: Widget {
             ContinueWatchingView(entry: entry)
                 .containerBackground(.background, for: .widget)
         }
-        .configurationDisplayName("Continue Watching")
+        .configurationDisplayName("Now Watching")
         .description("See your progress on the shows you’re watching.")
         #if os(iOS)
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])

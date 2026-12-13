@@ -197,22 +197,6 @@
         }
       }
     },
-    "Continue Watching" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "視聴を続ける"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "继续观看"
-          }
-        }
-      }
-    },
     "Dropped" : {
       "localizations" : {
         "ja" : {
@@ -678,6 +662,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已知范围内暂无播出安排"
+          }
+        }
+      }
+    },
+    "Now Watching" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴中"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在看"
           }
         }
       }
