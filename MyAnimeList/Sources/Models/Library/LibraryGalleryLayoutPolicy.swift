@@ -16,6 +16,7 @@ struct LibraryGalleryLayoutPolicy {
         static let reflectionFraction: CGFloat = 0.22
 
         let cardSize: CGSize
+        let outerOpacity: CGFloat
         let slotWidth: CGFloat
         let visibleNeighbors: Int
         let limitsPosterBias: Bool
@@ -44,7 +45,9 @@ struct LibraryGalleryLayoutPolicy {
             return limitsPosterBias ? min(bias, 24) : bias
         }
 
-        /// The top of the header within the slot. Roomy windows lift it up to
+        /// The top of the header within the slot.
+        ///
+        /// Roomy windows lift it up to
         /// `roomyHeaderLift` further from the poster, out of space the posters do not use.
         func headerTop(in slotHeight: CGFloat) -> CGFloat {
             let spare = spareHeight(in: slotHeight)
@@ -68,8 +71,13 @@ struct LibraryGalleryLayoutPolicy {
             let magnitude = abs(distance)
             let side: CGFloat = distance < 0 ? -1 : 1
             let current = projection(at: magnitude)
-            let limit = CGFloat(visibleNeighbors)
-            let opacity = 1 - min(max((magnitude - limit) * 2, 0), 1)
+            func visibility(through limit: CGFloat) -> CGFloat {
+                1 - min(max((magnitude - limit) * 2, 0), 1)
+            }
+            let opacity =
+                visibleNeighbors == 1
+                ? visibility(through: 1)
+                : max(visibility(through: 3), outerOpacity * visibility(through: 5))
             guard opacity > 0 else {
                 // A hidden card's layout slot lies under the visible neighbors, and a
                 // render-only transform cannot turn off its hit testing. Park it far
@@ -119,6 +127,8 @@ struct LibraryGalleryLayoutPolicy {
         /// Height the watch dates header asks for; 0 when it is turned off.
         var headerHeight: CGFloat = 0
         var limitsPosterBias = false
+        /// Landscape iPhone only. 0 keeps the bars, 1 fills the shelf with three neighbors.
+        var immersion: CGFloat?
     }
 
     func layout(for input: Input) -> Layout {
@@ -127,7 +137,7 @@ struct LibraryGalleryLayoutPolicy {
         // Decide the arrangement from the full height, so the header never flips it.
         let isWide = width > height * 1.45
         let full = layout(width: width, posterHeight: height, isWide: isWide, input: input)
-        guard input.headerHeight > 0 else { return full }
+        guard (input.immersion ?? 0) == 0, input.headerHeight > 0 else { return full }
 
         // Keep the header only while the posters stay large enough to carry badges.
         var withHeader = layout(
@@ -139,17 +149,22 @@ struct LibraryGalleryLayoutPolicy {
     }
 
     private func layout(width: CGFloat, posterHeight: CGFloat, isWide: Bool, input: Input) -> Layout {
+        let shelfWidth = max(0, width - 24) / 5.1
         let widthLimit =
             isWide
-            ? max(0, width - 24) / 5.1
+            ? shelfWidth
             : width * (input.dynamicTypeSize.isAccessibilitySize ? 0.74 : 0.68)
         let heightLimit =
             max(0, posterHeight - Layout.reflectionGap) / (1.5 * (1 + Layout.reflectionFraction))
-        let cardWidth = min(widthLimit, heightLimit, 420)
+        let progress = min(max(input.immersion ?? 0, 0), 1)
+        let cardWidth = min(widthLimit + (width - widthLimit) * progress, heightLimit, 420)
+        // Keep paging independent of bar insets and caption height throughout the transition.
+        let strideWidth = input.immersion == nil ? cardWidth : shelfWidth
         return Layout(
             cardSize: CGSize(width: cardWidth, height: cardWidth * 1.5),
-            slotWidth: max(1, cardWidth * 0.46),
-            visibleNeighbors: isWide ? 5 : 1,
+            outerOpacity: 1 - progress,
+            slotWidth: max(1, strideWidth * 0.46),
+            visibleNeighbors: progress == 1 ? 3 : (isWide ? 5 : 1),
             limitsPosterBias: input.limitsPosterBias
         )
     }

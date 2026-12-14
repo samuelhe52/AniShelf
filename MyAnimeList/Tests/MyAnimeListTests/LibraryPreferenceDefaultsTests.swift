@@ -89,6 +89,11 @@ struct LibraryPreferenceDefaultsTests {
         #expect(String.cloudSyncedPreferenceKeys.contains(.defaultPosterLanguage))
     }
 
+    @Test func immersiveGalleryStaysOnThisDevice() {
+        #expect(String.allPreferenceKeys.contains(.libraryGalleryImmersive))
+        #expect(!String.cloudSyncedPreferenceKeys.contains(.libraryGalleryImmersive))
+    }
+
     @Test func testAiringReminderPreferencesRemainDeviceLocal() {
         #expect(!String.allPreferenceKeys.contains(.airingReminderSubscriptions))
         #expect(!String.allPreferenceKeys.contains(.airingReminderDefaultTimingOffsetMinutes))

@@ -21,6 +21,8 @@ import SwiftUI
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
         @State private var widgetRequest: WidgetRouteCoordinator.Request?
+        @Environment(\.self) private var environment
+        @AppStorage(.libraryGalleryImmersive) private var prefersImmersiveGallery = false
         @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
         @Environment(AppReviewPromptController.self) var appReview
 
@@ -354,6 +356,24 @@ import SwiftUI
             )
         }
 
+        private var isLandscapePhone: Bool {
+            guard UIDevice.current.userInterfaceIdiom == .phone, verticalSizeClass == .compact else { return false }
+            if #available(iOS 27.1, *), environment.toolbarVerticalEdge != nil { return false }
+            return true
+        }
+
+        private var canToggleImmersion: Bool {
+            libraryViewStyle == .gallery && galleryStyle == .carousel && isLandscapePhone
+                && !browse.isSearching && !interaction.isMultiSelecting && !showProfileSettings
+        }
+
+        private var isImmersive: Bool { canToggleImmersion && prefersImmersiveGallery }
+
+        private var immersionAction: (() -> Void)? {
+            guard canToggleImmersion else { return nil }
+            return { withAnimation(.smooth(duration: 0.35)) { prefersImmersiveGallery.toggle() } }
+        }
+
         private func libraryBrowserStack(windowWidth: CGFloat) -> some View {
             NavigationStack {
                 ZStack {
@@ -386,10 +406,15 @@ import SwiftUI
                         exitMultiSelection: exitMultiSelection,
                         applyBatchAction: applyBatchAction,
                         deleteSelectedEntries: deleteSelectedEntries,
+                        enterImmersion: immersionAction,
                         openProfileSettings: openProfileSettings,
                         openCategoryManager: openCategoryManager
                     )
                 }
+                .toolbarVisibility(isImmersive ? .hidden : .automatic, for: .navigationBar, .bottomBar)
+                .toolbarBackgroundVisibility(canToggleImmersion ? .hidden : .automatic, for: .navigationBar, .bottomBar)
+                .persistentSystemOverlays(isImmersive ? .hidden : .automatic)
+                .animation(.smooth(duration: 0.35), value: isImmersive)
                 .environment(interaction)
                 .environment(interaction.actions)
                 .navigationTitle("")
@@ -410,6 +435,22 @@ import SwiftUI
                 .libraryBrowseSearch(browse, scope: scope, appReview: appReview, reveal: { _ in })
                 .allowsHitTesting(!showProfileSettings)
                 .accessibilityHidden(showProfileSettings)
+            }
+            // The navigation content moves down immediately when the bars return.
+            // Keep the exit button in window coordinates as it disappears.
+            .overlay(alignment: .topTrailing) {
+                if isImmersive, let toggleImmersion = immersionAction {
+                    Button(
+                        "Exit Immersive Mode", systemImage: "arrow.down.right.and.arrow.up.left",
+                        action: toggleImmersion
+                    )
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .frame(width: 44, height: 44)
+                    .padding([.top, .trailing], 12)
+                    .transition(.scale.combined(with: .opacity).animation(.easeOut(duration: 0.15)))
+                }
             }
         }
 
@@ -446,6 +487,9 @@ import SwiftUI
                             displayIDs: layoutIDs,
                             detailActions: detailActions,
                             windowWidth: windowWidth,
+                            isLandscapePhone: isLandscapePhone,
+                            isImmersive: isImmersive,
+                            toggleImmersion: immersionAction,
                             limitsPosterBias: horizontalSizeClass == .regular && verticalSizeClass == .regular
                         )
                         // The landscape shelf needs the full height.

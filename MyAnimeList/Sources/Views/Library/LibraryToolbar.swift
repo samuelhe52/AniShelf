@@ -24,6 +24,7 @@ import SwiftUI
         let exitMultiSelection: () -> Void
         let applyBatchAction: (LibraryBatchAction) -> Void
         let deleteSelectedEntries: () -> Void
+        let enterImmersion: (() -> Void)?
         let openProfileSettings: () -> Void
         let openCategoryManager: () -> Void
 
@@ -149,6 +150,13 @@ import SwiftUI
                         LibrarySelectButton(action: enterMultiSelection)
                     } else if libraryViewStyle == .airing, AiringTimelineStore.shared.isEnabled {
                         AiringTimelineRefreshButton()
+                    }
+                }
+                if let enterImmersion {
+                    ToolbarItem(placement: .platformTrailing) {
+                        Button(
+                            "Enter Immersive Mode", systemImage: "arrow.up.left.and.arrow.down.right",
+                            action: enterImmersion)
                     }
                 }
                 ToolbarItem(placement: .platformTrailing) {

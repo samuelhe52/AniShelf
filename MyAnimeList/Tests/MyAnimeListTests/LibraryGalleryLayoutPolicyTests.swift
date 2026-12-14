@@ -39,6 +39,29 @@ struct LibraryGalleryLayoutPolicyTests {
         #expect(layout.pose(at: 5).scale < layout.pose(at: 1).scale)
     }
 
+    @Test func immersionFillsHeightWithoutMovingScrollTargets() {
+        let standard = policy.layout(for: .init(availableSize: CGSize(width: 746, height: 235), immersion: 0))
+        let expanded = policy.layout(
+            for: .init(
+                availableSize: CGSize(width: 746, height: 355), headerHeight: 84, immersion: 1))
+
+        #expect(expanded.slotWidth == standard.slotWidth)
+        #expect(expanded.cardSize.width > standard.cardSize.width * 1.4)
+        #expect(abs(expanded.renderedHeight - 355) < 0.001)
+        #expect(!expanded.showsHeader)
+        #expect(expanded.visibleNeighbors == 3)
+        #expect(expanded.pose(at: 3).opacity == 1)
+        #expect(expanded.pose(at: 4).opacity == 0)
+        #expect(expanded.pose(at: 4).offset == LibraryGalleryLayoutPolicy.Layout.hiddenCardOffset)
+
+        let halfway = policy.layout(for: .init(availableSize: CGSize(width: 746, height: 295), immersion: 0.5))
+        #expect(halfway.slotWidth == standard.slotWidth)
+        #expect(standard.cardSize.width < halfway.cardSize.width && halfway.cardSize.width < expanded.cardSize.width)
+        #expect(halfway.pose(at: 0).offset == 0)
+        #expect(halfway.pose(at: 5).opacity == 0.5)
+        #expect(halfway.pose(at: 5).offset < LibraryGalleryLayoutPolicy.Layout.hiddenCardOffset)
+    }
+
     @Test func accessibilityCaptionLeavesRoomForPosterAndReflection() {
         let size = CGSize(width: 402, height: 420)
         let layout = policy.layout(for: .init(availableSize: size, dynamicTypeSize: .accessibility2))

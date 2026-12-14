@@ -5978,6 +5978,22 @@
         }
       }
     },
+    "Enter Immersive Mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没入モードに入る"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进入沉浸模式"
+          }
+        }
+      }
+    },
     "Enter a title to search TVMaze." : {
       "localizations" : {
         "ja" : {
@@ -6494,6 +6510,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "现有iCloud数据保持不变。"
+          }
+        }
+      }
+    },
+    "Exit Immersive Mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没入モードを終了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出沉浸模式"
           }
         }
       }
