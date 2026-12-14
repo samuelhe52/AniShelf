@@ -138,6 +138,50 @@ extension EntryDetailViewModelTests {
         #expect(await loader.requestCount == 1)
     }
 
+    @Test @MainActor func testSeasonHeaderFollowsSharedParentWithoutReplacingSiblingDetail() {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let parent = AnimeEntry(name: "Original", type: .series, tmdbID: 42)
+        parent.setDisplayState(false)
+        let sibling = AnimeEntry(
+            name: "Season 2", type: .season(seasonNumber: 2, parentSeriesID: 42), tmdbID: 44,
+            detail: .init(language: Language.english.rawValue, title: "Saved title", subtitle: "Season 2")
+        )
+        sibling.parentSeriesEntry = parent
+        let model = EntryDetailViewModel(repository: repository)
+        model.prepare(for: sibling, language: .english)
+        #expect(model.displayTitle == "Original")
+
+        parent.name = "Refreshed"
+        #expect(model.displayTitle == "Refreshed")
+        #expect(model.subtitleText == "Season 2")
+        #expect(sibling.detail?.title == "Saved title")
+
+        sibling.parentSeriesEntry = nil
+        #expect(model.displayTitle == "Saved title")
+    }
+
+    @Test @MainActor func testManualRefreshClearsFailureAndSettlesMissingLogo() async {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let loader = FailingEntryDetailLoader()
+        let entry = AnimeEntry.template(id: 806)
+        let session = EntryDetailSession(
+            entry: entry, repository: repository,
+            detailInfoLoader: { type, id, language in
+                try await loader.load(entryType: type, tmdbID: id, language: language)
+            }
+        )
+        await session.model.load(for: entry, language: .japanese)
+        #expect(session.model.loadError != nil)
+
+        entry.replaceDetail(from: .init(language: Language.english.rawValue, title: "Manual"))
+        session.applyManualRefresh(language: .english)
+        await session.model.load(for: entry, language: .english, includesTitleLogo: true)
+
+        #expect(session.model.loadError == nil)
+        #expect(session.model.displayTitle == "Manual")
+        #expect(await loader.requestCount == 1)
+    }
+
     @Test @MainActor func testEntryDetailRetriesSameRequestAfterFailure() async {
         let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
         let loader = FailingEntryDetailLoader()

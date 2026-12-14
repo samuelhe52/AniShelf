@@ -190,7 +190,7 @@ final class LibraryProfileSettingsActions {
     ) {
         // Every window and the menu bar can start a refresh; overlapping runs would double the
         // TMDb requests and fight over the progress toast (docs-ai 028).
-        guard !store.isRefreshingAllMetadata else {
+        guard !store.isRefreshingMetadata else {
             libraryStoreLogger.info("Skipped a metadata refresh request while one is running.")
             // Finish this caller's reporter too, such as What's New's in-progress button.
             options.reporter.report(

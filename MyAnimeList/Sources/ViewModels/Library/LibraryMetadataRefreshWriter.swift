@@ -31,11 +31,78 @@ struct LibraryMetadataRefreshApplyResult: Sendable {
     var skippedCount: Int
 }
 
+enum EntryMetadataRefreshError: Error {
+    case targetChanged
+}
+
 struct LibraryMetadataRefreshWriter: Sendable {
     private let modelContainer: ModelContainer
 
     init(modelContainer: ModelContainer) {
         self.modelContainer = modelContainer
+    }
+
+    /// Keep the final identity check and save synchronous with respect to other windows.
+    /// A separate context leaves pending user edits out of this transaction.
+    @MainActor
+    func applyEntryRefresh(
+        entryID: PersistentIdentifier, identity: LibraryEntryIdentity,
+        fetched: (EntryMetadata, AnimeEntryDetailDTO), parent: (EntryMetadata, AnimeEntryDetailDTO)?
+    ) throws -> (changed: Bool, parentID: PersistentIdentifier?) {
+        let context = ModelContext(modelContainer)
+        context.autosaveEnabled = false
+        guard let target = try entry(for: entryID, in: context), target.onDisplay,
+            target.libraryIdentity == identity,
+            LibraryEntryIdentity(entryType: fetched.0.type, tmdbID: fetched.0.tmdbID) == identity
+        else { throw EntryMetadataRefreshError.targetChanged }
+
+        if let seriesID = identity.parentSeriesID {
+            guard let (info, detail) = parent, info.type == .series, info.tmdbID == seriesID else {
+                throw EntryMetadataRefreshError.targetChanged
+            }
+            let series: AnimeEntry
+            if let linked = target.parentSeriesEntry, linked.type == .series, linked.tmdbID == seriesID {
+                series = linked
+            } else if let existing = try existingEntry(tmdbID: seriesID, in: context) {
+                series = existing
+                target.parentSeriesEntry = series
+            } else {
+                series = AnimeEntry(fromInfo: info)
+                series.setDisplayState(false)
+                context.insert(series)
+                target.parentSeriesEntry = series
+            }
+            series.applyRefresh(info: info, detail: detail, replaceGraphIn: context)
+        }
+        target.applyRefresh(info: fetched.0, detail: fetched.1, replaceGraphIn: context)
+        let changed = context.hasChanges
+        if changed {
+            try context.save()
+            mergeIntoEditedEntry(target, info: fetched.0)
+            if let series = target.parentSeriesEntry, let parent {
+                mergeIntoEditedEntry(series, info: parent.0)
+            }
+        }
+        return (changed, target.parentSeriesEntry?.id)
+    }
+
+    /// SwiftData can skip the incoming relationships of a row with unsaved tracking edits.
+    /// Reuse the saved objects; replacing the detail here would insert it twice.
+    @MainActor
+    private func mergeIntoEditedEntry(_ saved: AnimeEntry, info: EntryMetadata) {
+        let main = modelContainer.mainContext
+        guard main.hasChanges, let edited: AnimeEntry = main.registeredModel(for: saved.id),
+            edited.hasChanges, !edited.isDeleted
+        else { return }
+        if !edited.matchesRefreshMetadata(info) {
+            edited.replaceMetadata(from: info, preservingCustomPoster: true)
+        }
+        if let detail = saved.detail, edited.detail?.persistentModelID != detail.persistentModelID {
+            edited.detail = main.model(for: detail.persistentModelID) as? AnimeEntryDetail
+        }
+        if edited.parentSeriesEntry?.id != saved.parentSeriesEntry?.id {
+            edited.parentSeriesEntry = saved.parentSeriesEntry.flatMap { main.model(for: $0.id) as? AnimeEntry }
+        }
     }
 
     func apply(
@@ -75,31 +142,9 @@ struct LibraryMetadataRefreshWriter: Sendable {
                 guard let entry = try entry(for: update.entryID, in: modelContext) else { continue }
                 entriesByID[update.entryID] = entry
 
-                let metadataChanged = !entry.matchesRefreshMetadata(update.info)
-                let detailChanged = !LibraryMetadataRefreshDetailComparator.matches(
-                    existing: entry.detail,
-                    fetched: update.detail
-                )
-                let shouldClearParent =
-                    update.info.type.parentSeriesID == nil
-                    && entry.parentSeriesEntry != nil
-
-                guard metadataChanged || detailChanged || shouldClearParent else {
+                guard entry.applyRefresh(info: update.info, detail: update.detail) else {
                     skippedIDs.insert(update.entryID)
                     continue
-                }
-
-                if metadataChanged {
-                    entry.replaceMetadata(
-                        from: update.info,
-                        preservingCustomPoster: update.preservingCustomPoster
-                    )
-                }
-                if detailChanged {
-                    entry.replaceDetail(from: update.detail)
-                }
-                if shouldClearParent {
-                    entry.parentSeriesEntry = nil
                 }
                 hasChanges = true
                 writtenIDs.insert(update.entryID)
@@ -197,6 +242,33 @@ struct LibraryMetadataRefreshWriter: Sendable {
 }
 
 extension AnimeEntry {
+    @discardableResult
+    fileprivate func applyRefresh(
+        info: EntryMetadata, detail: AnimeEntryDetailDTO, replaceGraphIn context: ModelContext? = nil
+    ) -> Bool {
+        let metadataChanged = !matchesRefreshMetadata(info)
+        let detailChanged = !LibraryMetadataRefreshDetailComparator.matches(existing: self.detail, fetched: detail)
+        let clearParent = info.type.parentSeriesID == nil && parentSeriesEntry != nil
+        if metadataChanged {
+            // A poster chosen while TMDb was loading belongs to the user, not the response.
+            replaceMetadata(from: info, preservingCustomPoster: true)
+        }
+        if detailChanged {
+            if let context, let previous = self.detail {
+                // An open detail can retain faults for children that an in-place rewrite deletes.
+                // Swap the root so the UI reads all five collections from the same save.
+                let replacement = AnimeEntryDetail(from: detail)
+                context.insert(replacement)
+                self.detail = replacement
+                context.delete(previous)
+            } else {
+                replaceDetail(from: detail)
+            }
+        }
+        if clearParent { parentSeriesEntry = nil }
+        return metadataChanged || detailChanged || clearParent
+    }
+
     fileprivate func matchesRefreshMetadata(_ info: EntryMetadata) -> Bool {
         var persistedMetadata = entryMetadata
         var fetchedMetadata = info

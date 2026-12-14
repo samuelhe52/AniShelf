@@ -156,7 +156,20 @@ final class EntryDetailViewModel {
     private(set) var heroImage: TMDbImage?
     private(set) var logoImage: TMDbImage?
     private(set) var primaryLinkURL: URL?
-    private(set) var displayTitle = ""
+    private var fallbackTitle = ""
+    @ObservationIgnored private weak var seasonEntry: AnimeEntry?
+    @ObservationIgnored private var seasonWasManaged = false
+
+    /// All open seasons follow their shared series, even if only a sibling was refreshed.
+    var displayTitle: String {
+        guard let seasonEntry, !seasonEntry.isDeleted,
+            !seasonWasManaged || seasonEntry.modelContext != nil,
+            let parent = seasonEntry.parentSeriesEntry, !parent.isDeleted,
+            !seasonWasManaged || parent.modelContext != nil
+        else { return fallbackTitle }
+        return parent.name
+    }
+
     private(set) var subtitleText: String?
     private(set) var metadataLineItems: [String] = []
     private(set) var overviewText = String(localized: EntryDetailL10n.noOverviewAvailable)
@@ -185,7 +198,7 @@ final class EntryDetailViewModel {
     private var preparedRequestKey: String?
     /// The request last fetched from the network, which also settles whether a logo exists.
     private var fetchedRequestKey: String?
-    /// The request the current generation loads; only a different request starts a new one.
+    /// A different request or a manual refresh supersedes the current generation.
     private var loadingRequestKey: String?
     private var loadGeneration = 0
     private var activeLoadCount = 0
@@ -231,7 +244,9 @@ final class EntryDetailViewModel {
         loadedRequestKey = nil
         appliedDetailContent = nil
 
-        displayTitle = entry.displayName
+        seasonEntry = entry.isSeason ? entry : nil
+        seasonWasManaged = seasonEntry?.modelContext != nil
+        fallbackTitle = entry.name
         subtitleText = nil
         metadataLineItems = []
         overviewText = entry.displayOverview ?? String(localized: EntryDetailL10n.noOverviewAvailable)
@@ -272,9 +287,7 @@ final class EntryDetailViewModel {
         // load for the same request from a view it then discards, as when the inspector
         // restores its selection at launch; whichever load finishes uncancelled applies.
         if loadingRequestKey != requestKey {
-            loadGeneration += 1
-            loadingRequestKey = requestKey
-            activeLoadCount = 0
+            beginLoadGeneration(for: requestKey)
         }
         let generation = loadGeneration
         activeLoadCount += 1
@@ -309,6 +322,25 @@ final class EntryDetailViewModel {
             guard loadGeneration == generation, !Task.isCancelled, !Self.isCancellation(error) else { return }
             loadError = error.localizedDescription
         }
+    }
+
+    private func beginLoadGeneration(for requestKey: String) {
+        loadGeneration += 1
+        loadingRequestKey = requestKey
+        activeLoadCount = 0
+    }
+
+    func applyManualRefresh(_ detail: AnimeEntryDetail, for entry: AnimeEntry, language: Language) {
+        let requestKey = Self.requestKey(for: entry, language: language)
+        // A late load may still be suspended, even after its task was cancelled.
+        beginLoadGeneration(for: requestKey)
+        isLoading = false
+        loadError = nil
+        preparedRequestKey = requestKey
+        loadedRequestKey = requestKey
+        fetchedRequestKey = requestKey
+        apply(detail: detail, entry: entry, language: language, isManualRefresh: true)
+        fetchedDetailRevision += 1
     }
 
     private func replaceAndPersistDetail(
@@ -408,9 +440,11 @@ final class EntryDetailViewModel {
         )
     }
 
-    private func apply(detail: AnimeEntryDetail, entry: AnimeEntry, language: Language) {
+    private func apply(
+        detail: AnimeEntryDetail, entry: AnimeEntry, language: Language, isManualRefresh: Bool = false
+    ) {
         appliedDetailContent = LibraryMetadataRefreshDetailComparator.content(of: detail)
-        displayTitle = detail.title
+        fallbackTitle = detail.title
         subtitleText = detail.subtitle
         overviewText =
             detail.overview ?? entry.displayOverview
@@ -494,22 +528,37 @@ final class EntryDetailViewModel {
             )
         }
         staffCards = Self.displayedStaffCards(from: detail.orderedStaff, language: language)
+        // Only an explicit refresh invalidates expanded lists. In particular, an automatic
+        // count correction must not start a second round of episode requests.
+        let previousSeasons =
+            isManualRefresh
+            ? Dictionary(uniqueKeysWithValues: seasonCards.lazy.map { ($0.id, $0) }) : [:]
         seasonCards = Self.orderedSeasonSummaries(detail.seasons).map {
-            EntryDetailSeasonCard(
+            var card = EntryDetailSeasonCard(
                 id: $0.id,
                 seasonNumber: $0.seasonNumber,
                 title: $0.title,
                 subtitle: Self.seasonLabelText($0.seasonNumber),
-                posterImage: $0.posterImage
+                posterImage: $0.posterImage,
+                episodeCount: $0.episodeCount
             )
+            if let previous = previousSeasons[card.id] {
+                card.episodeListRevision = previous.episodeListRevision
+                if card != previous { card.episodeListRevision += 1 }
+            }
+            return card
         }
-        collapseSeriesSeasonsByDefault =
-            entry.type == .series
-            && EntryDetailSeasonExpansionPolicy.shouldCollapseSeriesSeasonsByDefault(
-                episodeCount: detail.episodeCount,
-                seasonCount: detail.seasonCount,
-                seasonCardCount: seasonCards.count
-            )
+        // The default participates in each disclosure's view identity. Keep the user's
+        // expansion state when a refreshed total crosses the large-series threshold.
+        if previousSeasons.isEmpty {
+            collapseSeriesSeasonsByDefault =
+                entry.type == .series
+                && EntryDetailSeasonExpansionPolicy.shouldCollapseSeriesSeasonsByDefault(
+                    episodeCount: detail.episodeCount,
+                    seasonCount: detail.seasonCount,
+                    seasonCardCount: seasonCards.count
+                )
+        }
         episodeCards = detail.orderedEpisodes.map {
             EntryDetailEpisodeCard(
                 id: $0.id,

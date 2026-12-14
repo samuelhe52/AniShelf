@@ -461,7 +461,7 @@ struct LibraryProfileSettingsView: View {
                 onChangeAPIKey: requestAPIKeySheet,
                 onCheckMetadataCacheSize: checkMetadataCacheSize,
                 onRefreshInfos: requestRefreshInfos,
-                isRefreshingInfos: store.isRefreshingAllMetadata,
+                isRefreshingInfos: store.isRefreshingMetadata,
                 onPrefetchImages: { actions.prefetchAllImages() }
             )
         case .smartFeatures:

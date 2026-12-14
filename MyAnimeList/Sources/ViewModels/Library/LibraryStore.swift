@@ -69,6 +69,10 @@ class LibraryStore {
     ///
     /// Only `LibraryProfileSettingsActions` should write this.
     var isRefreshingAllMetadata = false
+    var refreshingEntryID: PersistentIdentifier?
+    var isRefreshingMetadata: Bool { isRefreshingAllMetadata || refreshingEntryID != nil }
+    var lastEntryRefresh: EntryMetadataRefreshNotice?
+    var restoringParentIDs: Set<PersistentIdentifier> = []
     /// Seasons whose missing parent series this launch already tried to restore.
     ///
     /// Only `restoreMissingParentSeries(for:)` should write this.

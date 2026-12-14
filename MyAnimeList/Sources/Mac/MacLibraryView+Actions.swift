@@ -89,7 +89,7 @@
                 clearSelection: { selection.select([]) },
                 openCategoryManager: openCategoryManager,
                 refreshAllMetadata: { showRefreshAllMetadataAlert = true },
-                isRefreshingAllMetadata: store.isRefreshingAllMetadata,
+                isRefreshingAllMetadata: store.isRefreshingMetadata,
                 targetEntry: isLibraryShown
                     ? selection.single.flatMap { store.repository.existingEntry(identity: $0) } : nil,
                 openDetails: openDetails,

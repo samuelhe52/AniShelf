@@ -14,6 +14,55 @@ import Testing
 @testable import MyAnimeList
 
 extension EntryDetailViewModelTests {
+    @Test @MainActor func testOnlyManuallyChangedSeasonsReloadTheirEpisodeLists() async throws {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let first = AnimeEntrySeasonSummary(id: 43, seasonNumber: 1, title: "First", episodeCount: 188)
+        let second = AnimeEntrySeasonSummary(id: 44, seasonNumber: 2, title: "Second", episodeCount: 1)
+        let detail = AnimeEntryDetail(
+            language: Language.english.rawValue, title: "Series", episodeCount: 189, seasons: [first, second]
+        )
+        let entry = AnimeEntry(name: "Series", type: .series, tmdbID: 42, detail: detail)
+        let session = EntryDetailSession(entry: entry, repository: repository)
+        session.model.prepare(for: entry, language: .english)
+        let provider = DelayedLanguageSeasonEpisodeLoader()
+        let fetch: SeriesSeasonEpisodeLoader.FetchEpisodes = { seriesID, seasonNumber, language in
+            try await provider.load(seriesID: seriesID, seasonNumber: seasonNumber, language: language)
+        }
+        let firstList = SeriesSeasonEpisodeLoader(fetchEpisodes: fetch)
+        let secondList = SeriesSeasonEpisodeLoader(fetchEpisodes: fetch)
+        @MainActor func loadExpandedLists() async throws {
+            for (summary, list) in [(first, firstList), (second, secondList)] {
+                let card = try #require(session.model.seasonCards.first { $0.id == summary.id })
+                await list.load(
+                    requestKey: card.episodesRequestKey(seriesTMDbID: entry.tmdbID, language: .english),
+                    seriesTMDbID: entry.tmdbID, seasonNumber: card.seasonNumber, language: .english
+                )
+            }
+        }
+        try await loadExpandedLists()
+        second.episodeCount = 2
+        session.model.refreshDisplayedDetail(for: entry, language: .english)
+        try await loadExpandedLists()
+        #expect(await provider.requestCount == 2)
+
+        second.episodeCount = 12
+        detail.episodeCount = 200
+        session.applyManualRefresh(language: .english)
+        try await loadExpandedLists()
+        #expect(await provider.requestCount == 3)
+        #expect(!session.model.collapseSeriesSeasonsByDefault)
+
+        detail.overview = "Unrelated correction"
+        session.applyManualRefresh(language: .english)
+        try await loadExpandedLists()
+        #expect(await provider.requestCount == 3)
+
+        first.title = "Renamed"
+        session.applyManualRefresh(language: .english)
+        try await loadExpandedLists()
+        #expect(await provider.requestCount == 4)
+    }
+
     @Test @MainActor func testSeasonEpisodeLoaderRestartsAfterCancellation() async {
         let loader = RetryingSeasonEpisodeLoader()
         let viewModel = SeriesSeasonEpisodeLoader { seriesID, seasonNumber, language in

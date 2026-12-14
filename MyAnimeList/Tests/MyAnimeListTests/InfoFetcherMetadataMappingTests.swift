@@ -17,6 +17,125 @@ struct InfoFetcherMetadataMappingTests {
         #expect(InfoFetcher.runtimeMinutes(from: .seconds(90 * 60)) == 90)
     }
 
+    @Test func testLatestInfoIncludingParentSharesSeriesRequestsAndMapsBothEntries() async throws {
+        let client = SeasonRefreshFixture.client(failingPath: "/3/tv/42/season/2/images")
+        let fetcher = InfoFetcher(apiKey: "test-key", httpClient: client, configuration: .default)
+        let seasonType = AnimeType.season(seasonNumber: 2, parentSeriesID: 42)
+
+        let result = try await fetcher.latestInfoIncludingParent(
+            entryType: seasonType, tmdbID: 102, language: .english, posterLanguage: .animeInfoLanguage
+        )
+
+        let (season, seasonDetail) = result.entry
+        let (series, seriesDetail) = try #require(result.parent)
+        #expect(season.type == seasonType)
+        #expect(season.tmdbID == 102)
+        #expect(season.nameTranslations["ja-JP"] == "第二期")
+        #expect(season.posterPath == "/fallback.jpg")
+        #expect(seasonDetail.title == "Series")
+        #expect(seasonDetail.subtitle == "Second season")
+        #expect(seasonDetail.episodes.map(\.title) == ["Premiere"])
+        #expect(seasonDetail.staff.map(\.id) == [20])
+        #expect(series.type == .series)
+        #expect(series.tmdbID == 42)
+        #expect(series.nameTranslations["ja-JP"] == "作品")
+        #expect(series.posterPath == "/en.jpg")
+        #expect(seriesDetail.title == "Series")
+        #expect(seriesDetail.seasons.map(\.id) == [101, 102])
+        #expect(seriesDetail.staff.map(\.id) == [10])
+
+        let requests = await client.requests
+        #expect(requests.map(\.url.path).sorted() == SeasonRefreshFixture.responses.keys.sorted())
+        for request in requests where ["42", "2", "aggregate_credits"].contains(request.url.lastPathComponent) {
+            #expect(request.url.queryValue(named: "language") == Language.english.rawValue)
+        }
+    }
+
+    @Test(arguments: ["/3/tv/42/aggregate_credits", "/3/tv/42/translations"])
+    func testLatestInfoIncludingParentRequiresParentData(failingPath: String) async {
+        let client = SeasonRefreshFixture.client(failingPath: failingPath)
+        let fetcher = InfoFetcher(apiKey: "test-key", httpClient: client, configuration: .default)
+
+        await #expect(throws: TMDbError.self) {
+            try await fetcher.latestInfoIncludingParent(
+                entryType: .season(seasonNumber: 2, parentSeriesID: 42),
+                tmdbID: 102,
+                language: .english,
+                posterLanguage: .originalLanguage
+            )
+        }
+    }
+
+    @Test func testLatestInfoForSeasonSkipsParentTranslationsAndCredits() async throws {
+        let client = SeasonRefreshFixture.client()
+        let fetcher = InfoFetcher(apiKey: "test-key", httpClient: client, configuration: .default)
+
+        let (season, _) = try await fetcher.latestInfo(
+            entryType: .season(seasonNumber: 2, parentSeriesID: 42),
+            tmdbID: 102,
+            language: .english,
+            posterLanguage: .originalLanguage
+        )
+
+        #expect(season.posterPath == "/season.jpg")
+        let paths = await client.requests.map(\.url.path)
+        #expect(!paths.contains("/3/tv/42/translations"))
+        #expect(!paths.contains("/3/tv/42/aggregate_credits"))
+    }
+
+}
+
+enum SeasonRefreshFixture {
+    static func client(failingPath: String? = nil) -> RecordingTMDbHTTPClient {
+        RecordingTMDbHTTPClient { request in
+            let path = request.url.path
+            guard path != failingPath else { throw URLError(.badServerResponse) }
+            let response = try #require(responses[path])
+            return HTTPResponse(data: Data(response.utf8))
+        }
+    }
+
+    static let responses = [
+        "/3/configuration": #"""
+        {"change_keys":[],"images":{"base_url":"http://example.com/","secure_base_url":"https://example.com/",
+         "backdrop_sizes":[],"logo_sizes":[],"poster_sizes":[],"profile_sizes":[],"still_sizes":[]}}
+        """#,
+        "/3/tv/42": #"""
+        {"id":42,"name":"Series","original_language":"ja","seasons":[
+         {"id":101,"name":"First season","season_number":1},
+         {"id":102,"name":"Second season","season_number":2}]}
+        """#,
+        "/3/tv/42/images": #"""
+        {"id":42,"logos":[],"backdrops":[],"posters":[
+         {"file_path":"/ja.jpg","iso_639_1":"ja","width":500,"height":750,"aspect_ratio":0.67},
+         {"file_path":"/en.jpg","iso_639_1":"en","width":500,"height":750,"aspect_ratio":0.67}]}
+        """#,
+        "/3/tv/42/translations": #"""
+        {"id":42,"translations":[{"iso_3166_1":"JP","iso_639_1":"ja","name":"日本語","english_name":"Japanese",
+         "data":{"name":"作品","overview":""}}]}
+        """#,
+        "/3/tv/42/aggregate_credits": #"""
+        {"id":42,"cast":[],"crew":[{"id":10,"name":"A","original_name":"A","jobs":[],"total_episode_count":2}]}
+        """#,
+        "/3/tv/42/season/2": #"""
+        {"id":102,"name":"Second season","season_number":2,"poster_path":"/fallback.jpg",
+         "episodes":[{"id":201,"name":"Premiere","season_number":2,"episode_number":1}]}
+        """#,
+        "/3/tv/42/season/2/images": #"""
+        {"id":102,"posters":[{"file_path":"/season.jpg","iso_639_1":"ja","width":500,"height":750,"aspect_ratio":0.67}]}
+        """#,
+        "/3/tv/42/season/2/translations": #"""
+        {"id":102,"translations":[{"iso_3166_1":"JP","iso_639_1":"ja","name":"日本語","english_name":"Japanese",
+         "data":{"name":"第二期","overview":""}}]}
+        """#,
+        "/3/tv/42/season/2/aggregate_credits": #"""
+        {"id":102,"cast":[],"crew":[{"id":20,"name":"B","original_name":"B","jobs":[],"total_episode_count":1}]}
+        """#
+    ]
+
+}
+
+extension InfoFetcherMetadataMappingTests {
     @Test func testTVSeriesBroadcastDetailsCombinesSchedulingAndExternalIDs() async throws {
         let responseData = Data(
             #"""
