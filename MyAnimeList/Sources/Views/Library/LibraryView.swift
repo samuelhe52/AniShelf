@@ -448,6 +448,7 @@ import SwiftUI
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
                     .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                     .padding([.top, .trailing], 12)
                     .transition(.scale.combined(with: .opacity).animation(.easeOut(duration: 0.15)))
                 }
