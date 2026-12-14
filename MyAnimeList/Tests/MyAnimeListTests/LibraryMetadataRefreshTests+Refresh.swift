@@ -97,7 +97,17 @@ extension LibraryMetadataRefreshTests {
             seed.insert(movie)
             try seed.save()
         }
-        let store = LibraryStore(dataProvider: provider)
+        let defaultsName = "DiskMetadataRefresh.\(directory.lastPathComponent)"
+        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+        let queueURL = directory.appending(path: "dirty-queue.json")
+        let store = LibraryStore(
+            dataProvider: provider, dirtyQueueStore: .init(url: queueURL),
+            preferences: LibraryPreferences(defaults: defaults), allowsCloudSync: false
+        )
+        try #require(store.syncChangeRecorder.dirtyQueueStore.url == queueURL)
+        try #require(store.syncCoordinator == nil)
+        try #require(store.syncChangeRecorder.onDirtyQueueChanged == nil)
         store.language = .english
         store.infoFetcher = makeLibraryMetadataRefreshTestFetcher()
         let movie = try #require(container.mainContext.fetch(FetchDescriptor<AnimeEntry>()).first)
