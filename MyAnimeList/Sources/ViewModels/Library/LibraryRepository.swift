@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/5/7.
 //
 
+import Combine
 import DataProvider
 import Foundation
 import LibrarySync
@@ -15,6 +16,9 @@ final class LibraryRepository {
     private let dataProvider: DataProvider
     private let syncChangeRecorder: LibrarySyncChangeRecorder?
     private let transactionSaver: @MainActor (ModelContext) throws -> Void
+
+    /// Invalidate older requests synchronously, before SwiftData merges the save into the UI.
+    let entryRefreshCommitted = PassthroughSubject<PersistentIdentifier, Never>()
 
     init(
         dataProvider: DataProvider,

@@ -7,6 +7,15 @@
 
 import DataProvider
 import Foundation
+import SwiftData
+
+struct EntryMetadataRefreshNotice: Equatable {
+    let id = UUID()
+    let entryID: PersistentIdentifier
+    let parentID: PersistentIdentifier?
+    let language: Language
+    let changed: Bool
+}
 
 extension LibraryStore {
     /// Adds an entry from TMDb. `latestInfoFetcher` replaces the TMDb fetches in tests.
@@ -77,16 +86,76 @@ extension LibraryStore {
         return entry
     }
 
+    func canRefreshMetadata(for entry: AnimeEntry) -> Bool {
+        !isRefreshingMetadata && !restoringParentIDs.contains(entry.id) && entry.onDisplay
+    }
+
+    /// Unlike Refresh All, a season and its parent share one fetch and one save.
+    func refreshMetadata(for entry: AnimeEntry, toast: ToastCenter) async {
+        guard entry.modelContext === dataProvider.sharedModelContainer.mainContext,
+            !entry.isDeleted, canRefreshMetadata(for: entry)
+        else { return }
+
+        let id = entry.id
+        let identity = entry.libraryIdentity
+        let container = dataProvider.sharedModelContainer
+        let language = self.language
+        let posterLanguage = self.posterLanguage
+        refreshingEntryID = id
+        defer { refreshingEntryID = nil }
+
+        toast.completionState = nil
+        let loading = ToastCenter.LoadingMessage.message("Refreshing Metadata…")
+        toast.loadingMessage = loading
+        defer {
+            if toast.loadingMessage?.id == loading.id { toast.loadingMessage = nil }
+        }
+
+        do {
+            let fetched = try await infoFetcher.latestInfoIncludingParent(
+                entryType: entry.type, tmdbID: entry.tmdbID,
+                language: language, posterLanguage: posterLanguage
+            )
+            try Task.checkCancellation()
+            guard container === dataProvider.sharedModelContainer,
+                self.language == language, self.posterLanguage == posterLanguage,
+                entry.modelContext === container.mainContext, !entry.isDeleted, entry.onDisplay,
+                entry.libraryIdentity == identity
+            else { throw EntryMetadataRefreshError.targetChanged }
+
+            let writer = LibraryMetadataRefreshWriter(modelContainer: container)
+            let result = try await performWithDeferredLibrarySaveRefresh {
+                let result = try writer.applyEntryRefresh(
+                    entryID: id, identity: identity, fetched: fetched.entry, parent: fetched.parent
+                )
+                repository.entryRefreshCommitted.send(id)
+                if let parentID = result.parentID { repository.entryRefreshCommitted.send(parentID) }
+                return result
+            }
+            lastEntryRefresh = EntryMetadataRefreshNotice(
+                entryID: id, parentID: result.parentID, language: language, changed: result.changed
+            )
+            toast.completionState =
+                result.changed
+                ? .completed("Metadata refreshed.") : .completed("Metadata was already up to date.")
+        } catch {
+            libraryStoreLogger.error("Failed to refresh entry metadata: \(error.localizedDescription)")
+            toast.completionState = .failed("Could not refresh metadata.")
+        }
+    }
+
     /// Refreshes one season whose parent series link is missing; the refresh relinks or inserts the
     /// series (docs-ai 033).
     ///
     /// Tries once per launch and defers to a running Refresh All, which repairs the link itself.
     func restoreMissingParentSeries(for entry: AnimeEntry) async {
         guard !Task.isCancelled, case .season = entry.type, entry.parentSeriesEntry == nil, !isRefreshingAllMetadata,
-            parentSeriesRestoreAttemptedIDs.insert(entry.id).inserted
+            refreshingEntryID != entry.id, parentSeriesRestoreAttemptedIDs.insert(entry.id).inserted
         else { return }
         let entryID = entry.id
+        restoringParentIDs.insert(entryID)
         defer {
+            restoringParentIDs.remove(entryID)
             if Task.isCancelled { parentSeriesRestoreAttemptedIDs.remove(entryID) }
         }
         libraryStoreLogger.info("Restoring the missing parent series of a season entry.")

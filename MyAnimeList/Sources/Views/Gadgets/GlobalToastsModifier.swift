@@ -10,6 +10,7 @@ import SwiftUI
 
 struct GlobalToastsModifier: ViewModifier {
     var center: ToastCenter
+    var messageOffset: CGFloat = 20
 
     @Environment(\.windowSceneIdentifier) private var windowSceneIdentifier
 
@@ -57,7 +58,7 @@ struct GlobalToastsModifier: ViewModifier {
             )
             .sensoryFeedback(.error, trigger: center.regularFailed) { !$0 && $1 }
             .toast(
-                item: shown($center.completionState), offsetY: 20,
+                item: shown($center.completionState), offsetY: messageOffset,
                 alert: { completion in
                     var alertType: AlertToast.AlertType = .regular
                     if let state = completion?.state {
@@ -102,7 +103,7 @@ struct GlobalToastsModifier: ViewModifier {
                 item: shown($center.loadingMessage),
                 duration: 0,
                 tapToDismiss: false,
-                offsetY: 20
+                offsetY: messageOffset
             ) { message in
                 AlertToast(
                     displayMode: .hud,

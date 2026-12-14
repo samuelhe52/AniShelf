@@ -243,7 +243,7 @@ struct SeriesSeasonEpisodeGroupView: View {
     }
 
     private var episodesRequestKey: String {
-        "\(seriesTMDbID)-\(season.id)-\(language.rawValue)"
+        season.episodesRequestKey(seriesTMDbID: seriesTMDbID, language: language)
     }
 
     private func loadEpisodesIfNeeded() async {

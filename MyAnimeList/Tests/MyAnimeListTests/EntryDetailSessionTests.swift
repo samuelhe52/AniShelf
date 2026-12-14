@@ -8,6 +8,7 @@
 import DataProvider
 import Foundation
 import LibrarySync
+import SwiftData
 import Testing
 
 @testable import MyAnimeList
@@ -77,6 +78,97 @@ struct EntryDetailSessionTests {
         #expect(await loader.cancelledIDs.contains(entry.tmdbID))
         #expect(entry.detail == nil)
         #expect(session.model.loadError == nil)
+    }
+
+    @Test @MainActor func manualRefreshSupersedesALateDetailWithoutCommittingEdits() async throws {
+        let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
+        store.language = .english
+        store.infoFetcher = makeLibraryMetadataRefreshTestFetcher()
+        let repository = store.repository
+        let loader = HeldSessionDetailLoader()
+        let entry = AnimeEntry(name: "Movie", type: .movie, tmdbID: 550)
+        entry.notes = "Original"
+        try repository.newEntry(entry)
+        let session = EntryDetailSession(
+            entry: entry, repository: repository,
+            detailInfoLoader: { _, id, language in await loader.load(id: id, language: language) }
+        )
+        let load = Task {
+            await session.loadDetails(language: .english, includesTitleLogo: true) {
+                Issue.record("A superseded load must not restore a parent")
+            }
+        }
+        while await !loader.requestedIDs.contains(entry.tmdbID) { await Task.yield() }
+        session.scrollPosition.scrollTo(y: 312)
+        session.isEditingDetails = true
+        entry.notes = "Draft"
+        await store.refreshMetadata(for: entry, toast: ToastCenter())
+        // Release before the view processes the refresh notice.
+        await loader.finish(id: entry.tmdbID)
+        await load.value
+        #expect(await loader.cancelledIDs.contains(entry.tmdbID))
+        let persisted = ModelContext(store.dataProvider.sharedModelContainer)
+        let saved = try #require(persisted.model(for: entry.id) as? AnimeEntry)
+        #expect(saved.notes == "Original")
+        #expect(saved.detail?.persistentModelID == entry.detail?.persistentModelID)
+        #expect(entry.name == "Fight Club")
+        #expect(entry.detail?.title == "Fight Club")
+        session.applyManualRefresh(language: .english)
+
+        #expect(!session.model.isLoading)
+        #expect(session.model.displayTitle == "Fight Club")
+        #expect(session.scrollPosition.y == 312)
+        #expect(session.isEditingDetails)
+        #expect(entry.notes == "Draft")
+        try session.discardUserEdits()
+        #expect(entry.notes == "Original")
+        #expect(entry.detail?.title == "Fight Club")
+    }
+
+    @Test @MainActor func manualRefreshRejectsLateAndCachedEpisodeCounts() async throws {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let entry = AnimeEntry(
+            name: "Series", type: .series, tmdbID: 805,
+            detail: .init(language: Language.english.rawValue, title: "Series", status: "Planned", episodeCount: 1)
+        )
+        try repository.newEntry(entry)
+        let loader = HeldSessionDetailLoader()
+        let session = EntryDetailSession(
+            entry: entry, repository: repository,
+            broadcastEligibilityChecker: TMDbBroadcastEligibilityChecker { id in
+                await loader.waitForResponse(id: id)
+                return TMDbSeriesBroadcastDetails(
+                    schedule: .init(
+                        firstAirDate: TMDbCalendarDate(year: 2999, month: 1, day: 1),
+                        nextEpisode: nil, seasonAirDates: [:]
+                    ),
+                    externalIDs: .init(tvdbID: nil, imdbID: nil),
+                    episodeCount: 12
+                )
+            },
+            detailInfoLoader: { _, _, _ in
+                Issue.record("The manual response already settled the title logo lookup")
+                throw EntryDetailLoaderError()
+            }
+        )
+        let load = Task {
+            await session.loadDetails(language: .english, includesTitleLogo: false) {
+                Issue.record("The manual refresh must cancel the old pipeline")
+            }
+        }
+        while await !loader.requestedIDs.contains(entry.tmdbID) { await Task.yield() }
+
+        entry.detail?.episodeCount = 24
+        try session.save()
+        session.applyManualRefresh(language: .english)
+        await loader.finish(id: entry.tmdbID)
+        await load.value
+        #expect(entry.detail?.episodeCount == 24)
+
+        // A new host can start the same view task while Airtime still caches the old response.
+        await session.loadDetails(language: .english, includesTitleLogo: true) {}
+        #expect(entry.detail?.episodeCount == 24)
+        #expect(session.model.statCards.first(where: { $0.kind == .episodes })?.value == "24")
     }
 
     @Test @MainActor func newSessionShowsStoredDetailBeforeLoading() {
@@ -680,10 +772,14 @@ private actor HeldSessionDetailLoader {
     private var responses: [Int: CheckedContinuation<Void, Never>] = [:]
 
     func load(id: Int, language: MyAnimeList.Language) async -> AnimeEntryDetailDTO {
+        await waitForResponse(id: id)
+        return AnimeEntryDetailDTO(language: language.rawValue, title: "Detail \(id)")
+    }
+
+    func waitForResponse(id: Int) async {
         requestedIDs.insert(id)
         await withCheckedContinuation { responses[id] = $0 }
         if Task.isCancelled { cancelledIDs.insert(id) }
-        return AnimeEntryDetailDTO(language: language.rawValue, title: "Detail \(id)")
     }
 
     func finish(id: Int) {

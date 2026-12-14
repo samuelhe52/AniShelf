@@ -204,9 +204,36 @@ final class InfoFetcher: Sendable {
                 parentSeriesID: parentSeriesID,
                 seasonNumber: seasonNumber,
                 language: language,
-                posterLanguage: posterLanguage
+                posterLanguage: posterLanguage,
+                includeParent: false
+            ).entry
+        }
+    }
+
+    /// A manual season refresh also updates the shared series, but never fetches sibling seasons.
+    func latestInfoIncludingParent(
+        entryType: AnimeType,
+        tmdbID: Int,
+        language: Language,
+        posterLanguage: PosterLanguagePreference
+    ) async throws -> (entry: (EntryMetadata, AnimeEntryDetailDTO), parent: (EntryMetadata, AnimeEntryDetailDTO)?) {
+        if case .season(let seasonNumber, let parentSeriesID) = entryType {
+            return try await latestTVSeasonInfo(
+                parentSeriesID: parentSeriesID,
+                seasonNumber: seasonNumber,
+                language: language,
+                posterLanguage: posterLanguage,
+                includeParent: true
             )
         }
+
+        let entry = try await latestInfo(
+            entryType: entryType,
+            tmdbID: tmdbID,
+            language: language,
+            posterLanguage: posterLanguage
+        )
+        return (entry, nil)
     }
 
     func episodePreviewInfo(

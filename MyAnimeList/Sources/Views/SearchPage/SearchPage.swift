@@ -113,6 +113,10 @@ struct SearchPage: View {
             }
             performSearch()
         }
+        .onChange(of: store.lastEntryRefresh) { _, refresh in
+            guard mode == .library, !query.isEmpty, refresh?.changed == true else { return }
+            performSearch()
+        }
         .onChange(of: tmdbLanguage) {
             guard mode == .tmdb, !isShowingTMDbBatchAdd else { return }
             performSearch()

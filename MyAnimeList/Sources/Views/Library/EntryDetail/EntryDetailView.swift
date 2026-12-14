@@ -44,6 +44,12 @@ struct EntryDetailView: View {
     @State private var conversionTask: Task<Void, Never>?
     @State private var conversionTaskID: UUID?
     @State private var isConfirmingDiscard = false
+    #if os(iOS)
+        // A sheet covers the library window's HUD.
+        @State private var refreshToast = ToastCenter()
+    #else
+        private var refreshToast: ToastCenter { .global }
+    #endif
 
     private var currentLanguage: Language { followsSystemLanguage ? .current : preferredLanguage }
     /// The hero shows the title logo and centers the quick actions below it.
@@ -92,6 +98,9 @@ struct EntryDetailView: View {
     var body: some View {
         if session.canRenderEntry {
             pageWithPrompts
+                #if os(iOS)
+                    .modifier(GlobalToastsModifier(center: refreshToast, messageOffset: detailHost == .sheet ? 76 : 20))
+                #endif
                 .environment(session)
                 .task(id: "\(session.instanceID)-\(currentLanguage.rawValue)-\(showsHero)") {
                     await session.loadDetails(
@@ -100,6 +109,12 @@ struct EntryDetailView: View {
                     ) {
                         await store?.restoreMissingParentSeries(for: session.entry)
                     }
+                }
+                .onChange(of: store?.lastEntryRefresh) { _, refresh in
+                    guard let refresh, refresh.language == currentLanguage, session.canRenderEntry,
+                        refresh.entryID == session.entry.id || refresh.parentID == session.entry.id
+                    else { return }
+                    session.applyManualRefresh(language: currentLanguage)
                 }
                 .onChange(of: session.entry.supportsEpisodeNotes) { hadOwner, hasOwner in
                     // Adopt the restored parent's episode state as the Discard baseline.
@@ -348,7 +363,7 @@ struct EntryDetailView: View {
             isFavorite: session.entry.favorite,
             isCentered: showsHero,
             showsConvertAction: session.entry.type != .movie,
-            conversionInProgress: session.conversion.inProgress,
+            conversionInProgress: session.conversion.inProgress || store?.refreshingEntryID != nil,
             convertMenuTitle: { convertMenuTitle },
             dropActionTitle: dropActionTitle,
             dropActionSystemImage: dropActionSystemImage,
@@ -366,6 +381,12 @@ struct EntryDetailView: View {
             onShare: { updatePresentation { $0.activeSheet = .sharing } },
             onToggleFavorite: toggleFavorite,
             onChangePoster: { updatePresentation { $0.activeSheet = .changePoster } },
+            canRefreshMetadata: store?.canRefreshMetadata(for: session.entry) == true,
+            onRefreshMetadata: {
+                guard let store, !session.conversion.inProgress else { return }
+                let entry = session.entry
+                Task { await store.refreshMetadata(for: entry, toast: refreshToast) }
+            },
             onPresentBroadcastValidation: presentBroadcastValidation,
             onRetryBroadcast: session.broadcast.retryAutomaticResolution,
             onConvert: {
@@ -978,7 +999,7 @@ struct EntryDetailView: View {
     private func startConversionTask(
         _ operation: @escaping @MainActor () async -> Void
     ) {
-        guard conversionTask == nil else { return }
+        guard conversionTask == nil, store?.refreshingEntryID == nil else { return }
 
         let taskID = UUID()
         conversionTaskID = taskID

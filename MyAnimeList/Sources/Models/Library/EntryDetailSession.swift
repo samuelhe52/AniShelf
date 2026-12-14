@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/7/14.
 //
 
+import Combine
 import DataProvider
 import LibrarySync
 import Observation
@@ -65,6 +66,7 @@ final class EntryDetailSession {
     private let broadcastEligibilityChecker: TMDbBroadcastEligibilityChecker
     private let wasManaged: Bool
     @ObservationIgnored private var loadingTasks: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var didManuallyRefresh = false
 
     var presentation = EntryDetailPresentationState()
     /// Whether Tracking is expanded. The Mac inspector opens with it expanded, since tracking
@@ -166,7 +168,15 @@ final class EntryDetailSession {
             await restoreMissingParent()
         }
         loadingTasks[id] = task
-        defer { loadingTasks[id] = nil }
+        // SwiftUI observes the refreshed detail on a later turn. Do not let a queued
+        // network reply overwrite the save between now and that view update.
+        let supersession = repository.entryRefreshCommitted.sink { [entryID = entry.id] refreshedID in
+            if refreshedID == entryID { task.cancel() }
+        }
+        defer {
+            supersession.cancel()
+            loadingTasks[id] = nil
+        }
         await withTaskCancellationHandler {
             await task.value
         } onCancel: {
@@ -174,10 +184,22 @@ final class EntryDetailSession {
         }
     }
 
+    /// Adopt the saved response without replacing the editor or its Discard baseline.
+    func applyManualRefresh(language: Language) {
+        guard canRenderEntry, let detail = entry.detail, detail.language == language.rawValue else { return }
+        cancelDetailLoads()
+        didManuallyRefresh = true
+        model.applyManualRefresh(detail, for: entry, language: language)
+    }
+
     func cancelPendingWork() {
+        cancelDetailLoads()
+        broadcast.cancel()
+    }
+
+    private func cancelDetailLoads() {
         for task in loadingTasks.values { task.cancel() }
         loadingTasks.removeAll()
-        broadcast.cancel()
     }
 
     func save() throws {
@@ -270,7 +292,9 @@ final class EntryDetailSession {
     }
 
     func refreshEpisodeCountsIfEligible(language: Language) async {
-        guard !Task.isCancelled else { return }
+        // The broadcast checker shares a per-session cache with Airtime. A host remount
+        // must not replay older counts over a complete manual response.
+        guard !Task.isCancelled, !didManuallyRefresh else { return }
         guard
             EntryDetailBroadcastModel.passesPreliminaryGate(
                 entryType: entry.type,
@@ -284,7 +308,7 @@ final class EntryDetailSession {
                 entryType: entry.type,
                 tmdbSeriesID: seriesID
             )
-            guard !Task.isCancelled, case .eligible = checked.result,
+            guard !Task.isCancelled, !didManuallyRefresh, case .eligible = checked.result,
                 let details = checked.details,
                 let detail = entry.detail
             else { return }

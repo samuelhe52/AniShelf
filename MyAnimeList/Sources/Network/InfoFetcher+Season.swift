@@ -10,10 +10,8 @@ import Foundation
 import TMDb
 
 fileprivate struct TVSeasonPayload {
-    let parentSeries: TVSeries
+    let parent: TVSeriesPayload
     let season: TVSeason
-    let parentSeriesImages: ImageCollection
-    let imagesConfiguration: ImagesConfiguration
     let seasonPosters: [ImageMetadata]?
     let translations: TranslationDictionaries?
     let credits: TVSeasonAggregateCredits?
@@ -49,11 +47,11 @@ extension InfoFetcher {
 
         return tvSeasonEntryMetadata(
             from: payload.season,
-            parentSeries: payload.parentSeries,
-            parentSeriesImages: payload.parentSeriesImages,
+            parentSeries: payload.parent.series,
+            parentSeriesImages: payload.parent.imageResources,
             seasonPosters: payload.seasonPosters,
             translations: payload.requiredTranslations(),
-            imagesConfiguration: payload.imagesConfiguration,
+            imagesConfiguration: payload.parent.imagesConfiguration,
             language: language,
             posterLanguage: posterLanguage
         )
@@ -155,10 +153,10 @@ extension InfoFetcher {
 
         return tvSeasonDetail(
             from: payload.season,
-            parentSeries: payload.parentSeries,
-            parentSeriesImages: payload.parentSeriesImages,
+            parentSeries: payload.parent.series,
+            parentSeriesImages: payload.parent.imageResources,
             credits: payload.requiredCredits(),
-            imagesConfiguration: payload.imagesConfiguration,
+            imagesConfiguration: payload.parent.imagesConfiguration,
             language: language
         )
     }
@@ -167,37 +165,44 @@ extension InfoFetcher {
         parentSeriesID: Int,
         seasonNumber: Int,
         language: Language,
-        posterLanguage: PosterLanguagePreference
-    ) async throws -> (EntryMetadata, AnimeEntryDetailDTO) {
+        posterLanguage: PosterLanguagePreference,
+        includeParent: Bool
+    ) async throws -> (entry: (EntryMetadata, AnimeEntryDetailDTO), parent: (EntryMetadata, AnimeEntryDetailDTO)?) {
         let payload = try await tvSeasonPayload(
             parentSeriesID: parentSeriesID,
             seasonNumber: seasonNumber,
             language: language,
             includeTranslations: true,
             includeCredits: true,
-            includeSeasonPosters: true
+            includeSeasonPosters: true,
+            includeParent: includeParent
         )
 
-        return (
+        let entry = (
             tvSeasonEntryMetadata(
                 from: payload.season,
-                parentSeries: payload.parentSeries,
-                parentSeriesImages: payload.parentSeriesImages,
+                parentSeries: payload.parent.series,
+                parentSeriesImages: payload.parent.imageResources,
                 seasonPosters: payload.seasonPosters,
                 translations: payload.requiredTranslations(),
-                imagesConfiguration: payload.imagesConfiguration,
+                imagesConfiguration: payload.parent.imagesConfiguration,
                 language: language,
                 posterLanguage: posterLanguage
             ),
             tvSeasonDetail(
                 from: payload.season,
-                parentSeries: payload.parentSeries,
-                parentSeriesImages: payload.parentSeriesImages,
+                parentSeries: payload.parent.series,
+                parentSeriesImages: payload.parent.imageResources,
                 credits: payload.requiredCredits(),
-                imagesConfiguration: payload.imagesConfiguration,
+                imagesConfiguration: payload.parent.imagesConfiguration,
                 language: language
             )
         )
+        let parent =
+            includeParent
+            ? latestTVSeriesInfo(from: payload.parent, language: language, posterLanguage: posterLanguage)
+            : nil
+        return (entry, parent)
     }
 
     private func tvSeasonPayload(
@@ -206,15 +211,16 @@ extension InfoFetcher {
         language: Language,
         includeTranslations: Bool = false,
         includeCredits: Bool = false,
-        includeSeasonPosters: Bool = false
+        includeSeasonPosters: Bool = false,
+        includeParent: Bool = false
     ) async throws -> TVSeasonPayload {
-        async let resolvedParentSeries = tvSeries(parentSeriesID, language: language)
-        async let resolvedSeason = tvSeason(parentSeriesID, seasonNumber: seasonNumber, language: language)
-        async let resolvedParentSeriesImages = tmdbClient.tvSeries.images(
-            forTVSeries: parentSeriesID,
-            filter: TMDbImageFilters.tvSeries
+        async let parent = tvSeriesPayload(
+            tmdbID: parentSeriesID,
+            language: language,
+            includeTranslations: includeParent,
+            includeCredits: includeParent
         )
-        async let resolvedImagesConfiguration = imagesConfiguration()
+        async let resolvedSeason = tvSeason(parentSeriesID, seasonNumber: seasonNumber, language: language)
 
         let translationsTask =
             includeTranslations
@@ -251,10 +257,8 @@ extension InfoFetcher {
         }
 
         return TVSeasonPayload(
-            parentSeries: try await resolvedParentSeries,
+            parent: try await parent,
             season: try await resolvedSeason,
-            parentSeriesImages: try await resolvedParentSeriesImages,
-            imagesConfiguration: try await resolvedImagesConfiguration,
             seasonPosters: await seasonPostersTask?.value,
             translations: try await translationsTask?.value,
             credits: try await creditsTask?.value

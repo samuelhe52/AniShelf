@@ -4564,6 +4564,22 @@
         }
       }
     },
+    "Could not refresh metadata." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メタデータを更新できませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法刷新元数据"
+          }
+        }
+      }
+    },
     "Could not restore metadata for %@: %@" : {
       "localizations" : {
         "ja" : {
@@ -9255,6 +9271,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "元数据已在刷新中。"
+          }
+        }
+      }
+    },
+    "Metadata refreshed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メタデータを更新しました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已刷新元数据"
           }
         }
       }

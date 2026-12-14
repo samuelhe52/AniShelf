@@ -256,6 +256,8 @@ struct EntryDetailQuickActionsRow: View {
     let onShare: () -> Void
     let onToggleFavorite: () -> Void
     let onChangePoster: () -> Void
+    let canRefreshMetadata: Bool
+    let onRefreshMetadata: () -> Void
     let onPresentBroadcastValidation: () -> Void
     let onRetryBroadcast: () -> Void
     let onConvert: () async -> Void
@@ -304,6 +306,9 @@ struct EntryDetailQuickActionsRow: View {
                 Button(action: onChangePoster) {
                     Label(EntryDetailL10n.changePoster, systemImage: "photo.on.rectangle")
                 }
+
+                Button("Refresh Metadata", systemImage: "arrow.clockwise", action: onRefreshMetadata)
+                    .disabled(!canRefreshMetadata || conversionInProgress)
 
                 #if !os(macOS)
                     // The Mac tracking card has a Categories row instead.

@@ -9,7 +9,7 @@ import DataProvider
 import Foundation
 import TMDb
 
-fileprivate struct TVSeriesPayload {
+struct TVSeriesPayload {
     let series: TVSeries
     let imageResources: ImageCollection
     let imagesConfiguration: ImagesConfiguration
@@ -132,7 +132,15 @@ extension InfoFetcher {
             includeCredits: true
         )
 
-        return (
+        return latestTVSeriesInfo(from: payload, language: language, posterLanguage: posterLanguage)
+    }
+
+    func latestTVSeriesInfo(
+        from payload: TVSeriesPayload,
+        language: Language,
+        posterLanguage: PosterLanguagePreference
+    ) -> (EntryMetadata, AnimeEntryDetailDTO) {
+        (
             tvSeriesEntryMetadata(
                 from: payload.series,
                 imageResources: payload.imageResources,
@@ -151,7 +159,7 @@ extension InfoFetcher {
         )
     }
 
-    private func tvSeriesPayload(
+    func tvSeriesPayload(
         tmdbID: Int,
         language: Language,
         includeTranslations: Bool = false,
