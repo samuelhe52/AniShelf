@@ -55,7 +55,9 @@ struct EntryDetailHeroSection: View {
             // The inspector sits on a system material, so the artwork fades to transparent
             // instead of to a color.
             Color.clear
-                .overlay { heroArtwork }
+                .overlay {
+                    EntryDetailHeroArtwork(image: image, accentColor: accentColor)
+                }
                 // A lighter top scrim than iOS; the toolbar's glass controls need less help.
                 .overlay {
                     LinearGradient(
@@ -75,7 +77,9 @@ struct EntryDetailHeroSection: View {
                 }
         #else
             Color.clear
-                .overlay { heroArtwork }
+                .overlay {
+                    EntryDetailHeroArtwork(image: image, accentColor: accentColor)
+                }
                 // Top scrim — keeps toolbar buttons legible
                 .overlay {
                     LinearGradient(
@@ -110,55 +114,163 @@ struct EntryDetailHeroSection: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
 
-            VStack(alignment: .center, spacing: 6) {
-                if let logoImage {
-                    KFImageView(image: logoImage, diskCacheExpiration: .longTerm)
-                        .id(logoImage)
-                        .scaledToFit()
-                        .frame(maxWidth: 280)
-                        .frame(height: 78)
-                        .shadow(color: .black.opacity(0.28), radius: 10, y: 6)
-                } else {
-                    Text(displayTitle)
-                        .font(.largeTitle.weight(.bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.78)
-                        .multilineTextAlignment(.center)
-                }
-
-                if let subtitleText {
-                    Text(subtitleText)
-                        .font(.subheadline.weight(.regular))
-                        .foregroundStyle(.white.opacity(0.82))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                }
-
-                if !metadataLineItems.isEmpty {
-                    Text(metadataLineItems.joined(separator: "  ·  "))
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.68))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                }
-
-                if !genreNames.isEmpty {
-                    Text(genreNames.joined(separator: ", "))
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.56))
-                        .lineLimit(1)
-                }
-            }
+            EntryDetailHeroTextBlock(
+                logoImage: logoImage,
+                displayTitle: displayTitle,
+                subtitleText: subtitleText,
+                metadataLineItems: metadataLineItems,
+                genreNames: genreNames
+            )
             .frame(maxWidth: 360)
             .padding(.horizontal, 24)
             .padding(.bottom, 36)
             .frame(maxWidth: .infinity)
         }
     }
+}
+
+/// The title artwork and its supporting lines.
+///
+/// The portrait hero centers this block; the landscape page leads it in the left column.
+struct EntryDetailHeroTextBlock: View {
+    enum Alignment {
+        case center
+        case leading
+
+        var horizontal: HorizontalAlignment {
+            switch self {
+            case .center: .center
+            case .leading: .leading
+            }
+        }
+
+        var text: TextAlignment {
+            switch self {
+            case .center: .center
+            case .leading: .leading
+            }
+        }
+
+        var frameAlignment: SwiftUI.Alignment {
+            switch self {
+            case .center: .center
+            case .leading: .leading
+            }
+        }
+    }
+
+    /// White over the dark hero scrim, or the system's primary color over a bright still.
+    enum Tone {
+        case onImage
+        case system
+
+        var foreground: Color {
+            switch self {
+            case .onImage: .white
+            case .system: .primary
+            }
+        }
+
+        var subtitleOpacity: Double { self == .onImage ? 0.82 : 0.85 }
+        var metadataOpacity: Double { self == .onImage ? 0.68 : 0.8 }
+        var genreOpacity: Double { self == .onImage ? 0.56 : 0.68 }
+    }
+
+    let logoImage: TMDbImage?
+    let displayTitle: String
+    let subtitleText: String?
+    let metadataLineItems: [String]
+    let genreNames: [String]
+    var alignment: Alignment = .center
+    var tone: Tone = .onImage
+    /// The landscape page puts a readable surface behind the supporting copy.
+    var showsSupportingTextBackdrop: Bool = false
+    var supportingTextOpacity: Double = 1
+    var logoHeight: CGFloat = 78
+
+    private var hasSupportingText: Bool {
+        subtitleText != nil || !metadataLineItems.isEmpty || !genreNames.isEmpty
+    }
+
+    var body: some View {
+        VStack(alignment: alignment.horizontal, spacing: 6) {
+            if let logoImage {
+                KFImageView(image: logoImage, diskCacheExpiration: .longTerm)
+                    .id(logoImage)
+                    .scaledToFit()
+                    .frame(maxWidth: 280, alignment: alignment.frameAlignment)
+                    .frame(height: logoHeight)
+                    .shadow(color: .black.opacity(0.28), radius: 10, y: 6)
+            } else {
+                Text(displayTitle)
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundStyle(tone.foreground)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.78)
+                    .multilineTextAlignment(alignment.text)
+            }
+
+            if hasSupportingText {
+                supportingText
+                    .modifier(EntryDetailSupportingTextBackdrop(isEnabled: showsSupportingTextBackdrop))
+                    .opacity(supportingTextOpacity)
+                    .accessibilityHidden(supportingTextOpacity == 0)
+            }
+        }
+    }
 
     @ViewBuilder
-    private var heroArtwork: some View {
+    private var supportingText: some View {
+        VStack(alignment: alignment.horizontal, spacing: 6) {
+            if let subtitleText {
+                Text(subtitleText)
+                    .font(.subheadline.weight(.regular))
+                    .foregroundStyle(tone.foreground.opacity(tone.subtitleOpacity))
+                    .lineLimit(2)
+                    .multilineTextAlignment(alignment.text)
+            }
+
+            if !metadataLineItems.isEmpty {
+                Text(metadataLineItems.joined(separator: "  ·  "))
+                    .font(.footnote)
+                    .foregroundStyle(tone.foreground.opacity(tone.metadataOpacity))
+                    .lineLimit(2)
+                    .multilineTextAlignment(alignment.text)
+            }
+
+            if !genreNames.isEmpty {
+                Text(genreNames.joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(tone.foreground.opacity(tone.genreOpacity))
+                    .lineLimit(1)
+                    .multilineTextAlignment(alignment.text)
+            }
+        }
+    }
+}
+
+/// A frosted surface that keeps the supporting text legible over any still.
+fileprivate struct EntryDetailSupportingTextBackdrop: ViewModifier {
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .popupGlassPanel(cornerRadius: 14)
+        } else {
+            content
+        }
+    }
+}
+
+/// The hero still and its fallback, shared by the portrait hero and the landscape page.
+struct EntryDetailHeroArtwork: View {
+    let image: TMDbImage?
+    let accentColor: Color
+
+    var body: some View {
         if let image {
             // The Mac inspector reuses this view across entries; a new image is a new view.
             KFImageView(image: image, diskCacheExpiration: .longTerm)
@@ -262,12 +374,13 @@ struct EntryDetailQuickActionsRow: View {
     let onRetryBroadcast: () -> Void
     let onConvert: () async -> Void
     let onToggleDroppedStatus: () -> Void
+    var rowSpacing: CGFloat? = nil
 
     /// The Mac inspector uses compact bordered buttons instead of large glass circles.
     private var isCompact: Bool { panelStyle == .grouped }
 
     var body: some View {
-        HStack(spacing: isCompact ? 6 : 10) {
+        HStack(spacing: rowSpacing ?? (isCompact ? 6 : 10)) {
             if isCentered {
                 Spacer(minLength: 0)
             }

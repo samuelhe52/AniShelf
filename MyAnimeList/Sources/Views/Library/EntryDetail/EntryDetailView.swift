@@ -10,6 +10,61 @@ import Foundation
 import LibrarySync
 import SwiftUI
 
+fileprivate enum EntryDetailLandscapePanelStyle {
+    case floating
+    case floatingCompactCover
+    case floatingRightHalf
+}
+
+fileprivate struct EntryDetailLandscapeMetrics {
+    /// The compact cover keeps room for the title and four action buttons when the system
+    /// reserves a vertical bar on one side of the small display.
+    private static let compactCoverInfoColumnMinimum: CGFloat = 244
+
+    let size: CGSize
+    let panelStyle: EntryDetailLandscapePanelStyle
+
+    var panelWidth: CGFloat {
+        switch panelStyle {
+        case .floating:
+            min(size.width * 0.54, 440)
+        case .floatingCompactCover:
+            min(
+                size.width * 0.62,
+                440,
+                max(size.width - Self.compactCoverInfoColumnMinimum, 0)
+            )
+        case .floatingRightHalf:
+            min(size.width * 0.54, 440, size.width / 2 - 24)
+        }
+    }
+    /// The expanded panel runs to the top edge; the toolbar overlays its content.
+    var expandedTopInset: CGFloat { 0 }
+    var expandedHeight: CGFloat { max(size.height - expandedTopInset, 1) }
+    var collapsedHeight: CGFloat { min(size.height * 0.47, expandedHeight) }
+    var expansionDistance: CGFloat { max(expandedHeight - collapsedHeight, 0) }
+
+    func panelHeight(progress: CGFloat) -> CGFloat {
+        collapsedHeight + min(max(progress, 0), 1) * expansionDistance
+    }
+}
+
+#if os(iOS)
+    /// The full-screen and iPhone-like landscape pages keep their Done and expand/collapse
+    /// controls visible while the detail column scrolls.
+    fileprivate struct EntryDetailFullScreenToolbarMinimizationModifier: ViewModifier {
+        let keepsButtonsVisible: Bool
+
+        func body(content: Content) -> some View {
+            if #available(iOS 27.0, *), keepsButtonsVisible {
+                content.toolbarMinimizationBehavior(.never, for: .navigationBar)
+            } else {
+                content
+            }
+        }
+    }
+#endif
+
 struct EntryDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppReviewPromptController.self) private var appReview
@@ -23,11 +78,16 @@ struct EntryDetailView: View {
     @AppStorage(.libraryScoringEnabled) private var scoringEnabled = true
     @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
     @AppStorage(.broadcastScheduleEnabled) private var broadcastScheduleEnabled = true
+    @AppStorage(.entryDetailFullScreenPresentation) private var prefersFullScreenPresentation = false
     @AppStorage(.showProductionCompanyInsteadOfRuntime)
     private var showProductionCompanyInsteadOfRuntime = false
     #if os(macOS)
         @AppStorage(.macEntryDetailHeaderStyle) private var macHeaderStyle: MacEntryDetailHeaderStyle = .compact
         @Environment(\.macInspectorPosterFlight) private var posterFlight
+    #else
+        @Environment(\.verticalSizeClass) private var verticalSizeClass
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+        @Environment(\.self) private var environment
     #endif
 
     @Bindable private var session: EntryDetailSession
@@ -40,6 +100,8 @@ struct EntryDetailView: View {
     /// Pushed onto another page, such as a timeline episode card: the system Back button leaves,
     /// and `onClose` goes back.
     private let isPushed: Bool
+    /// This large-screen scene can switch between the inspector and full-screen modes.
+    private let fullScreenPresentationAvailable: Bool
 
     @State private var conversionTask: Task<Void, Never>?
     @State private var conversionTaskID: UUID?
@@ -47,6 +109,10 @@ struct EntryDetailView: View {
     #if os(iOS)
         // A sheet covers the library window's HUD.
         @State private var refreshToast = ToastCenter()
+        @State private var landscapeExpansionProgress: CGFloat = 0
+        @State private var isLandscapePanelPresented = false
+        @State private var isLandscapeImmersive = false
+        @State private var portraitRevealOpacity: Double = 1
     #else
         private var refreshToast: ToastCenter { .global }
     #endif
@@ -60,6 +126,65 @@ struct EntryDetailView: View {
             true
         #endif
     }
+
+    /// Standard iPhones and the iPhone Duo cover display in landscape.
+    ///
+    /// The page chooses its layout from its geometry, while toolbar and safe-area chrome
+    /// follow the trait state.
+    private var usesLandscapePhoneLayout: Bool {
+        #if os(iOS)
+            guard UIDevice.current.userInterfaceIdiom == .phone, verticalSizeClass == .compact else {
+                return false
+            }
+            if #available(iOS 27.1, *), environment.toolbarVerticalEdge != nil {
+                // The inner display in landscape keeps the wider inspector/full-screen modes.
+                return horizontalSizeClass == .compact
+            }
+            return true
+        #else
+            return false
+        #endif
+    }
+
+    /// The iPhone landscape page and iPad full-screen detail share the full-bleed layout.
+    private var usesFullBleedDetailLayout: Bool {
+        detailHost == .fullScreen || usesLandscapePhoneLayout
+    }
+
+    private func landscapePanelStyle(for size: CGSize) -> EntryDetailLandscapePanelStyle {
+        #if os(iOS)
+            // On iPhone Duo in landscape, keep the floating panel in the trailing half
+            // instead of letting it extend toward the artwork.
+            if detailHost == .fullScreen,
+                UIDevice.current.userInterfaceIdiom == .phone,
+                size.width > size.height
+            {
+                return .floatingRightHalf
+            }
+        #endif
+        if usesCompactPhoneLandscapeLayout(for: size) {
+            return .floatingCompactCover
+        }
+        return .floating
+    }
+
+    private func usesCompactPhoneLandscapeLayout(for size: CGSize) -> Bool {
+        #if os(iOS)
+            UIDevice.current.userInterfaceIdiom == .phone && size.width < 760
+        #else
+            false
+        #endif
+    }
+
+    private var showsFullScreenDetailToggle: Bool {
+        #if os(iOS)
+            detailHost == .fullScreen
+                || (detailHost == .inspector && fullScreenPresentationAvailable && !isPushed)
+        #else
+            false
+        #endif
+    }
+
     private var hasEpisodesSection: Bool {
         switch session.entry.type {
         case .series: !session.model.seasonCards.isEmpty
@@ -83,7 +208,8 @@ struct EntryDetailView: View {
         onEditingRequestHandled: ((UUID) -> Void)? = nil,
         hostPresentationID: UUID? = nil,
         isCurrentHostPresentation: ((UUID) -> Bool)? = nil,
-        isPushed: Bool = false
+        isPushed: Bool = false,
+        fullScreenPresentationAvailable: Bool = false
     ) {
         self.session = session
         self.detailHost = detailHost
@@ -93,6 +219,7 @@ struct EntryDetailView: View {
         self.hostPresentationID = hostPresentationID
         self.isCurrentHostPresentation = isCurrentHostPresentation
         self.isPushed = isPushed
+        self.fullScreenPresentationAvailable = fullScreenPresentationAvailable
     }
 
     var body: some View {
@@ -127,7 +254,33 @@ struct EntryDetailView: View {
                 }
                 .onChange(of: session.instanceID) {
                     cancelConversionTask()
+                    #if os(iOS)
+                        landscapeExpansionProgress = 0
+                        isLandscapePanelPresented = false
+                        isLandscapeImmersive = false
+                        portraitRevealOpacity = usesLandscapePhoneLayout ? 0 : 1
+                    #endif
                 }
+                #if os(iOS)
+                    .onChange(of: usesLandscapePhoneLayout, initial: true) { _, isLandscape in
+                        if isLandscape {
+                            portraitRevealOpacity = 0
+                        } else {
+                            isLandscapeImmersive = false
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                portraitRevealOpacity = 1
+                            }
+                        }
+                    }
+                    .task(id: session.instanceID) {
+                        isLandscapePanelPresented = false
+                        try? await Task.sleep(for: .milliseconds(220))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
+                            isLandscapePanelPresented = true
+                        }
+                    }
+                #endif
                 .onDisappear {
                     cancelConversionTask()
                 }
@@ -137,47 +290,17 @@ struct EntryDetailView: View {
     /// The scrolling page and its chrome.
     private var page: some View {
         ZStack {
-            ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    // The scroll layout can evaluate this closure even after its parent
-                    // has stopped presenting the session.
-                    if session.canRenderEntry {
-                        #if os(macOS)
-                            macInspectorContent(proxy)
-                        #else
-                            iOSPageContent(proxy)
-                                .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
-                        #endif
-                    }
-                }
-                .supportedSwipeActionsContainer()
-                .scrollPosition($session.scrollPosition)
-                .coordinateSpace(name: scrollCoordinateSpaceName)
-                .preferredNavigationBarScrollEdgeEffect()
-                .task(id: editingRequestID) {
-                    let requestID = editingRequestID
-                    guard let requestID else { return }
-                    guard await revealEditingSection(using: proxy) else { return }
-                    onEditingRequestHandled?(requestID)
-                }
-            }
-            // A fetched detail fills in place; switching entries is not animated here.
-            .animation(fetchedDetailAnimation, value: session.model.fetchedDetailRevision)
             #if os(macOS)
-                // The Mac inspector keeps this tree across entries: rebuilding it on every
-                // selection made the List lag (docs-ai 041). A switch updates it in place,
-                // without the animations its entry values would otherwise trigger.
-                .transaction(value: session.instanceID) { transaction in
-                    transaction.animation = nil
-                    transaction.disablesAnimations = true
-                }
+                macPage
             #else
-                .id(session.instanceID)
+                iOSPage
+                    .id(session.instanceID)
+                    .transition(.opacity)
             #endif
-            .transition(.opacity)
         }
         .animation(Self.entryReplacementAnimation, value: session.instanceID)
         .heroIgnoresTopSafeArea(showsHero)
+        .ignoresSafeArea(edges: usesFullBleedDetailLayout ? .bottom : [])
         .hiddenNavigationBarBackground()
         #if !os(macOS)
             // On the Mac the inspector's root view owns Hide Inspector.
@@ -186,8 +309,13 @@ struct EntryDetailView: View {
             }
             // Leaving with unsaved changes asks, through the X; Back would keep them silently.
             .navigationBarBackButtonHidden(isPushed && hasUnsavedUserInfoChanges)
+            .modifier(
+                EntryDetailFullScreenToolbarMinimizationModifier(
+                    keepsButtonsVisible: detailHost == .fullScreen || usesLandscapePhoneLayout
+                )
+            )
         #endif
-        .presentationDragIndicator(.visible)
+        .presentationDragIndicator(usesLandscapePhoneLayout ? .hidden : .visible)
         .interactiveDismissDisabled(hasUnsavedUserInfoChanges)
         #if os(iOS)
             // A blocked swipe asks the same question as the X button.
@@ -351,9 +479,20 @@ struct EntryDetailView: View {
         return true
     }
 
+    @MainActor
+    private func handleEditingRequest(using proxy: ScrollViewProxy) async {
+        let requestID = editingRequestID
+        guard let requestID else { return }
+        guard await revealEditingSection(using: proxy) else { return }
+        onEditingRequestHandled?(requestID)
+    }
+
     // MARK: - Quick Actions
 
-    private var quickActionsRow: some View {
+    private func quickActionsRow(
+        isCentered: Bool? = nil,
+        rowSpacing: CGFloat? = nil
+    ) -> some View {
         EntryDetailQuickActionsRow(
             entry: session.entry,
             openInLinks: EntryOpenInLinks(
@@ -361,7 +500,7 @@ struct EntryDetailView: View {
                 homepageURL: session.model.primaryLinkURL ?? session.entry.linkToDetails
             ),
             isFavorite: session.entry.favorite,
-            isCentered: showsHero,
+            isCentered: isCentered ?? showsHero,
             showsConvertAction: session.entry.type != .movie,
             conversionInProgress: session.conversion.inProgress || store?.refreshingEntryID != nil,
             convertMenuTitle: { convertMenuTitle },
@@ -394,7 +533,8 @@ struct EntryDetailView: View {
                     await handleConvertTap()
                 }
             },
-            onToggleDroppedStatus: toggleDroppedStatus
+            onToggleDroppedStatus: toggleDroppedStatus,
+            rowSpacing: rowSpacing
         )
     }
 
@@ -452,13 +592,50 @@ struct EntryDetailView: View {
     // MARK: - iOS Page
 
     #if !os(macOS)
+        /// The page swaps layouts without a system slide transition.
+        ///
+        /// After rotation to portrait, a very short fade lifts the new layout into place.
+        private var iOSPage: some View {
+            ScrollViewReader { proxy in
+                Group {
+                    if usesFullBleedDetailLayout {
+                        landscapePageContent(proxy)
+                            .transition(.identity)
+                    } else {
+                        portraitPageContent(proxy)
+                            .opacity(portraitRevealOpacity)
+                            .transition(.identity)
+                    }
+                }
+                .task(id: editingRequestID) {
+                    await handleEditingRequest(using: proxy)
+                }
+            }
+            .animation(fetchedDetailAnimation, value: session.model.fetchedDetailRevision)
+        }
+
+        private func portraitPageContent(_ proxy: ScrollViewProxy) -> some View {
+            ScrollView(showsIndicators: false) {
+                // The scroll layout can evaluate this closure even after its parent
+                // has stopped presenting the session.
+                if session.canRenderEntry {
+                    iOSPageContent(proxy)
+                        .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
+                }
+            }
+            .supportedSwipeActionsContainer()
+            .scrollPosition($session.scrollPosition)
+            .coordinateSpace(name: scrollCoordinateSpaceName)
+            .preferredNavigationBarScrollEdgeEffect()
+        }
+
         /// The iOS page: a hero with the title and quick actions, then the detail cards.
         private func iOSPageContent(_ proxy: ScrollViewProxy) -> some View {
             VStack(spacing: 0) {
                 heroSection
 
                 VStack(alignment: .leading, spacing: 20) {
-                    quickActionsRow
+                    quickActionsRow()
                         .padding(.top, -20)
                         .padding(.bottom, 4)
                     detailsContent(proxy)
@@ -470,11 +647,265 @@ struct EntryDetailView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+
+        /// A landscape iPhone keeps the still full screen, puts the existing title at the
+        /// top-leading edge and actions at the bottom-leading edge, and presents the
+        /// portrait-width detail cards as a scrolling column at the trailing edge.
+        private func landscapePageContent(_ proxy: ScrollViewProxy) -> some View {
+            GeometryReader { geometry in
+                let panelStyle = landscapePanelStyle(for: geometry.size)
+                let metrics = EntryDetailLandscapeMetrics(
+                    size: geometry.size,
+                    panelStyle: panelStyle
+                )
+                let panelIsPresented = isLandscapePanelPresented
+                let isCompactCover = usesCompactPhoneLandscapeLayout(for: geometry.size)
+
+                HStack(alignment: .bottom, spacing: 0) {
+                    landscapeInfoColumn(size: geometry.size)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(
+                            .leading,
+                            detailHost == .fullScreen ? 0 : (isCompactCover ? 12 : 16)
+                        )
+                        .padding(.trailing, isCompactCover ? 6 : 10)
+                        .padding(.top, 20)
+                        .padding(.bottom, 36)
+
+                    landscapeDetailsPanel(proxy, metrics: metrics)
+                        .frame(
+                            width: metrics.panelWidth,
+                            height: metrics.expandedHeight,
+                            alignment: .bottom
+                        )
+                        .offset(
+                            y: panelIsPresented ? 0 : metrics.collapsedHeight
+                        )
+                        .opacity(
+                            panelIsPresented && !isLandscapeImmersive ? 1 : 0
+                        )
+                        .allowsHitTesting(
+                            panelIsPresented && !isLandscapeImmersive
+                        )
+                        .accessibilityHidden(isLandscapeImmersive)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.horizontal, detailHost == .fullScreen ? 24 : 0)
+            }
+            .background {
+                landscapeBackdrop.ignoresSafeArea()
+            }
+            .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
+        }
+
+        private var landscapeBackdrop: some View {
+            ZStack {
+                EntryDetailHeroArtwork(
+                    image: session.model.heroImage
+                        ?? session.entry.backdropImage
+                        ?? session.entry.posterImage(.posterFull),
+                    accentColor: session.entry.favorite ? .orange : .blue
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                // Keep the existing top scrim behind the toolbar and grabber.
+                LinearGradient(
+                    colors: [.black.opacity(0.42), .clear],
+                    startPoint: .top,
+                    endPoint: UnitPoint(x: 0.5, y: 0.22)
+                )
+            }
+            .overlay {
+                // Pulling the right column up dims its backdrop, as Notification Center does.
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.3),
+                        .init(color: .black.opacity(0.12), location: 0.48),
+                        .init(color: .black.opacity(0.6), location: 1)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .opacity(landscapeExpansionProgress * (isLandscapeImmersive ? 0 : 1))
+                .allowsHitTesting(false)
+            }
+            .clipped()
+            .contentShape(Rectangle())
+            .onLongPressGesture(
+                minimumDuration: 0.4,
+                maximumDistance: 12,
+                perform: {
+                    withAnimation(.smooth(duration: 0.18)) {
+                        isLandscapeImmersive = true
+                    }
+                },
+                onPressingChanged: { pressing in
+                    guard !pressing else { return }
+                    withAnimation(.smooth(duration: 0.18)) {
+                        isLandscapeImmersive = false
+                    }
+                }
+            )
+        }
+
+        private func landscapeInfoColumn(size: CGSize) -> some View {
+            let isCompactCover = usesCompactPhoneLandscapeLayout(for: size)
+            return VStack(alignment: .leading, spacing: 0) {
+                if detailHost == .fullScreen {
+                    Spacer(minLength: 16)
+                }
+
+                EntryDetailHeroTextBlock(
+                    logoImage: session.model.logoImage,
+                    displayTitle: session.model.displayTitle,
+                    subtitleText: session.model.subtitleText,
+                    metadataLineItems: session.model.metadataLineItems,
+                    genreNames: session.model.genreNames,
+                    alignment: .leading,
+                    tone: .system,
+                    showsSupportingTextBackdrop: true,
+                    supportingTextOpacity: isLandscapeImmersive ? 0 : 1,
+                    logoHeight: isCompactCover ? 66 : 78
+                )
+                .frame(maxWidth: 340, alignment: .leading)
+
+                if detailHost == .fullScreen {
+                    Spacer().frame(height: 20)
+                } else {
+                    Spacer(minLength: 16)
+                }
+
+                quickActionsRow(
+                    isCentered: false,
+                    rowSpacing: isCompactCover ? 6 : nil
+                )
+                .controlSize(
+                    usesCompactPhoneLandscapeLayout(for: size) ? .mini : .regular
+                )
+                .opacity(isLandscapeImmersive ? 0 : 1)
+                .allowsHitTesting(!isLandscapeImmersive)
+                .accessibilityHidden(isLandscapeImmersive)
+            }
+            .frame(maxWidth: 340, maxHeight: .infinity, alignment: .topLeading)
+        }
+
+        private var landscapePanelGrabber: some View {
+            Capsule()
+                .fill(.primary.opacity(0.32))
+                .frame(width: 36, height: 5)
+                .padding(.top, 8)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+
+        private func landscapeDetailsPanel(
+            _ proxy: ScrollViewProxy,
+            metrics: EntryDetailLandscapeMetrics
+        ) -> some View {
+            let panelHeight = metrics.panelHeight(progress: landscapeExpansionProgress)
+
+            return ZStack(alignment: .bottom) {
+                Color.clear
+                    .frame(width: metrics.panelWidth, height: panelHeight)
+                    .popupGlassPanel(cornerRadius: 30)
+
+                landscapeDetailsColumn(
+                    proxy,
+                    expansionDistance: metrics.expansionDistance
+                )
+                .frame(
+                    width: metrics.panelWidth,
+                    height: metrics.expandedHeight,
+                    alignment: .bottom
+                )
+                .mask(alignment: .bottom) {
+                    RoundedRectangle(
+                        cornerRadius: 30,
+                        style: .continuous
+                    )
+                    .frame(width: metrics.panelWidth, height: panelHeight)
+                }
+
+                Color.clear
+                    .frame(width: metrics.panelWidth, height: panelHeight)
+                    .overlay(alignment: .top) {
+                        landscapePanelGrabber
+                    }
+                    .allowsHitTesting(false)
+            }
+            .frame(
+                width: metrics.panelWidth,
+                height: metrics.expandedHeight,
+                alignment: .bottom
+            )
+        }
+
+        private func landscapeDetailsColumn(
+            _ proxy: ScrollViewProxy,
+            expansionDistance: CGFloat
+        ) -> some View {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    Color.clear
+                        .frame(height: expansionDistance)
+
+                    VStack(alignment: .leading, spacing: 20) {
+                        detailsContent(proxy)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 40)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .supportedSwipeActionsContainer()
+            .scrollPosition($session.scrollPosition)
+            .preferredNavigationBarScrollEdgeEffect()
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, offset in
+                let progress =
+                    expansionDistance > 0 ? offset / expansionDistance : 0
+                landscapeExpansionProgress = min(max(progress, 0), 1)
+            }
+        }
     #endif
 
     // MARK: - Mac Inspector
 
     #if os(macOS)
+        private var macPage: some View {
+            ScrollViewReader { proxy in
+                macPageContent(proxy)
+                    .task(id: editingRequestID) {
+                        await handleEditingRequest(using: proxy)
+                    }
+            }
+            .animation(fetchedDetailAnimation, value: session.model.fetchedDetailRevision)
+            // The Mac inspector keeps this tree across entries: rebuilding it on every
+            // selection made the List lag (docs-ai 041). A switch updates it in place,
+            // without the animations its entry values would otherwise trigger.
+            .transaction(value: session.instanceID) { transaction in
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+            .transition(.opacity)
+        }
+
+        private func macPageContent(_ proxy: ScrollViewProxy) -> some View {
+            ScrollView(showsIndicators: false) {
+                // The scroll layout can evaluate this closure even after its parent
+                // has stopped presenting the session.
+                if session.canRenderEntry {
+                    macInspectorContent(proxy)
+                }
+            }
+            .supportedSwipeActionsContainer()
+            .scrollPosition($session.scrollPosition)
+            .coordinateSpace(name: scrollCoordinateSpaceName)
+            .preferredNavigationBarScrollEdgeEffect()
+        }
+
         /// Either header sits above the same native Mac controls and grouped cards.
         private func macInspectorContent(_ proxy: ScrollViewProxy) -> some View {
             VStack(alignment: .leading, spacing: 0) {
@@ -487,7 +918,7 @@ struct EntryDetailView: View {
                         metadataLineItems: session.model.metadataLineItems,
                         genreNames: session.model.genreNames
                     ) {
-                        quickActionsRow
+                        quickActionsRow()
                     }
                     .padding(.horizontal, 14)
                     .padding(.top, 12)
@@ -504,7 +935,7 @@ struct EntryDetailView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if macHeaderStyle == .cinematic {
                         // Overlaps the hero's fade, as on iOS.
-                        quickActionsRow
+                        quickActionsRow()
                             .padding(.top, -20)
                             .padding(.bottom, 4)
                     }
@@ -691,6 +1122,14 @@ struct EntryDetailView: View {
 
     // MARK: - Toolbar
 
+    private var trailingToolbarPlacement: ToolbarItemPlacement {
+        #if os(iOS)
+            detailHost == .fullScreen ? .topBarTrailing : .sheetTrailing
+        #else
+            .sheetTrailing
+        #endif
+    }
+
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         // There is nothing to cancel until something changes.
@@ -702,15 +1141,54 @@ struct EntryDetailView: View {
                 }
             }
         }
+        #if os(iOS)
+            if showsFullScreenDetailToggle {
+                ToolbarItem(placement: trailingToolbarPlacement) {
+                    Button(action: toggleFullScreenPresentation) {
+                        Image(
+                            systemName: detailHost == .fullScreen
+                                ? "arrow.down.right.and.arrow.up.left"
+                                : "arrow.up.left.and.arrow.down.right"
+                        )
+                    }
+                    .accessibilityLabel(
+                        Text(
+                            detailHost == .fullScreen
+                                ? EntryDetailL10n.exitFullScreen
+                                : EntryDetailL10n.expandToFullScreen
+                        )
+                    )
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        #endif
         // Pushed, Back stands in for the checkmark until there is something to save.
         if !isPushed || hasUnsavedUserInfoChanges {
-            ToolbarItem(placement: .sheetTrailing) {
-                EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+            if showsFullScreenDetailToggle {
+                ToolbarItem(placement: trailingToolbarPlacement) {
+                    EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+                        .buttonStyle(.glass)
+                        .buttonBorderShape(.circle)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: trailingToolbarPlacement) {
+                    EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+                }
             }
         }
     }
 
     // MARK: - Actions
+
+    #if os(iOS)
+        private func toggleFullScreenPresentation() {
+            // The library migrates the host as this preference changes.
+            prefersFullScreenPresentation.toggle()
+        }
+    #endif
 
     private func toggleFavorite() {
         session.toggleFavorite()

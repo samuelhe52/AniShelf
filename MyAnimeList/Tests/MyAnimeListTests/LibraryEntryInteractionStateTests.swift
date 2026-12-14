@@ -138,6 +138,89 @@ struct LibraryEntryInteractionStateTests {
             #expect(compactPolicy.activation == .userPreference)
         }
 
+        @Test func rememberedFullScreenPresentationNeedsARegularWidth() {
+            let regularPolicy = LibraryEntryDetailHostPolicy(
+                horizontalSizeClass: .regular,
+                prefersFullScreenPresentation: true
+            )
+            let compactPolicy = LibraryEntryDetailHostPolicy(
+                horizontalSizeClass: .compact,
+                prefersFullScreenPresentation: true
+            )
+
+            #expect(regularPolicy.host == .fullScreen)
+            #expect(regularPolicy.activation == .singleTap)
+            #expect(compactPolicy.host == .sheet)
+            #expect(compactPolicy.activation == .userPreference)
+        }
+
+        @Test func largeScreenDetailModesFollowDevicePose() {
+            func supports(
+                isPad: Bool,
+                horizontal: UserInterfaceSizeClass?,
+                vertical: UserInterfaceSizeClass?,
+                verticalToolbar: Bool = false,
+                adaptsInspector: Bool = false
+            ) -> Bool {
+                LibraryEntryDetailFullScreenEligibility.supportsLargeScreenPresentation(
+                    isPad: isPad,
+                    horizontalSizeClass: horizontal,
+                    verticalSizeClass: vertical,
+                    hasVerticalToolbarEdge: verticalToolbar,
+                    adaptsInspectorNatively: adaptsInspector
+                )
+            }
+
+            // iPad regular windows.
+            #expect(supports(isPad: true, horizontal: .regular, vertical: .regular))
+            #expect(!supports(isPad: true, horizontal: .compact, vertical: .regular))
+
+            // iPhone Duo: outer cover and App Split View are compact; the inner display is
+            // regular in both orientations.
+            #expect(supports(isPad: false, horizontal: .regular, vertical: .regular))
+            #expect(
+                supports(
+                    isPad: false,
+                    horizontal: .regular,
+                    vertical: .regular,
+                    verticalToolbar: true
+                )
+            )
+            #expect(
+                supports(
+                    isPad: false,
+                    horizontal: .regular,
+                    vertical: .compact,
+                    verticalToolbar: true
+                )
+            )
+            #expect(
+                supports(
+                    isPad: false,
+                    horizontal: .regular,
+                    vertical: .compact,
+                    adaptsInspector: true
+                )
+            )
+            #expect(!supports(isPad: false, horizontal: .compact, vertical: .regular))
+            #expect(
+                !supports(
+                    isPad: false,
+                    horizontal: .compact,
+                    vertical: .regular,
+                    verticalToolbar: true,
+                    adaptsInspector: true
+                )
+            )
+            #expect(
+                !supports(
+                    isPad: false,
+                    horizontal: .regular,
+                    vertical: .compact
+                )
+            )
+        }
+
         @Test(arguments: [LibraryEntryDetailHost.inspector, .sheet])
         @MainActor func visibleHostMigrationWaitsForNativeDisappearance(initialHost: LibraryEntryDetailHost) throws {
             let state = LibraryEntryInteractionState(initialDetailHost: initialHost)
@@ -735,6 +818,20 @@ struct LibraryEntryInteractionStateTests {
     }
 
     #if !os(macOS)
+        @Test @MainActor func fullScreenDetailPersistenceWritesVisibleFullScreenEntries() {
+            let state = LibraryEntryInteractionState(initialDetailHost: .fullScreen)
+            let entry = AnimeEntry.template(id: 42)
+
+            state.openDetails(for: entry)
+
+            #expect(
+                LibraryInspectorDetailWorkspaceState.persistenceAction(
+                    for: state.presentedDetailEntryID,
+                    committedHostPresentation: state.detailHostPresentation
+                ) == .persist(entry.libraryIdentity)
+            )
+        }
+
         @Test @MainActor func inspectorDetailPersistenceWritesVisibleInspectorEntriesAndClearsCanonicalDismissal() {
             let state = LibraryEntryInteractionState(initialDetailHost: .inspector)
             let entry = AnimeEntry.template(id: 42)
@@ -796,6 +893,20 @@ struct LibraryEntryInteractionStateTests {
 
             let action = workspaceState.initialRestorationAction(
                 for: .inspector,
+                presentedDetailEntryIdentity: nil,
+                savedIdentityRawID: "movie:42",
+                isRestorableIdentity: { $0 == "movie:42" }
+            )
+
+            #expect(action == .restore("movie:42"))
+            #expect(workspaceState.hasCompletedLaunchRestoration)
+        }
+
+        @Test func fullScreenLaunchRestorationRestoresOnlyOnceForFullScreenPolicy() {
+            var workspaceState = LibraryInspectorDetailWorkspaceState()
+
+            let action = workspaceState.initialRestorationAction(
+                for: .fullScreen,
                 presentedDetailEntryIdentity: nil,
                 savedIdentityRawID: "movie:42",
                 isRestorableIdentity: { $0 == "movie:42" }

@@ -18,6 +18,7 @@ import SwiftUI
         let interaction: LibraryEntryInteractionState
         let detailSessionStore: EntryDetailSessionStore
         let horizontalSizeClass: PlatformHorizontalSizeClass?
+        let prefersFullScreenPresentation: Bool
         let isSearching: Bool
         let isShowingProfileSettings: Bool
         /// The timeline's inspector holds its own episodes, so a window opening on it does not
@@ -34,6 +35,9 @@ import SwiftUI
                     restorePresentedDetailIfNeeded()
                 }
                 .onChange(of: horizontalSizeClass) {
+                    updateDetailHost()
+                }
+                .onChange(of: prefersFullScreenPresentation) {
                     updateDetailHost()
                 }
                 .onChange(of: systemAdaptsInspector, initial: true) { _, adapts in
@@ -106,8 +110,16 @@ import SwiftUI
         private var detailHostPolicy: LibraryEntryDetailHostPolicy {
             LibraryEntryDetailHostPolicy(
                 horizontalSizeClass: horizontalSizeClass,
-                adaptsInspectorNatively: adaptsInspectorNatively || systemAdaptsInspector
+                adaptsInspectorNatively: adaptsInspectorNatively || systemAdaptsInspector,
+                prefersFullScreenPresentation: prefersFullScreenForPresentedItem
             )
+        }
+
+        /// Timeline episode cards stay in the inspector or sheet; full-screen is for entry detail.
+        private var prefersFullScreenForPresentedItem: Bool {
+            guard prefersFullScreenPresentation else { return false }
+            if case .timelineEpisode = interaction.detailPresentation?.item { return false }
+            return true
         }
 
         /// Whether the system currently places a vertical bar, as on iPhone Duo.
@@ -213,6 +225,7 @@ import SwiftUI
             interaction: LibraryEntryInteractionState,
             detailSessionStore: EntryDetailSessionStore,
             horizontalSizeClass: PlatformHorizontalSizeClass?,
+            prefersFullScreenPresentation: Bool,
             isSearching: Bool,
             isShowingProfileSettings: Bool,
             isShowingTimeline: Bool,
@@ -226,6 +239,7 @@ import SwiftUI
                     interaction: interaction,
                     detailSessionStore: detailSessionStore,
                     horizontalSizeClass: horizontalSizeClass,
+                    prefersFullScreenPresentation: prefersFullScreenPresentation,
                     isSearching: isSearching,
                     isShowingProfileSettings: isShowingProfileSettings,
                     isShowingTimeline: isShowingTimeline,
