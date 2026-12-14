@@ -74,12 +74,18 @@ import SwiftUI
                         .accessibilityAction { activate() }
                 }
                 .overlay {
-                    if layout.showsPosterBadges {
+                    // Keep the centered overlay mounted across the size threshold so it
+                    // fades while its corners continue to follow the resizing poster.
+                    if isCentered || layout.showsPosterBadges {
+                        let interactive = isCentered && layout.showsPosterBadges
                         let layout = layout
                         let viewportWidth = viewportWidth
                         decorations
-                            .allowsHitTesting(isCentered)
-                            .accessibilityHidden(!isCentered)
+                            .allowsHitTesting(interactive)
+                            .accessibilityHidden(!interactive)
+                            .animation(.easeInOut(duration: 0.2)) { badges in
+                                badges.opacity(layout.showsPosterBadges ? 1 : 0)
+                            }
                             .visualEffect { content, proxy in
                                 let distance = Self.distance(of: proxy, layout: layout, viewportWidth: viewportWidth)
                                 return content.opacity(max(0, 1 - abs(distance) * 2))
@@ -155,8 +161,9 @@ import SwiftUI
             }
         }
 
-        /// The signed distance of the slot from the viewport center, in slots. Effects read
-        /// layout geometry, so the transforms applied to this card do not feed back into it.
+        /// The signed distance of the slot from the viewport center, in slots.
+        ///
+        /// Effects read layout geometry, so the transforms applied to this card do not feed back into it.
         nonisolated private static func distance(
             of geometry: GeometryProxy,
             layout: LibraryGalleryLayoutPolicy.Layout,
