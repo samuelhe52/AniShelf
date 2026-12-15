@@ -186,6 +186,8 @@ struct EntryDetailHeroTextBlock: View {
     /// The landscape page puts a readable surface behind the supporting copy.
     var showsSupportingTextBackdrop: Bool = false
     var supportingTextOpacity: Double = 1
+    /// Keeps each supporting line on one row when the copy sits beside a detail column.
+    var singleLineSupportingText: Bool = false
     var logoHeight: CGFloat = 78
 
     private var hasSupportingText: Bool {
@@ -226,7 +228,8 @@ struct EntryDetailHeroTextBlock: View {
                 Text(subtitleText)
                     .font(.subheadline.weight(.regular))
                     .foregroundStyle(tone.foreground.opacity(tone.subtitleOpacity))
-                    .lineLimit(2)
+                    .lineLimit(singleLineSupportingText ? 1 : 2)
+                    .minimumScaleFactor(singleLineSupportingText ? 0.75 : 1)
                     .multilineTextAlignment(alignment.text)
             }
 
@@ -234,7 +237,8 @@ struct EntryDetailHeroTextBlock: View {
                 Text(metadataLineItems.joined(separator: "  ·  "))
                     .font(.footnote)
                     .foregroundStyle(tone.foreground.opacity(tone.metadataOpacity))
-                    .lineLimit(2)
+                    .lineLimit(singleLineSupportingText ? 1 : 2)
+                    .minimumScaleFactor(singleLineSupportingText ? 0.75 : 1)
                     .multilineTextAlignment(alignment.text)
             }
 
@@ -243,6 +247,7 @@ struct EntryDetailHeroTextBlock: View {
                     .font(.caption)
                     .foregroundStyle(tone.foreground.opacity(tone.genreOpacity))
                     .lineLimit(1)
+                    .minimumScaleFactor(singleLineSupportingText ? 0.75 : 1)
                     .multilineTextAlignment(alignment.text)
             }
         }
