@@ -298,6 +298,47 @@ struct EntryDetailHeroArtwork: View {
     }
 }
 
+/// The full-screen still for immersive entry detail pages.
+///
+/// TMDb artwork is layered over the app's day or night backdrop, which keeps the page
+/// filled while the image loads and remains visible if it is missing or fails to load.
+struct EntryDetailImmersiveBackdrop: View {
+    let image: TMDbImage?
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var imageLoaded = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                if let image {
+                    KFImageView(
+                        image: image,
+                        diskCacheExpiration: .longTerm,
+                        imageLoaded: $imageLoaded
+                    )
+                    .id(image)
+                    .scaledToFill()
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped()
+                }
+
+                if image == nil || !imageLoaded {
+                    Image(colorScheme == .dark ? "anishelf-bg-night" : "anishelf-bg-day")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
+        }
+    }
+}
+
 struct DetailStatCard: View {
     @Environment(\.popupPanelStyle) private var panelStyle
     let card: EntryDetailStatCard

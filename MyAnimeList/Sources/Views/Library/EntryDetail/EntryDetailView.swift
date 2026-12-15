@@ -985,14 +985,15 @@ struct EntryDetailView: View {
         }
 
         private var landscapeBackdrop: some View {
-            ZStack {
-                EntryDetailHeroArtwork(
-                    image: session.model.heroImage
-                        ?? session.entry.backdropImage
-                        ?? session.entry.posterImage(.posterFull),
-                    accentColor: session.entry.favorite ? .orange : .blue
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            let heroImage =
+                session.model.heroImage
+                ?? session.entry.backdropImage
+                ?? session.entry.posterImage(.posterFull)
+
+            return ZStack {
+                EntryDetailImmersiveBackdrop(image: heroImage)
+                    .id(heroImage)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 // Keep the existing top scrim behind the toolbar and grabber.
                 LinearGradient(
