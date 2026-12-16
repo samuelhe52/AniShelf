@@ -27,6 +27,7 @@ struct LibraryCategoryStrip: View {
 
     @State private var draftOrder: [LibraryCategory.ID]?
     @State private var draggedCategoryID: LibraryCategory.ID?
+    @State private var reorderFeedback = false
     @State private var draggedCenter: CGFloat = 0
     @State private var fingerOffset: CGFloat = 0
     @State private var fingerLocation: CGFloat = 0
@@ -140,6 +141,7 @@ struct LibraryCategoryStrip: View {
         .sensoryFeedback(.impact(weight: .light), trigger: draggedCategoryID) { _, newValue in
             newValue != nil
         }
+        .sensoryFeedback(.selection, trigger: reorderFeedback)
         .task(id: draggedCategoryID) {
             while draggedCategoryID != nil && !Task.isCancelled {
                 edgeScroll()
@@ -281,6 +283,7 @@ struct LibraryCategoryStrip: View {
             if index > source && draggedCenter > center { destination = max(destination, index) }
         }
         guard destination != source else { return }
+        reorderFeedback.toggle()
         order.remove(at: source)
         order.insert(draggedCategoryID, at: destination)
         withAnimation(reorderAnimation) { draftOrder = order }

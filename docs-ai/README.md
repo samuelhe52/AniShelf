@@ -70,6 +70,7 @@ historical runtime scenario was rerun. Entry 010 remains an unimplemented propos
 | 055 | 2026-12-13 | [Caption-aware artwork cropping](055-caption-crop/000-plan.md) | Implemented | [Action](055-caption-crop/001-action.md) |
 | 056 | 2026-12-14 | [Refresh one library entry](056-entry-refresh/000-plan.md) | Implemented | [Action](056-entry-refresh/001-action.md) |
 | 057 | 2026-12-14 | [Immersive Gallery](057-immersive-gallery/000-plan.md) | Implemented | [Action](057-immersive-gallery/001-action.md) |
+| 058 | 2026-12-16 | [Haptic feedback semantics](058-haptic-semantics/000-plan.md) | Implemented (retrospective) | [Action](058-haptic-semantics/001-action.md) |
 
 ## Find a contract or source
 

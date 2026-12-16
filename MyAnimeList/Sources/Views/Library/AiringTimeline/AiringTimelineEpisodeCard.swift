@@ -19,6 +19,8 @@ struct AiringTimelineEpisodeCard: View {
 
     private let airingReminders = AiringReminderCoordinator.shared
     @State private var completionPrompt: AnimeEntryEpisodeProgressCompletionPrompt?
+    @State private var progressTick = false
+    @State private var seasonCompleted = false
     @State private var validationModel: EntryDetailBroadcastModel?
     @State private var editingReminder: AiringReminderSubscription?
 
@@ -72,6 +74,8 @@ struct AiringTimelineEpisodeCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             #endif
         }
+        .sensoryFeedback(.selection, trigger: progressTick)
+        .sensoryFeedback(.success, trigger: seasonCompleted)
         .sheet(
             isPresented: Binding(
                 get: { validationModel != nil },
@@ -227,7 +231,14 @@ struct AiringTimelineEpisodeCard: View {
 
     private func commit(_ episode: Int, season: Int) {
         withAnimation(.default) {
-            completionPrompt = entry.commitEpisodeProgress(seasonNumber: season, watchedThroughEpisode: episode)
+            guard let commit = entry.commitEpisodeProgress(seasonNumber: season, watchedThroughEpisode: episode)
+            else { return }
+            if commit.completedSeason {
+                seasonCompleted.toggle()
+            } else {
+                progressTick.toggle()
+            }
+            completionPrompt = commit.prompt
         }
     }
 }

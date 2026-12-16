@@ -236,6 +236,7 @@ struct DetailStatCard: View {
 }
 
 struct EntryDetailQuickActionsRow: View {
+    @State private var favoriteFeedback = false
     @Environment(\.popupPanelStyle) private var panelStyle
     @State private var editingReminder: AiringReminderSubscription?
     @State private var newCategoryPrompt: LibraryCategoryNamePrompt?
@@ -284,8 +285,12 @@ struct EntryDetailQuickActionsRow: View {
             PopupActionCircleButton(
                 systemImage: isFavorite ? "heart.fill" : "heart",
                 tint: isFavorite ? .pink : .primary,
-                action: onToggleFavorite
+                action: {
+                    favoriteFeedback.toggle()
+                    onToggleFavorite()
+                }
             )
+            .sensoryFeedback(.impact(weight: .light), trigger: favoriteFeedback)
             .macHelp(Text(isFavorite ? "Remove from Favorites" : "Add to Favorites"))
 
             Menu {

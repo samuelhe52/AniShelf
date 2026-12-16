@@ -13,6 +13,7 @@ struct EntryScoreCard: View {
     let onSetScore: (EntryScore?) -> Void
 
     @State private var bouncingStar: Int?
+    @State private var scoreTapFeedback = false
     /// Frames of the five stars in the row's coordinate space, lowest first.
     @State private var starFrames: [CGRect] = Array(repeating: .zero, count: 5)
     /// The score under a touch drag, shown before it is saved.
@@ -125,6 +126,7 @@ struct EntryScoreCard: View {
                     }
                     .simultaneousGesture(dragGesture)
                     .sensoryFeedback(.selection, trigger: dragHalves) { _, new in new != nil }
+                    .sensoryFeedback(.selection, trigger: scoreTapFeedback)
                     .onChange(of: score) { droppedHalves = nil }
                     .frame(maxWidth: .infinity)
             }
@@ -230,6 +232,7 @@ struct EntryScoreCard: View {
             case whole: EntryScore(halves: whole - 1) ?? score
             default: EntryScore(halves: whole)
             }
+        if next != score { scoreTapFeedback.toggle() }
         setScore(next, bounces: true)
     }
 
@@ -561,17 +564,6 @@ extension AnimeEntry {
 struct EntryEpisodeProgressControl: View {
     @Environment(EntryDetailSession.self) private var session: EntryDetailSession?
 
-    private struct EpisodeProgressFeedbackTrigger: Equatable {
-        enum Style: Equatable {
-            case selection
-            case success
-        }
-
-        let seasonNumber: Int
-        let episode: Int
-        let style: Style
-    }
-
     // The displayed episode count cannot be derived from persisted progress alone.
     // During a drag we need to show the in-flight slider value, and after release we
     // need to keep showing the committed value until `entry` catches up asynchronously.
@@ -587,7 +579,9 @@ struct EntryEpisodeProgressControl: View {
     let onCompletionPromptRequested: (AnimeEntryEpisodeProgressCompletionPrompt) -> Void
     @State private var selectedSeasonNumber: Int?
     @State private var progressInteractionState: EpisodeProgressInteractionState = .idle
-    @State private var progressFeedbackTrigger: EpisodeProgressFeedbackTrigger?
+    @State private var progressTick = false
+    @State private var seasonCompleted = false
+    @State private var progressReset = false
 
     init(
         entry: AnimeEntry,
@@ -644,10 +638,7 @@ struct EntryEpisodeProgressControl: View {
 
                     if let episodeCount = summary.episodeCount, episodeCount > 0 {
                         EntryEpisodeProgressSlider(
-                            episode: sliderEpisodeBinding(
-                                for: selectedSeason,
-                                summary: summary
-                            ),
+                            episode: sliderEpisodeBinding(summary: summary),
                             episodeCount: episodeCount,
                             tint: accentColor,
                             onInteractionBegan: {
@@ -677,16 +668,9 @@ struct EntryEpisodeProgressControl: View {
             .onChange(of: preferredSelectedSeason) { _, _ in
                 synchronizeSelectedSeasonWithLatestProgress()
             }
-            .sensoryFeedback(trigger: progressFeedbackTrigger) { _, newValue in
-                switch newValue?.style {
-                case .selection:
-                    .selection
-                case .success:
-                    .success
-                case nil:
-                    nil
-                }
-            }
+            .sensoryFeedback(.selection, trigger: progressTick)
+            .sensoryFeedback(.success, trigger: seasonCompleted)
+            .sensoryFeedback(.impact(weight: .light), trigger: progressReset)
         }
     }
 
@@ -863,11 +847,7 @@ struct EntryEpisodeProgressControl: View {
                 ) {
                     adjustProgress(for: selectedSeason, by: -1)
                 } longPressAction: {
-                    guard summary.watchedThroughEpisode > 0 else { return }
-                    adjustProgress(
-                        for: selectedSeason,
-                        by: -summary.watchedThroughEpisode
-                    )
+                    setProgress(for: selectedSeason, to: 0, isLongPressReset: true)
                 }
 
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
@@ -945,10 +925,7 @@ struct EntryEpisodeProgressControl: View {
         }
     }
 
-    private func sliderEpisodeBinding(
-        for seasonNumber: Int,
-        summary: AnimeEntryEpisodeProgressSummary
-    ) -> Binding<Double> {
+    private func sliderEpisodeBinding(summary: AnimeEntryEpisodeProgressSummary) -> Binding<Double> {
         Binding(
             get: { Double(displayedWatchedThroughEpisode(for: summary)) },
             set: { newValue in
@@ -956,11 +933,7 @@ struct EntryEpisodeProgressControl: View {
                 let currentDisplayedEpisode = displayedWatchedThroughEpisode(for: summary)
                 guard snappedValue != currentDisplayedEpisode else { return }
 
-                triggerProgressFeedback(
-                    for: seasonNumber,
-                    episode: snappedValue,
-                    summary: summary
-                )
+                progressTick.toggle()
 
                 withAnimation(progressAnimation) {
                     progressInteractionState = .editing(snappedValue)
@@ -1017,7 +990,7 @@ struct EntryEpisodeProgressControl: View {
         }
     }
 
-    private func setProgress(for seasonNumber: Int, to requestedEpisode: Int) {
+    private func setProgress(for seasonNumber: Int, to requestedEpisode: Int, isLongPressReset: Bool = false) {
         let currentSummary = entry.episodeProgressSummary(forSeason: seasonNumber)
         let sliderPreviewEpisode: Int?
         switch progressInteractionState {
@@ -1044,22 +1017,25 @@ struct EntryEpisodeProgressControl: View {
             progressInteractionState = .committing(clampedEpisode)
         }
 
-        if sliderPreviewEpisode == clampedEpisode {
-            // Slider drags already emitted feedback when the snapped value changed.
-        } else {
-            triggerProgressFeedback(
-                for: seasonNumber,
-                episode: clampedEpisode,
-                summary: currentSummary
-            )
-        }
-
-        let prompt = withAnimation(progressAnimation) {
+        let commit = withAnimation(progressAnimation) {
             entry.commitEpisodeProgress(
                 seasonNumber: seasonNumber, watchedThroughEpisode: clampedEpisode, recordingIn: session
             )
         }
-        if let prompt { onCompletionPromptRequested(prompt) }
+        guard let commit else {
+            progressInteractionState = .idle
+            return
+        }
+
+        if commit.completedSeason {
+            seasonCompleted.toggle()
+        } else if isLongPressReset {
+            progressReset.toggle()
+        } else if sliderPreviewEpisode != clampedEpisode {
+            // The slider already ticked when the preview snapped to this episode.
+            progressTick.toggle()
+        }
+        if let prompt = commit.prompt { onCompletionPromptRequested(prompt) }
     }
 
     private func synchronizeInteractionState(with watchedThroughEpisode: Int) {
@@ -1079,28 +1055,6 @@ struct EntryEpisodeProgressControl: View {
             selectedSeasonNumber = preferredSelectedSeason
             progressInteractionState = .idle
         }
-    }
-
-    private func progressFeedbackStyle(
-        for episode: Int,
-        summary: AnimeEntryEpisodeProgressSummary
-    ) -> EpisodeProgressFeedbackTrigger.Style {
-        guard let episodeCount = summary.episodeCount, episodeCount > 0 else {
-            return .selection
-        }
-        return episode >= episodeCount ? .success : .selection
-    }
-
-    private func triggerProgressFeedback(
-        for seasonNumber: Int,
-        episode: Int,
-        summary: AnimeEntryEpisodeProgressSummary
-    ) {
-        progressFeedbackTrigger = EpisodeProgressFeedbackTrigger(
-            seasonNumber: seasonNumber,
-            episode: episode,
-            style: progressFeedbackStyle(for: episode, summary: summary)
-        )
     }
 }
 
@@ -1171,18 +1125,31 @@ struct EntryEpisodeProgressButtonStyle: ButtonStyle {
 }
 
 
+struct EpisodeProgressCommit {
+    // A season can finish without a prompt, e.g. when the series has more seasons.
+    let completedSeason: Bool
+    let prompt: AnimeEntryEpisodeProgressCompletionPrompt?
+}
+
 extension AnimeEntry {
-    /// Applies a user progress change and returns the completion suggestion it triggered.
+    /// Returns nil only when progress didn't change.
     @MainActor
     func commitEpisodeProgress(
         seasonNumber: Int, watchedThroughEpisode: Int, recordingIn session: EntryDetailSession? = nil
-    ) -> AnimeEntryEpisodeProgressCompletionPrompt? {
+    ) -> EpisodeProgressCommit? {
         let previous = episodeProgressSummary(forSeason: seasonNumber)
         guard updateEpisodeProgress(seasonNumber: seasonNumber, watchedThroughEpisode: watchedThroughEpisode)
         else { return nil }
         session?.recordEpisodeProgressEdit(previous: previous)
-        return episodeProgressCompletionPrompt(
-            forSeason: seasonNumber, previousWatchedThroughEpisode: previous.watchedThroughEpisode
+        let completedSeason =
+            previous.episodeCount.map {
+                previous.watchedThroughEpisode < $0 && watchedThroughEpisode >= $0
+            } ?? false
+        return EpisodeProgressCommit(
+            completedSeason: completedSeason,
+            prompt: episodeProgressCompletionPrompt(
+                forSeason: seasonNumber, previousWatchedThroughEpisode: previous.watchedThroughEpisode
+            )
         )
     }
 }

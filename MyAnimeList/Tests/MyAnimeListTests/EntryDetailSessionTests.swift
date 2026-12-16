@@ -310,6 +310,31 @@ struct EntryDetailSessionTests {
         #expect(try #require(entry.trackingUpdatedAt) > uploadedClock)
     }
 
+    @Test @MainActor func seasonCompletionIsIndependentOfTheSeriesPrompt() throws {
+        let entry = AnimeEntry(
+            name: "Series", type: .series, tmdbID: 45,
+            detail: AnimeEntryDetail(
+                language: Language.english.rawValue, title: "Series", episodeCount: 4,
+                seasons: [
+                    AnimeEntrySeasonSummary(id: 1, seasonNumber: 1, title: "Season 1", episodeCount: 2),
+                    AnimeEntrySeasonSummary(id: 2, seasonNumber: 2, title: "Season 2", episodeCount: 2)
+                ]
+            )
+        )
+        entry.updateWatchStatus(.watching)
+        let first = try #require(entry.commitEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 2))
+        #expect(first.completedSeason)
+        #expect(first.prompt == nil)
+        #expect(entry.commitEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 2) == nil)
+
+        let undo = try #require(entry.commitEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 1))
+        #expect(!undo.completedSeason)
+        _ = entry.commitEpisodeProgress(seasonNumber: 1, watchedThroughEpisode: 2)
+        let last = try #require(entry.commitEpisodeProgress(seasonNumber: 2, watchedThroughEpisode: 2))
+        #expect(last.completedSeason)
+        #expect(last.prompt == .seriesWatched)
+    }
+
     @Test(arguments: [0, 3])
     @MainActor func discardedProgressWinsAgainstTheUploadedEdit(previousCount: Int) throws {
         let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
