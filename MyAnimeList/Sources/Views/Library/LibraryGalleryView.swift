@@ -297,6 +297,10 @@ import SwiftUI
             .onScrollPhaseChange { _, phase in
                 if phase.isUserScroll { bookmark.userDidScroll() }
             }
+            // One short tick whenever a new poster becomes the centered CoverFlow card.
+            .sensoryFeedback(.selection, trigger: currentEntryID) { oldValue, newValue in
+                oldValue != nil && newValue != nil
+            }
         }
 
         private func center(_ id: LibraryEntryIdentity) {
