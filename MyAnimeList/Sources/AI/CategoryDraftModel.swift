@@ -94,6 +94,8 @@ final class CategoryDraftModel {
     private(set) var state: State = .describing
     /// Whether Check Again is running over the unchecked candidates.
     private(set) var isRechecking = false
+    /// Cumulative across batches and rechecks, independent of manual selection.
+    private(set) var checkedMatchCount = 0
 
     let backend: AIBackend
     private let makeGenerator: @MainActor () -> any AIStructuredGenerator
@@ -155,6 +157,7 @@ final class CategoryDraftModel {
         // Read every visible entry now: the run never touches a live model after an await.
         let entries = library.filter(\.onDisplay).map { CategoryDraftEntry($0, calendar: calendar) }
         state = .planning
+        checkedMatchCount = 0
         proposal = nil
         check = nil
         task = Task { [weak self] in
@@ -326,6 +329,7 @@ final class CategoryDraftModel {
                 candidate.revealIndex = order[candidate.id] ?? 0
                 if candidate.verdict == .match { isAccepted = true }
             }
+            checkedMatchCount += matched.count
         }
     }
 

@@ -24,6 +24,8 @@ struct CategoryDraftPosterCell: View, @MainActor Equatable {
     let onToggle: () -> Void
     /// Whether the poster is in its brief bump for a new match.
     @State private var pops = false
+    @State private var pendingPop: Task<Void, Never>?
+    @State private var selectionFeedback = false
 
     private let posterShape = RoundedRectangle(cornerRadius: 10, style: .continuous)
 
@@ -63,22 +65,17 @@ struct CategoryDraftPosterCell: View, @MainActor Equatable {
         .onChange(of: candidate.verdict == .match) { _, isMatch in
             // A verdict only becomes a match, never leaves one, so this plays once.
             guard isMatch else { return }
-            Task { await pop() }
+            pendingPop = Task { await pop() }
         }
+        .onDisappear { cancelPendingPop() }
         .contentShape(.rect)
-        .simultaneousGesture(
-            TapGesture().onEnded {
-                if candidate.verdict.isResolved { onToggle() }
-            }
-        )
+        .simultaneousGesture(TapGesture().onEnded { toggleSelection() })
         .animation(.spring(response: 0.4, dampingFraction: 0.8).delay(revealDelay), value: candidate.verdict)
         .animation(.bouncy(duration: 0.18, extraBounce: 0.1), value: isAccepted)
-        .sensoryFeedback(.selection, trigger: isAccepted)
+        .sensoryFeedback(.selection, trigger: selectionFeedback)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction {
-            if candidate.verdict.isResolved { onToggle() }
-        }
+        .accessibilityAction { toggleSelection() }
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(accessibilityValue)
         .accessibilityAddTraits(isAccepted ? .isSelected : [])
@@ -151,9 +148,23 @@ struct CategoryDraftPosterCell: View, @MainActor Equatable {
         }
     }
 
-    /// Bumps the poster after its place in the batch's ripple, then lets it settle back.
+    private func toggleSelection() {
+        guard candidate.verdict.isResolved else { return }
+        // A tap can beat the delayed reveal. Don't celebrate the match after a correction.
+        cancelPendingPop()
+        selectionFeedback.toggle()
+        onToggle()
+    }
+
+    private func cancelPendingPop() {
+        pendingPop?.cancel()
+        pendingPop = nil
+    }
+
     private func pop() async {
         try? await Task.sleep(for: .seconds(revealDelay))
+        guard !Task.isCancelled else { return }
+        pendingPop = nil
         withAnimation(.spring(duration: 0.18)) { pops = true }
         try? await Task.sleep(for: .milliseconds(180))
         withAnimation(.spring(duration: 0.3)) { pops = false }

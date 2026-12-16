@@ -13,4 +13,8 @@ The episode slider used to play success as soon as it reached the last episode. 
 
 For hearts and grid selection, the control the user touched owns the feedback. A second view showing the same entry shouldn't react to the edit with another impact. CoverFlow likewise ticks for swipes and taps, but not when search or restoration moves it.
 
-AI category drafts are a deliberate exception. Watching matches appear is part of the fun, so keep automatic selection ticks as well as manual ones. Don't change their timing in this round.
+AI category drafts are a deliberate exception. Watching matches appear is part of the fun, so keep automatic selection ticks as well as manual ones. The first round left their timing alone; [002](002-match-haptics.md) changes it.
+
+## Amendments
+
+- Updated 2026-12-17: Play AI match ticks from the sheet, up to four at a time — see [002-match-haptics.md](002-match-haptics.md)
