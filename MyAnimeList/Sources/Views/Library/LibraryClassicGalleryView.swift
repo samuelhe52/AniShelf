@@ -128,6 +128,9 @@ import SwiftUI
                 bookmark.record(entryID, order: scope.displayIDs)
                 interaction.focus(entry)
             }
+            .onChange(of: currentEntryID) { _, entryID in
+                followInspectorDetail(for: entryID)
+            }
             // One handler for both, so a jump that also leaves a category goes to its entry.
             .onChange(of: scrollInputs) { old, new in
                 let target = new.request != old.request ? new.request?.entryID : scope.displayIDs.first
@@ -151,6 +154,17 @@ import SwiftUI
 
         private var emptyLibraryResource: LocalizedStringResource {
             "The library is empty."
+        }
+
+        /// A gallery selection drives an already-presented inspector detail without a tap.
+        private func followInspectorDetail(for entryID: LibraryEntryIdentity?) {
+            guard let entryID,
+                !interaction.isMultiSelecting,
+                interaction.inspectorPresentation != nil,
+                interaction.presentedDetailEntryID != entryID,
+                let entry = scope.displayedEntry(for: entryID)
+            else { return }
+            detailActions.open(entry)
         }
 
         private func toggleFavorite(_ entry: AnimeEntry) {
