@@ -29,6 +29,8 @@ import SwiftUI
         let limitsPosterBias: Bool
         /// The aligned card; the gallery's own position, which the bookmark follows.
         @State private var currentEntryID: LibraryEntryIdentity?
+        @State private var isSwiping = false
+        @State private var selectionFeedback = false
         /// Holds the content where it was when the inspector resizes the Gallery, then eases to 0.
         @State private var inspectorShift: CGFloat = 0
 
@@ -243,7 +245,10 @@ import SwiftUI
                             slotHeight: slotHeight,
                             detailActions: detailActions,
                             onToggleFavorite: toggleFavorite,
-                            onCenter: { center(item.id) }
+                            onCenter: {
+                                selectionFeedback.toggle()
+                                center(item.id)
+                            }
                         )
                     }
                 }
@@ -259,7 +264,8 @@ import SwiftUI
             .scrollClipDisabled()
             .scrollEdgeEffectHidden(isLandscapePhone, for: .vertical)
             .coordinateSpace(name: LibraryGalleryLayoutPolicy.viewportSpace)
-            .scrollPosition(id: $currentEntryID)
+            .scrollPosition(id: galleryPosition)
+            .sensoryFeedback(.selection, trigger: selectionFeedback)
             .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             // Hold the restored card until the user swipes.
             .onAppear {
@@ -295,8 +301,23 @@ import SwiftUI
                 self.currentEntryID = neighbor
             }
             .onScrollPhaseChange { _, phase in
+                isSwiping = phase == .interacting || phase == .decelerating
                 if phase.isUserScroll { bookmark.userDidScroll() }
             }
+        }
+
+        // Only scroll-view writes count as swipes. Search, restoration and list edits
+        // write currentEntryID directly, even if they interrupt a decelerating swipe.
+        private var galleryPosition: Binding<LibraryEntryIdentity?> {
+            Binding(
+                get: { currentEntryID },
+                set: { id in
+                    if isSwiping, let id, let currentEntryID, id != currentEntryID {
+                        selectionFeedback.toggle()
+                    }
+                    currentEntryID = id
+                }
+            )
         }
 
         private func center(_ id: LibraryEntryIdentity) {
