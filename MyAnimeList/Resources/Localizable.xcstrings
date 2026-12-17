@@ -6626,6 +6626,22 @@
         }
       }
     },
+    "Expand to View Details" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細を展開して表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开查看详情"
+          }
+        }
+      }
+    },
     "Expected" : {
       "localizations" : {
         "ja" : {

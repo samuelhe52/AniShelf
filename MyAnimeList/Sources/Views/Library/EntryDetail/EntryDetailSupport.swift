@@ -12,6 +12,7 @@ enum EntryDetailL10n {
     static let loading: LocalizedStringResource = "Loading…"
     static let done: LocalizedStringResource = "Done"
     static let showDetail: LocalizedStringResource = "Show Detail"
+    static let expandToViewDetails: LocalizedStringResource = "Expand to View Details"
     static let tabletopDetails: LocalizedStringResource = "Detail"
     static let expandToFullScreen: LocalizedStringResource = "Expand to Full Screen"
     static let exitFullScreen: LocalizedStringResource = "Exit Full Screen"

@@ -56,9 +56,35 @@ fileprivate struct EntryDetailLandscapeMetrics {
     var expandedHeight: CGFloat { max(size.height - expandedTopInset, 1) }
     var collapsedHeight: CGFloat { min(size.height * 0.47, expandedHeight) }
     var expansionDistance: CGFloat { max(expandedHeight - collapsedHeight, 0) }
+    var compactCollapsedHeight: CGFloat { min(48, expandedHeight) }
+
+    var supportsCompactPhoneSheetPresentation: Bool {
+        switch panelStyle {
+        case .floating, .floatingCompactCover:
+            true
+        case .floatingRightHalf:
+            false
+        }
+    }
 
     func panelHeight(progress: CGFloat) -> CGFloat {
         collapsedHeight + min(max(progress, 0), 1) * expansionDistance
+    }
+
+    func panelHeight(progress: CGFloat, compactPhoneSheet: Bool) -> CGFloat {
+        let collapsedHeight = compactPhoneSheet ? compactCollapsedHeight : self.collapsedHeight
+        let expansionDistance = max(expandedHeight - collapsedHeight, 0)
+        return collapsedHeight + min(max(progress, 0), 1) * expansionDistance
+    }
+
+    func initialExpansionDistance(compactPhoneSheet: Bool) -> CGFloat {
+        guard compactPhoneSheet else { return 0 }
+        return max(expandedHeight * 0.75 - compactCollapsedHeight, 0)
+    }
+
+    func expansionDistance(compactPhoneSheet: Bool) -> CGFloat {
+        let collapsedHeight = compactPhoneSheet ? compactCollapsedHeight : self.collapsedHeight
+        return max(expandedHeight - collapsedHeight, 0)
     }
 }
 
@@ -124,13 +150,18 @@ fileprivate struct EntryDetailProgressiveTopBlur: View {
 
     fileprivate struct EntryDetailHingeFoldObserver: ViewModifier {
         @Binding var isPartiallyOpen: Bool
+        @Binding var hasHinge: Bool
 
         func body(content: Content) -> some View {
             if #available(iOS 27.1, *) {
                 content.onHingeChange { _, context in
                     let isPartiallyOpenNow = context.hinge?.status == .partiallyOpen
+                    let hasHingeNow = context.hinge != nil
                     if isPartiallyOpen != isPartiallyOpenNow {
                         isPartiallyOpen = isPartiallyOpenNow
+                    }
+                    if hasHinge != hasHingeNow {
+                        hasHinge = hasHingeNow
                     }
                 }
             } else {
@@ -186,9 +217,12 @@ struct EntryDetailView: View {
         // A sheet covers the library window's HUD.
         @State private var refreshToast = ToastCenter()
         @State private var landscapeExpansionProgress: CGFloat = 0
+        @State private var landscapeLatestScrollDistance: CGFloat = 0
+        @State private var isLandscapePanelCollapsed = true
         @State private var isLandscapePanelPresented = false
         @State private var isLandscapeImmersive = false
         @State private var isHingePartiallyOpen = false
+        @State private var hasPhysicalHinge = false
         @State private var isTabletopFeedScrolled = false
         @State private var portraitRevealOpacity: Double = 1
     #else
@@ -224,6 +258,16 @@ struct EntryDetailView: View {
             return true
         #else
             return false
+        #endif
+    }
+
+    /// Compact landscape panels are used by standard phones, not foldable displays.
+    private var usesCompactPhoneLandscapePanel: Bool {
+        #if os(iOS)
+            UIDevice.current.userInterfaceIdiom == .phone
+                && usesLandscapePhoneLayout && !hasPhysicalHinge
+        #else
+            false
         #endif
     }
 
@@ -423,6 +467,8 @@ struct EntryDetailView: View {
                     cancelConversionTask()
                     #if os(iOS)
                         landscapeExpansionProgress = 0
+                        landscapeLatestScrollDistance = 0
+                        isLandscapePanelCollapsed = true
                         isLandscapePanelPresented = false
                         isLandscapeImmersive = false
                         portraitRevealOpacity = usesLandscapePhoneLayout ? 0 : 1
@@ -432,6 +478,12 @@ struct EntryDetailView: View {
                     .onChange(of: usesLandscapePhoneLayout, initial: true) { _, isLandscape in
                         if isLandscape {
                             portraitRevealOpacity = 0
+                            if usesCompactPhoneLandscapePanel {
+                                landscapeExpansionProgress = 0
+                                landscapeLatestScrollDistance = 0
+                                isLandscapePanelCollapsed = true
+                                session.scrollPosition.scrollTo(y: 0)
+                            }
                         } else {
                             isLandscapeImmersive = false
                             withAnimation(.easeOut(duration: 0.16)) {
@@ -441,6 +493,10 @@ struct EntryDetailView: View {
                     }
                     .task(id: session.instanceID) {
                         isLandscapePanelPresented = false
+                        if usesCompactPhoneLandscapePanel {
+                            isLandscapePanelCollapsed = true
+                            session.scrollPosition.scrollTo(y: 0)
+                        }
                         try? await Task.sleep(for: .milliseconds(220))
                         guard !Task.isCancelled else { return }
                         withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
@@ -450,7 +506,10 @@ struct EntryDetailView: View {
                 #endif
                 #if os(iOS)
                     .modifier(
-                        EntryDetailHingeFoldObserver(isPartiallyOpen: $isHingePartiallyOpen)
+                        EntryDetailHingeFoldObserver(
+                            isPartiallyOpen: $isHingePartiallyOpen,
+                            hasHinge: $hasPhysicalHinge
+                        )
                     )
                 #endif
                 .onDisappear {
@@ -942,6 +1001,19 @@ struct EntryDetailView: View {
                 )
                 let panelIsPresented = isLandscapePanelPresented
                 let isCompactCover = usesCompactPhoneLandscapeLayout(for: geometry.size)
+                let compactPhoneSheet =
+                    usesCompactPhoneLandscapePanel
+                    && metrics.supportsCompactPhoneSheetPresentation
+                let panelCollapsedHeight =
+                    compactPhoneSheet
+                    ? metrics.compactCollapsedHeight
+                    : metrics.collapsedHeight
+                let panelExpansionDistance = metrics.expansionDistance(
+                    compactPhoneSheet: compactPhoneSheet
+                )
+                let initialExpansionDistance = metrics.initialExpansionDistance(
+                    compactPhoneSheet: compactPhoneSheet
+                )
 
                 HStack(alignment: .bottom, spacing: 0) {
                     landscapeInfoColumn(size: geometry.size)
@@ -954,22 +1026,31 @@ struct EntryDetailView: View {
                         .padding(.top, fullScreenInfoTopPadding(for: geometry.size))
                         .padding(.bottom, 36)
 
-                    landscapeDetailsPanel(proxy, metrics: metrics)
-                        .frame(
-                            width: metrics.panelWidth,
-                            height: metrics.expandedHeight,
-                            alignment: .bottom
-                        )
-                        .offset(
-                            y: panelIsPresented ? 0 : metrics.collapsedHeight
-                        )
-                        .opacity(
-                            panelIsPresented && !isLandscapeImmersive ? 1 : 0
-                        )
-                        .allowsHitTesting(
-                            panelIsPresented && !isLandscapeImmersive
-                        )
-                        .accessibilityHidden(isLandscapeImmersive)
+                    landscapeDetailsPanel(
+                        proxy,
+                        metrics: metrics,
+                        compactPhoneSheet: compactPhoneSheet,
+                        isCollapsed: isLandscapePanelCollapsed,
+                        expansionDistance: panelExpansionDistance,
+                        initialExpansionDistance: initialExpansionDistance
+                    )
+                    .frame(
+                        width: metrics.panelWidth,
+                        height: metrics.expandedHeight,
+                        alignment: .bottom
+                    )
+                    .offset(
+                        y: panelIsPresented
+                            ? (compactPhoneSheet && isLandscapePanelCollapsed ? -36 : 0)
+                            : panelCollapsedHeight
+                    )
+                    .opacity(
+                        panelIsPresented && !isLandscapeImmersive ? 1 : 0
+                    )
+                    .allowsHitTesting(
+                        panelIsPresented && !isLandscapeImmersive
+                    )
+                    .accessibilityHidden(isLandscapeImmersive)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.leading, detailHost == .fullScreen ? 24 : 0)
@@ -980,6 +1061,13 @@ struct EntryDetailView: View {
             }
             .background {
                 landscapeBackdrop.ignoresSafeArea()
+            }
+            .onDisappear {
+                if usesCompactPhoneLandscapePanel {
+                    landscapeExpansionProgress = 0
+                    landscapeLatestScrollDistance = 0
+                    isLandscapePanelCollapsed = true
+                }
             }
             .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
         }
@@ -1089,38 +1177,90 @@ struct EntryDetailView: View {
 
         private func landscapeDetailsPanel(
             _ proxy: ScrollViewProxy,
-            metrics: EntryDetailLandscapeMetrics
+            metrics: EntryDetailLandscapeMetrics,
+            compactPhoneSheet: Bool,
+            isCollapsed: Bool,
+            expansionDistance: CGFloat,
+            initialExpansionDistance: CGFloat
         ) -> some View {
-            let panelHeight = metrics.panelHeight(progress: landscapeExpansionProgress)
+            let collapsedHeight =
+                compactPhoneSheet
+                ? metrics.compactCollapsedHeight
+                : metrics.collapsedHeight
+            let panelHeight = metrics.panelHeight(
+                progress: landscapeExpansionProgress,
+                compactPhoneSheet: compactPhoneSheet
+            )
+            let cornerRadius = compactPhoneSheet && isCollapsed ? panelHeight / 2 : 30
 
             return ZStack(alignment: .bottom) {
                 Color.clear
                     .frame(width: metrics.panelWidth, height: panelHeight)
-                    .popupGlassPanel(cornerRadius: 30)
+                    .popupGlassPanel(cornerRadius: cornerRadius)
+                    .opacity(compactPhoneSheet && isCollapsed ? 0.78 : 1)
 
                 landscapeDetailsColumn(
                     proxy,
-                    expansionDistance: metrics.expansionDistance
+                    metrics: metrics,
+                    compactPhoneSheet: compactPhoneSheet,
+                    isCollapsed: isCollapsed,
+                    expansionDistance: expansionDistance,
+                    initialExpansionDistance: initialExpansionDistance
                 )
                 .frame(
                     width: metrics.panelWidth,
                     height: metrics.expandedHeight,
                     alignment: .bottom
                 )
+                .opacity(compactPhoneSheet && isCollapsed ? 0 : 1)
+                .allowsHitTesting(!compactPhoneSheet || !isCollapsed)
                 .mask(alignment: .bottom) {
                     RoundedRectangle(
-                        cornerRadius: 30,
+                        cornerRadius: cornerRadius,
                         style: .continuous
                     )
                     .frame(width: metrics.panelWidth, height: panelHeight)
                 }
 
-                Color.clear
-                    .frame(width: metrics.panelWidth, height: panelHeight)
-                    .overlay(alignment: .top) {
-                        landscapePanelGrabber
+                if compactPhoneSheet && isCollapsed {
+                    Button {
+                        withAnimation(.spring(response: 0.48, dampingFraction: 0.86)) {
+                            isLandscapePanelCollapsed = false
+                            session.scrollPosition.scrollTo(y: initialExpansionDistance)
+                        }
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "info.circle")
+                                .font(.system(size: 22))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 24, height: 24)
+
+                            Text(EntryDetailL10n.expandToViewDetails)
+                                .font(.headline)
+                                .lineLimit(1)
+
+                            Spacer(minLength: 0)
+
+                            Image(systemName: "chevron.up")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 18)
+                        .frame(width: metrics.panelWidth, height: collapsedHeight)
+                        .contentShape(Capsule())
                     }
-                    .allowsHitTesting(false)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(EntryDetailL10n.expandToViewDetails))
+                }
+
+                if !compactPhoneSheet || !isCollapsed {
+                    Color.clear
+                        .frame(width: metrics.panelWidth, height: panelHeight)
+                        .overlay(alignment: .top) {
+                            landscapePanelGrabber
+                        }
+                        .allowsHitTesting(false)
+                }
             }
             .frame(
                 width: metrics.panelWidth,
@@ -1131,7 +1271,11 @@ struct EntryDetailView: View {
 
         private func landscapeDetailsColumn(
             _ proxy: ScrollViewProxy,
-            expansionDistance: CGFloat
+            metrics: EntryDetailLandscapeMetrics,
+            compactPhoneSheet: Bool,
+            isCollapsed: Bool,
+            expansionDistance: CGFloat,
+            initialExpansionDistance: CGFloat
         ) -> some View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
@@ -1150,14 +1294,36 @@ struct EntryDetailView: View {
             .supportedSwipeActionsContainer()
             .scrollPosition($session.scrollPosition)
             .preferredNavigationBarScrollEdgeEffect()
+            .scrollDisabled(compactPhoneSheet && isCollapsed)
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top
             } action: { _, offset in
-                let progress =
-                    expansionDistance > 0 ? offset / expansionDistance : 0
+                let distance = max(offset, 0)
+                landscapeLatestScrollDistance = distance
+                let progress = expansionDistance > 0 ? distance / expansionDistance : 0
                 landscapeExpansionProgress = min(max(progress, 0), 1)
             }
+            .onScrollPhaseChange { oldPhase, phase in
+                guard compactPhoneSheet,
+                    oldPhase.isUserScroll,
+                    phase == .idle,
+                    !isCollapsed
+                else { return }
+
+                let collapseThreshold = max(initialExpansionDistance * 0.2, 24)
+                if landscapeLatestScrollDistance <= collapseThreshold {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.88)) {
+                        isLandscapePanelCollapsed = true
+                        session.scrollPosition.scrollTo(y: 0)
+                    }
+                } else if landscapeLatestScrollDistance < initialExpansionDistance {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.88)) {
+                        session.scrollPosition.scrollTo(y: initialExpansionDistance)
+                    }
+                }
+            }
         }
+
     #endif
 
     // MARK: - Mac Inspector
