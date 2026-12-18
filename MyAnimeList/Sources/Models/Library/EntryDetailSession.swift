@@ -154,14 +154,13 @@ final class EntryDetailSession {
     /// Owns the whole detail pipeline independently of an outgoing view's transition lifetime.
     func loadDetails(
         language: Language,
-        includesTitleLogo: Bool,
         restoreMissingParent: @escaping @MainActor () async -> Void
     ) async {
         guard !Task.isCancelled else { return }
         let id = UUID()
         let task = Task { @MainActor in
             guard !Task.isCancelled else { return }
-            await model.load(for: entry, language: language, includesTitleLogo: includesTitleLogo)
+            await model.load(for: entry, language: language)
             guard !Task.isCancelled else { return }
             await refreshEpisodeCountsIfEligible(language: language)
             guard !Task.isCancelled else { return }

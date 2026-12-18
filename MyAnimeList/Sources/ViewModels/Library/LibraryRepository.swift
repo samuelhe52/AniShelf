@@ -119,6 +119,19 @@ final class LibraryRepository {
         try dataProvider.dataHandler.modelContext.save()
     }
 
+    /// The sync recorder reads clocks from the editing context. A metadata-only
+    /// transaction must not enqueue a draft that happens to be open there.
+    func saveLoadedDetail(in context: ModelContext) throws {
+        guard context.container === dataProvider.sharedModelContainer,
+            context !== dataProvider.sharedModelContainer.mainContext
+        else { throw EntryMetadataRefreshError.targetChanged }
+        if let syncChangeRecorder {
+            try syncChangeRecorder.withSuppressedRecording { try transactionSaver(context) }
+        } else {
+            try transactionSaver(context)
+        }
+    }
+
     func toggleFavorite(_ entry: AnimeEntry) {
         dataProvider.dataHandler.toggleFavorite(entry: entry)
     }

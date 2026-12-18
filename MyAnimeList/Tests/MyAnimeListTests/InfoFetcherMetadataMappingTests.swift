@@ -101,7 +101,7 @@ enum SeasonRefreshFixture {
          "backdrop_sizes":[],"logo_sizes":[],"poster_sizes":[],"profile_sizes":[],"still_sizes":[]}}
         """#,
         "/3/tv/42": #"""
-        {"id":42,"name":"Series","original_language":"ja","seasons":[
+        {"id":42,"name":"Series","overview":"Series plot","original_language":"ja","seasons":[
          {"id":101,"name":"First season","season_number":1},
          {"id":102,"name":"Second season","season_number":2}]}
         """#,
@@ -118,7 +118,7 @@ enum SeasonRefreshFixture {
         {"id":42,"cast":[],"crew":[{"id":10,"name":"A","original_name":"A","jobs":[],"total_episode_count":2}]}
         """#,
         "/3/tv/42/season/2": #"""
-        {"id":102,"name":"Second season","season_number":2,"poster_path":"/fallback.jpg",
+        {"id":102,"name":"Second season","overview":"Season plot","season_number":2,"poster_path":"/fallback.jpg",
          "episodes":[{"id":201,"name":"Premiere","season_number":2,"episode_number":1}]}
         """#,
         "/3/tv/42/season/2/images": #"""

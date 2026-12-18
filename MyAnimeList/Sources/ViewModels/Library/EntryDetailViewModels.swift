@@ -8,12 +8,12 @@
 import DataProvider
 import Foundation
 import Observation
+import SwiftData
 import SwiftUI
 import TMDb
 
 typealias EntryDetailInfoLoader =
     @Sendable (AnimeType, Int, Language) async throws -> AnimeEntryDetailDTO
-typealias EntryDetailPersistenceSaver = @MainActor () throws -> Void
 
 @MainActor
 @Observable
@@ -148,8 +148,7 @@ final class EntryDetailViewModel {
 
     private let repository: LibraryRepository
     private let infoFetcher: InfoFetcher
-    private let detailInfoLoader: EntryDetailInfoLoader
-    private let detailPersistenceSaver: EntryDetailPersistenceSaver
+    private let detailInfoLoader: @Sendable (AnimeType, Int, Language) async throws -> EntryDetailResponse
 
     private(set) var isLoading = false
     private(set) var loadError: String?
@@ -196,10 +195,7 @@ final class EntryDetailViewModel {
     /// The request whose stored values are showing; `loadedRequestKey` is set once they are
     /// also current.
     private var preparedRequestKey: String?
-    /// The request last fetched from the network, which also settles whether a logo exists.
-    private var fetchedRequestKey: String?
     /// A different request or a manual refresh supersedes the current generation.
-    private var loadingRequestKey: String?
     private var loadGeneration = 0
     private var activeLoadCount = 0
 
@@ -210,27 +206,25 @@ final class EntryDetailViewModel {
     init(
         repository: LibraryRepository,
         infoFetcher: InfoFetcher = .init(),
-        detailInfoLoader: EntryDetailInfoLoader? = nil,
-        detailPersistenceSaver: EntryDetailPersistenceSaver? = nil
+        detailInfoLoader: EntryDetailInfoLoader? = nil
     ) {
         self.repository = repository
         self.infoFetcher = infoFetcher
-        self.detailInfoLoader = detailInfoLoader ?? Self.defaultDetailInfoLoader(infoFetcher)
-        self.detailPersistenceSaver =
-            detailPersistenceSaver
-            ?? repository.save
-    }
-
-    private static func defaultDetailInfoLoader(_ infoFetcher: InfoFetcher) -> EntryDetailInfoLoader {
+        if let detailInfoLoader {
+            self.detailInfoLoader = { type, id, language in
+                EntryDetailResponse(detail: try await detailInfoLoader(type, id, language))
+            }
+            return
+        }
         #if DEBUG || LIBRARY_FIXTURES
-            // Fixture entries have no TMDb records (docs-ai 026).
             if LibraryFixture.active != nil {
-                return { _, tmdbID, language in
-                    try LibraryFixture.detail(tmdbID: tmdbID, language: language)
+                self.detailInfoLoader = { _, tmdbID, language in
+                    EntryDetailResponse(detail: try LibraryFixture.detail(tmdbID: tmdbID, language: language))
                 }
+                return
             }
         #endif
-        return { entryType, tmdbID, language in
+        self.detailInfoLoader = { entryType, tmdbID, language in
             try await infoFetcher.detailInfo(entryType: entryType, tmdbID: tmdbID, language: language)
         }
     }
@@ -240,16 +234,20 @@ final class EntryDetailViewModel {
     func prepare(for entry: AnimeEntry, language: Language) {
         let requestKey = Self.requestKey(for: entry, language: language)
         guard preparedRequestKey != requestKey else { return }
+        beginLoadGeneration()
+        isLoading = false
         preparedRequestKey = requestKey
         loadedRequestKey = nil
         appliedDetailContent = nil
 
         seasonEntry = entry.isSeason ? entry : nil
         seasonWasManaged = seasonEntry?.modelContext != nil
-        fallbackTitle = entry.name
-        subtitleText = nil
+        // Retain the last readable text until the new language arrives, including on failure.
+        fallbackTitle = entry.detail?.title ?? entry.name
+        subtitleText = entry.detail?.subtitle
         metadataLineItems = []
-        overviewText = entry.displayOverview ?? String(localized: EntryDetailL10n.noOverviewAvailable)
+        overviewText =
+            entry.detail?.overview ?? entry.displayOverview ?? String(localized: EntryDetailL10n.noOverviewAvailable)
         genreNames = []
         statCards = []
         productionCompanies = []
@@ -270,25 +268,16 @@ final class EntryDetailViewModel {
         }
     }
 
-    /// Fetches unless the stored detail is current.
-    ///
-    /// A header that shows the title logo passes `includesTitleLogo`, so a stored detail
-    /// predating logos is fetched once.
-    func load(for entry: AnimeEntry, language: Language, includesTitleLogo: Bool = false) async {
+    func load(for entry: AnimeEntry, language: Language) async {
         guard !Task.isCancelled else { return }
-
         let requestKey = Self.requestKey(for: entry, language: language)
-        // A no-op when the session already prepared this entry and language.
         prepare(for: entry, language: language)
-        let needsLogo = includesTitleLogo && logoImage == nil && fetchedRequestKey != requestKey
-        guard loadedRequestKey != requestKey || needsLogo else { return }
+        guard loadedRequestKey != requestKey else { return }
 
-        // Only a different request supersedes an in-flight load. SwiftUI can start a second
-        // load for the same request from a view it then discards, as when the inspector
-        // restores its selection at launch; whichever load finishes uncancelled applies.
-        if loadingRequestKey != requestKey {
-            beginLoadGeneration(for: requestKey)
-        }
+        let context = entry.modelContext
+        let id = entry.id
+        let identity = entry.libraryIdentity
+        let parentID = entry.parentSeriesEntry?.id
         let generation = loadGeneration
         activeLoadCount += 1
         loadError = nil
@@ -301,15 +290,23 @@ final class EntryDetailViewModel {
         }
 
         do {
-            let detailDTO = try await detailInfoLoader(entry.type, entry.tmdbID, language)
-            guard loadGeneration == generation, !Task.isCancelled else { return }
+            let response = try await detailInfoLoader(entry.type, entry.tmdbID, language)
+            guard loadGeneration == generation, !Task.isCancelled, entry.modelContext === context,
+                !entry.isDeleted, entry.id == id, entry.libraryIdentity == identity,
+                entry.parentSeriesEntry?.id == parentID, response.detail.language == language.rawValue
+            else { return }
 
-            let fetchedContent = LibraryMetadataRefreshDetailComparator.content(of: detailDTO)
-            let detail = try replaceAndPersistDetail(
-                for: entry,
-                with: detailDTO,
-                fetchedContent: fetchedContent
-            )
+            let detail: AnimeEntryDetail
+            if let context {
+                let writer = LibraryMetadataRefreshWriter(modelContainer: context.container)
+                detail = try writer.applyDetailLoad(
+                    to: entry, response: response, language: language, save: repository.saveLoadedDetail
+                )
+            } else {
+                // Detached preview entries have no store to write to.
+                detail = entry.replaceDetail(from: response.detail)
+            }
+            let fetchedContent = LibraryMetadataRefreshDetailComparator.content(of: detail)
             // Skip reapplying, and its refresh animation, only when this display already
             // shows the response. The stored detail can match because another model saved it.
             if loadedRequestKey != requestKey || appliedDetailContent != fetchedContent {
@@ -317,59 +314,27 @@ final class EntryDetailViewModel {
                 fetchedDetailRevision += 1
             }
             loadedRequestKey = requestKey
-            fetchedRequestKey = requestKey
         } catch {
             guard loadGeneration == generation, !Task.isCancelled, !Self.isCancellation(error) else { return }
             loadError = error.localizedDescription
         }
     }
 
-    private func beginLoadGeneration(for requestKey: String) {
+    private func beginLoadGeneration() {
         loadGeneration += 1
-        loadingRequestKey = requestKey
         activeLoadCount = 0
     }
 
     func applyManualRefresh(_ detail: AnimeEntryDetail, for entry: AnimeEntry, language: Language) {
         let requestKey = Self.requestKey(for: entry, language: language)
         // A late load may still be suspended, even after its task was cancelled.
-        beginLoadGeneration(for: requestKey)
+        beginLoadGeneration()
         isLoading = false
         loadError = nil
         preparedRequestKey = requestKey
         loadedRequestKey = requestKey
-        fetchedRequestKey = requestKey
         apply(detail: detail, entry: entry, language: language, isManualRefresh: true)
         fetchedDetailRevision += 1
-    }
-
-    private func replaceAndPersistDetail(
-        for entry: AnimeEntry,
-        with detailDTO: AnimeEntryDetailDTO,
-        fetchedContent: LibraryMetadataRefreshDetailComparator.Content
-    ) throws -> AnimeEntryDetail {
-        // A header can fetch again to look for a missing logo. An unchanged response must
-        // not rewrite the SwiftData graph and invalidate every library row's snapshot.
-        if let detail = entry.detail,
-            LibraryMetadataRefreshDetailComparator.content(of: detail) == fetchedContent
-        {
-            return detail
-        }
-        let previousDetailSnapshot = entry.detail?.snapshotDTO()
-        let detail = entry.replaceDetail(from: detailDTO)
-
-        do {
-            try detailPersistenceSaver()
-            return detail
-        } catch {
-            if let previousDetailSnapshot {
-                detail.apply(dto: previousDetailSnapshot)
-            } else {
-                entry.detail = nil
-                detail.modelContext?.delete(detail)
-            }
-            throw error
-        }
     }
 
     func refreshDisplayedDetail(for entry: AnimeEntry, language: Language) {

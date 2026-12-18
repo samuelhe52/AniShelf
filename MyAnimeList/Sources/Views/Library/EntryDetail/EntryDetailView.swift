@@ -102,11 +102,8 @@ struct EntryDetailView: View {
                     .modifier(GlobalToastsModifier(center: refreshToast, messageOffset: detailHost == .sheet ? 76 : 20))
                 #endif
                 .environment(session)
-                .task(id: "\(session.instanceID)-\(currentLanguage.rawValue)-\(showsHero)") {
-                    await session.loadDetails(
-                        language: currentLanguage,
-                        includesTitleLogo: showsHero
-                    ) {
+                .task(id: "\(session.instanceID)-\(currentLanguage.rawValue)") {
+                    await session.loadDetails(language: currentLanguage) {
                         await store?.restoreMissingParentSeries(for: session.entry)
                     }
                 }

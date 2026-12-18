@@ -28,7 +28,7 @@ struct EntryDetailSessionTests {
         let outgoing = try #require(store.presentedSession)
         var restoredOutgoingParent = false
         let outgoingLoad = Task {
-            await outgoing.loadDetails(language: .english, includesTitleLogo: false) {
+            await outgoing.loadDetails(language: .english) {
                 restoredOutgoingParent = true
             }
         }
@@ -40,7 +40,7 @@ struct EntryDetailSessionTests {
         // The old provider deliberately stays suspended despite cancellation. The new
         // selection's load can finish independently, without waiting for it.
         let currentLoad = Task {
-            await current.loadDetails(language: .english, includesTitleLogo: false) {}
+            await current.loadDetails(language: .english) {}
         }
         while await !loader.requestedIDs.contains(second.tmdbID) { await Task.yield() }
         await loader.finish(id: second.tmdbID)
@@ -67,7 +67,7 @@ struct EntryDetailSessionTests {
                 await loader.load(id: id, language: language)
             })
         let load = Task {
-            await session.loadDetails(language: .english, includesTitleLogo: false) {
+            await session.loadDetails(language: .english) {
                 Issue.record("A cancelled view task must not start follow-up work")
             }
         }
@@ -94,7 +94,7 @@ struct EntryDetailSessionTests {
             detailInfoLoader: { _, id, language in await loader.load(id: id, language: language) }
         )
         let load = Task {
-            await session.loadDetails(language: .english, includesTitleLogo: true) {
+            await session.loadDetails(language: .english) {
                 Issue.record("A superseded load must not restore a parent")
             }
         }
@@ -147,12 +147,12 @@ struct EntryDetailSessionTests {
                 )
             },
             detailInfoLoader: { _, _, _ in
-                Issue.record("The manual response already settled the title logo lookup")
+                Issue.record("The stored detail is already in the requested language")
                 throw EntryDetailLoaderError()
             }
         )
         let load = Task {
-            await session.loadDetails(language: .english, includesTitleLogo: false) {
+            await session.loadDetails(language: .english) {
                 Issue.record("The manual refresh must cancel the old pipeline")
             }
         }
@@ -166,7 +166,7 @@ struct EntryDetailSessionTests {
         #expect(entry.detail?.episodeCount == 24)
 
         // A new host can start the same view task while Airtime still caches the old response.
-        await session.loadDetails(language: .english, includesTitleLogo: true) {}
+        await session.loadDetails(language: .english) {}
         #expect(entry.detail?.episodeCount == 24)
         #expect(session.model.statCards.first(where: { $0.kind == .episodes })?.value == "24")
     }

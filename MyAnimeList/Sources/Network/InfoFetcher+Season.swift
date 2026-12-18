@@ -143,7 +143,7 @@ extension InfoFetcher {
         seasonNumber: Int,
         parentSeriesID: Int,
         language: Language
-    ) async throws -> AnimeEntryDetailDTO {
+    ) async throws -> EntryDetailResponse {
         let payload = try await tvSeasonPayload(
             parentSeriesID: parentSeriesID,
             seasonNumber: seasonNumber,
@@ -151,13 +151,17 @@ extension InfoFetcher {
             includeCredits: true
         )
 
-        return tvSeasonDetail(
+        let detail = tvSeasonDetail(
             from: payload.season,
             parentSeries: payload.parent.series,
             parentSeriesImages: payload.parent.imageResources,
             credits: payload.requiredCredits(),
             imagesConfiguration: payload.parent.imagesConfiguration,
             language: language
+        )
+        return EntryDetailResponse(
+            detail: detail, parentOverview: payload.parent.series.overview,
+            parentAirDate: payload.parent.series.firstAirDate
         )
     }
 
