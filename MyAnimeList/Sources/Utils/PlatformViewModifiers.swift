@@ -14,6 +14,15 @@ import SwiftUI
 #endif
 
 extension EnvironmentValues {
+    #if os(iOS)
+        /// iPhone Duo keeps the portrait layout while its toolbar is vertical.
+        @MainActor var isLandscapePhone: Bool {
+            guard UIDevice.current.userInterfaceIdiom == .phone, verticalSizeClass == .compact else { return false }
+            if #available(iOS 27.1, *), toolbarVerticalEdge != nil { return false }
+            return true
+        }
+    #endif
+
     var platformHorizontalSizeClass: PlatformHorizontalSizeClass? {
         #if os(macOS)
             .regular
@@ -51,7 +60,7 @@ extension View {
                 self
             }
         #else
-            ignoresSafeArea(edges: .top)
+            ignoresSafeArea(edges: showsHero ? .top : [])
         #endif
     }
 

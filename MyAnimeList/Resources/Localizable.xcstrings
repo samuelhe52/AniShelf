@@ -4063,6 +4063,22 @@
         }
       }
     },
+    "Collapse Details" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細を折りたたむ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起详情"
+          }
+        }
+      }
+    },
     "Collections" : {
       "localizations" : {
         "ja" : {
@@ -6558,6 +6574,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认展开角色"
+          }
+        }
+      }
+    },
+    "Expand Details" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細を展開"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开详情"
           }
         }
       }

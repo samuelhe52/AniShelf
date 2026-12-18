@@ -21,7 +21,7 @@ import SwiftUI
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
         @State private var widgetRequest: WidgetRouteCoordinator.Request?
-        @Environment(\.self) private var environment
+        @Environment(\.isLandscapePhone) private var isLandscapePhone
         @AppStorage(.libraryGalleryImmersive) private var prefersImmersiveGallery = false
         @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
         @Environment(AppReviewPromptController.self) var appReview
@@ -253,7 +253,7 @@ import SwiftUI
                         presentation: presentation,
                         session: detailSession
                     )
-                    .presentationBackground(presentation.host.pageBackground)
+                    .presentationBackground(detailSheetBackground(for: presentation))
                     .onAppear { detailSheetOnScreenID = presentation.id }
                     .onDisappear {
                         if detailSheetOnScreenID == presentation.id {
@@ -264,6 +264,15 @@ import SwiftUI
             case .workflow(let presentation):
                 LibraryEntryWorkflowSheet(store: store, presentation: presentation)
             }
+        }
+
+        // The sheet and navigation stack resize in different phases of rotation.
+        // Keep the exposed part dark until the portrait page fades in.
+        private func detailSheetBackground(for presentation: LibraryEntryDetailHostPresentation) -> Color {
+            if UIDevice.current.userInterfaceIdiom == .phone, case .entry = presentation.item {
+                return .black
+            }
+            return presentation.host.pageBackground
         }
 
         /// Whether the host has something to draw: entry detail needs its session.
@@ -354,12 +363,6 @@ import SwiftUI
                 },
                 isPushed: isPushed
             )
-        }
-
-        private var isLandscapePhone: Bool {
-            guard UIDevice.current.userInterfaceIdiom == .phone, verticalSizeClass == .compact else { return false }
-            if #available(iOS 27.1, *), environment.toolbarVerticalEdge != nil { return false }
-            return true
         }
 
         private var canToggleImmersion: Bool {

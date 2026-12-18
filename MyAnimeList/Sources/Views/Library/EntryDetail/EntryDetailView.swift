@@ -45,6 +45,9 @@ struct EntryDetailView: View {
     @State private var conversionTaskID: UUID?
     @State private var isConfirmingDiscard = false
     #if os(iOS)
+        @Environment(\.isLandscapePhone) private var isLandscapePhone
+        @State private var portraitVisible = true
+        @GestureState private var peeking = false
         // A sheet covers the library window's HUD.
         @State private var refreshToast = ToastCenter()
     #else
@@ -57,7 +60,7 @@ struct EntryDetailView: View {
         #if os(macOS)
             macHeaderStyle == .cinematic
         #else
-            true
+            !isLandscapePhone
         #endif
     }
     private var hasEpisodesSection: Bool {
@@ -135,29 +138,40 @@ struct EntryDetailView: View {
     private var page: some View {
         ZStack {
             ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    // The scroll layout can evaluate this closure even after its parent
-                    // has stopped presenting the session.
-                    if session.canRenderEntry {
-                        #if os(macOS)
-                            macInspectorContent(proxy)
-                        #else
-                            iOSPageContent(proxy)
-                                .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
-                        #endif
+                scrollContent(proxy)
+                    #if os(iOS)
+                        .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
+                        .onChange(of: isLandscapePhone, initial: true) { _, landscape in
+                            if landscape {
+                                portraitVisible = false
+                            } else if !portraitVisible {
+                                session.scrollPosition = ScrollPosition(edge: .top)
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    portraitVisible = true
+                                }
+                            }
+                        }
+                    #endif
+                    .task(id: editingRequestID) {
+                        let requestID = editingRequestID
+                        guard let requestID else { return }
+                        guard await revealEditingSection(using: proxy) else { return }
+                        onEditingRequestHandled?(requestID)
+                    }
+            }
+            #if os(iOS)
+                .background {
+                    // Keep the backdrop behind the incoming page only during
+                    // its fade. In portrait the hero scrolls with its own image.
+                    if isLandscapePhone || !portraitVisible, session.canRenderEntry {
+                        Color.clear
+                        .overlay { artwork }
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     }
                 }
-                .supportedSwipeActionsContainer()
-                .scrollPosition($session.scrollPosition)
-                .coordinateSpace(name: scrollCoordinateSpaceName)
-                .preferredNavigationBarScrollEdgeEffect()
-                .task(id: editingRequestID) {
-                    let requestID = editingRequestID
-                    guard let requestID else { return }
-                    guard await revealEditingSection(using: proxy) else { return }
-                    onEditingRequestHandled?(requestID)
-                }
-            }
+            #endif
             // A fetched detail fills in place; switching entries is not animated here.
             .animation(fetchedDetailAnimation, value: session.model.fetchedDetailRevision)
             #if os(macOS)
@@ -179,10 +193,12 @@ struct EntryDetailView: View {
         #if !os(macOS)
             // On the Mac the inspector's root view owns Hide Inspector.
             .animation(.default) { page in
-                page.toolbar { toolbarContent }
+                page.toolbar {
+                    if !peeking { toolbarContent }
+                }
             }
             // Leaving with unsaved changes asks, through the X; Back would keep them silently.
-            .navigationBarBackButtonHidden(isPushed && hasUnsavedUserInfoChanges)
+            .navigationBarBackButtonHidden(isPushed && (hasUnsavedUserInfoChanges || peeking))
         #endif
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(hasUnsavedUserInfoChanges)
@@ -326,6 +342,14 @@ struct EntryDetailView: View {
         .smooth(duration: 0.25)
     }
 
+    private var editingSectionAnchor: UnitPoint {
+        #if os(iOS)
+            isLandscapePhone ? .top : .center
+        #else
+            .center
+        #endif
+    }
+
     private let editingSectionRevealDelay: Duration = .milliseconds(150)
 
     @discardableResult
@@ -342,7 +366,7 @@ struct EntryDetailView: View {
         withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) {
             proxy.scrollTo(
                 EntryDetailScrollTarget.editingSection,
-                anchor: .center
+                anchor: editingSectionAnchor
             )
         }
         return true
@@ -429,21 +453,78 @@ struct EntryDetailView: View {
 
     // MARK: - Shared Hero
 
-    private var heroSection: some View {
-        EntryDetailHeroSection(
+    private var artwork: EntryDetailArtwork {
+        EntryDetailArtwork(
             image: session.model.heroImage
                 ?? session.entry.backdropImage
                 ?? session.entry.posterImage(.posterFull),
+            accentColor: session.entry.favorite ? .orange : .blue
+        )
+    }
+
+    private func titleBlock(alignment: HorizontalAlignment) -> EntryDetailTitleBlock {
+        EntryDetailTitleBlock(
+            alignment: alignment,
             logoImage: session.model.logoImage,
             displayTitle: session.model.displayTitle,
             subtitleText: session.model.subtitleText,
             metadataLineItems: session.model.metadataLineItems,
-            genreNames: session.model.genreNames,
-            accentColor: session.entry.favorite ? .orange : .blue,
+            genreNames: session.model.genreNames
+        )
+    }
+
+    private var heroSection: some View {
+        EntryDetailHeroSection(
+            title: titleBlock(alignment: .center),
+            artwork: artwork,
             pageBackground: detailHost.pageBackground,
             scrollCoordinateSpaceName: scrollCoordinateSpaceName,
             height: heroHeight
         )
+    }
+
+    @ViewBuilder
+    private func scrollContent(_ proxy: ScrollViewProxy) -> some View {
+        #if os(macOS)
+            standardPage(proxy)
+        #else
+            if isLandscapePhone {
+                if session.canRenderEntry {
+                    EntryDetailLandscapePage(
+                        peeking: $peeking,
+                        hasLeadingControl: isPushed || hasUnsavedUserInfoChanges,
+                        title: titleBlock(alignment: .leading),
+                        actions: quickActionsRow,
+                        details: detailsContent(proxy),
+                        onPullDown: requestClose
+                    )
+                    .transition(.identity)
+                }
+            } else {
+                standardPage(proxy)
+                    .background(detailHost.pageBackground)
+                    .opacity(portraitVisible ? 1 : 0)
+                    .transition(.identity)
+            }
+        #endif
+    }
+
+    private func standardPage(_ proxy: ScrollViewProxy) -> some View {
+        ScrollView(showsIndicators: false) {
+            // The scroll layout can evaluate this closure even after its parent
+            // has stopped presenting the session.
+            if session.canRenderEntry {
+                #if os(macOS)
+                    macInspectorContent(proxy)
+                #else
+                    iOSPageContent(proxy)
+                #endif
+            }
+        }
+        .supportedSwipeActionsContainer()
+        .scrollPosition($session.scrollPosition)
+        .coordinateSpace(name: scrollCoordinateSpaceName)
+        .preferredNavigationBarScrollEdgeEffect()
     }
 
     // MARK: - iOS Page
@@ -815,6 +896,14 @@ struct EntryDetailView: View {
             ifCurrent: isCurrentHostPresentation,
             update
         )
+    }
+
+    private func requestClose() {
+        if hasUnsavedUserInfoChanges {
+            isConfirmingDiscard = true
+        } else {
+            closePresentation()
+        }
     }
 
     private func saveAndDismissIfNeeded() {
