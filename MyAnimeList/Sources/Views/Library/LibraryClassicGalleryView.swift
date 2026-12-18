@@ -128,6 +128,7 @@ import SwiftUI
                 bookmark.record(entryID, order: scope.displayIDs)
                 interaction.focus(entry)
             }
+            .modifier(GalleryInspectorFollow(entryID: currentEntryID, detailActions: detailActions))
             // One handler for both, so a jump that also leaves a category goes to its entry.
             .onChange(of: scrollInputs) { old, new in
                 let target = new.request != old.request ? new.request?.entryID : scope.displayIDs.first

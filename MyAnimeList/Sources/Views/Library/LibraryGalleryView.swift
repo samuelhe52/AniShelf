@@ -279,6 +279,7 @@ import SwiftUI
                 bookmark.record(entryID, order: scope.displayIDs)
                 interaction.focus(entry)
             }
+            .modifier(GalleryInspectorFollow(entryID: currentEntryID, detailActions: detailActions))
             // One handler for both, so a jump that also leaves a category goes to its entry.
             .onChange(of: scrollInputs) { old, new in
                 if new.request != old.request {
@@ -333,6 +334,45 @@ import SwiftUI
             store.repository.toggleFavorite(entry)
         }
 
+    }
+
+    /// Keep focus live, but don't rebuild the inspector for posters passing through the center.
+    struct GalleryInspectorFollow: ViewModifier {
+        @Environment(LibraryBrowseScope.self) private var scope
+        @Environment(LibraryEntryInteractionState.self) private var interaction
+        @State private var isScrolling = false
+        @State private var needsUpdate = false
+
+        let entryID: LibraryEntryIdentity?
+        let detailActions: LibraryEntryDetailActions
+
+        func body(content: Content) -> some View {
+            content
+                .onChange(of: entryID) {
+                    if isScrolling {
+                        needsUpdate = true
+                    } else {
+                        followSelection()
+                    }
+                }
+                .onScrollPhaseChange { _, phase in
+                    isScrolling = phase != .idle
+                    if !isScrolling && needsUpdate {
+                        needsUpdate = false
+                        followSelection()
+                    }
+                }
+        }
+
+        private func followSelection() {
+            guard let entryID,
+                !interaction.isMultiSelecting,
+                interaction.inspectorPresentation != nil,
+                interaction.presentedDetailEntryID != entryID,
+                let entry = scope.displayedEntry(for: entryID)
+            else { return }
+            detailActions.open(entry)
+        }
     }
 
     fileprivate struct GalleryCaption: View {
