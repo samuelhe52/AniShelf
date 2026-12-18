@@ -290,11 +290,15 @@ final class EntryDetailViewModel {
             }
         }
 
+        func isCurrentTarget() -> Bool {
+            loadGeneration == generation && !Task.isCancelled && entry.modelContext === context
+                && !entry.isDeleted && entry.id == id && entry.libraryIdentity == identity
+                && entry.parentSeriesEntry?.id == parentID
+        }
+
         do {
             let response = try await detailInfoLoader(entry.type, entry.tmdbID, language)
-            guard loadGeneration == generation, !Task.isCancelled, entry.modelContext === context,
-                !entry.isDeleted, entry.id == id, entry.libraryIdentity == identity,
-                entry.parentSeriesEntry?.id == parentID, response.detail.language == language.rawValue
+            guard isCurrentTarget(), response.detail.language == language.rawValue
             else { return }
 
             let detail: AnimeEntryDetail
@@ -317,8 +321,10 @@ final class EntryDetailViewModel {
                 fetchedDetailRevision += 1
             }
             loadedRequestKey = requestKey
+        } catch EntryMetadataRefreshError.targetChanged {
+            return
         } catch {
-            guard loadGeneration == generation, !Task.isCancelled, !Self.isCancellation(error) else { return }
+            guard isCurrentTarget(), !Self.isCancellation(error) else { return }
             loadError = error.localizedDescription
         }
     }

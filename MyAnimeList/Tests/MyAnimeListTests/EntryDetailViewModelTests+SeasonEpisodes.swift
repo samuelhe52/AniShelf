@@ -22,6 +22,7 @@ extension EntryDetailViewModelTests {
             language: Language.english.rawValue, title: "Series", episodeCount: 189, seasons: [first, second]
         )
         let entry = AnimeEntry(name: "Series", type: .series, tmdbID: 42, detail: detail)
+        try repository.newEntry(entry)
         let session = EntryDetailSession(entry: entry, repository: repository)
         session.model.prepare(for: entry, language: .english)
         let provider = DelayedLanguageSeasonEpisodeLoader()
@@ -40,8 +41,12 @@ extension EntryDetailViewModelTests {
             }
         }
         try await loadExpandedLists()
-        second.episodeCount = 2
-        session.model.refreshDisplayedDetail(for: entry, language: .english)
+        #expect(await provider.requestCount == 2)
+        let schedule = TMDbSeriesBroadcastDetails(
+            schedule: .init(firstAirDate: nil, nextEpisode: nil, seasonAirDates: [:]),
+            externalIDs: .init(tvdbID: nil, imdbID: nil), episodeCount: 190, seasonEpisodeCounts: [2: 2])
+        try repository.applyBroadcast([(BroadcastMetadataTarget(entry), schedule)], language: .english)
+        #expect(second.episodeCount == 2)
         try await loadExpandedLists()
         #expect(await provider.requestCount == 2)
 

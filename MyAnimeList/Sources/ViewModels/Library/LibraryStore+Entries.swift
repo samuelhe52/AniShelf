@@ -126,7 +126,8 @@ extension LibraryStore {
             let writer = LibraryMetadataRefreshWriter(modelContainer: container)
             let result = try await performWithDeferredLibrarySaveRefresh {
                 let result = try writer.applyEntryRefresh(
-                    entryID: id, identity: identity, fetched: fetched.entry, parent: fetched.parent
+                    entryID: id, identity: identity, fetched: fetched.entry, parent: fetched.parent,
+                    save: repository.saveLoadedDetail
                 )
                 repository.recordMetadataWrite(id)
                 if let parentID = result.parentID { repository.recordMetadataWrite(parentID) }

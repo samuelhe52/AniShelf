@@ -14,6 +14,129 @@ import Testing
 @testable import MyAnimeList
 
 struct EntryDetailSessionTests {
+    @Test(arguments: [false, true])
+    @MainActor func metadataSaveKeepsDraftOutOfQueueAndDiscardPublishesRevert(manual: Bool) async throws {
+        let data = DataProvider(inMemory: true)
+        data.sharedModelContainer.mainContext.autosaveEnabled = false
+        let store = LibraryStore(dataProvider: data)
+        store.language = .english
+        store.infoFetcher = makeLibraryMetadataRefreshTestFetcher()
+        let entry = AnimeEntry(name: "Movie", type: .movie, tmdbID: 550)
+        entry.notes = "Original"
+        try store.repository.newEntry(entry)
+        let queue = store.syncChangeRecorder.dirtyQueueStore
+        try queue.removeEntry(for: entry.libraryIdentity)
+        let session = EntryDetailSession(
+            entry: entry, repository: store.repository,
+            detailInfoLoader: { _, _, language in
+                AnimeEntryDetailDTO(language: language.rawValue, title: "Fight Club")
+            })
+        entry.updateNotes("Draft")
+        if manual {
+            await store.refreshMetadata(for: entry, toast: ToastCenter())
+        } else {
+            await session.loadDetails(language: .english) {}
+        }
+        let persisted = ModelContext(data.sharedModelContainer)
+        let saved = try #require(persisted.model(for: entry.id) as? AnimeEntry)
+        #expect(saved.detail?.title == "Fight Club")
+        #expect(saved.notes == "Original")
+        #expect(entry.notes == "Draft")
+        #expect(queue.load().entry(for: entry.libraryIdentity) == nil)
+        try session.discardUserEdits()
+        #expect(entry.notes == "Original")
+        #expect(entry.detail?.title == "Fight Club")
+        // A sync pass may have exported the draft, so Discard always publishes a revert.
+        #expect(queue.load().entry(for: entry.libraryIdentity) != nil)
+    }
+
+    enum TargetChange: CaseIterable { case manualRefresh, language, deleteAndReadd, convertToSeason, convertToSeries }
+
+    @Test(arguments: TargetChange.allCases)
+    @MainActor func staleScheduleCannotUpdateChangedTarget(change: TargetChange) async throws {
+        let data = DataProvider(inMemory: true)
+        let store = LibraryStore(dataProvider: data)
+        store.language = .english
+        store.infoFetcher = InfoFetcher(
+            apiKey: "test", httpClient: SeasonRefreshFixture.client(), configuration: .default)
+        let repository = store.repository
+        let converter = LibraryEntryConverter(repository: repository)
+        let entry: AnimeEntry
+        if change == .convertToSeries {
+            entry = try makeBroadcastSeason(in: repository).1
+        } else {
+            entry = AnimeEntry(
+                name: "Original", type: .series, tmdbID: 42,
+                detail: .init(
+                    language: Language.english.rawValue, title: "Original", status: "Planned", episodeCount: 1))
+            try repository.newEntry(entry)
+        }
+        let loader = HeldSessionDetailLoader()
+        let session = EntryDetailSession(
+            entry: entry, repository: repository,
+            broadcastEligibilityChecker: TMDbBroadcastEligibilityChecker { id in
+                await loader.waitForResponse(id: id)
+                return TMDbSeriesBroadcastDetails(
+                    schedule: .init(firstAirDate: nil, nextEpisode: nil, seasonAirDates: [:]),
+                    externalIDs: .init(tvdbID: nil, imdbID: nil), episodeCount: 999, seasonEpisodeCounts: [2: 999])
+            })
+        let task = Task { await session.refreshEpisodeCountsIfEligible(language: .english) }
+        while await !loader.requestedIDs.contains(42) { await Task.yield() }
+        switch change {
+        case .manualRefresh:
+            await store.refreshMetadata(for: entry, toast: ToastCenter())
+            #expect(entry.name == "Series")
+        case .language:
+            store.language = .japanese
+        case .deleteAndReadd:
+            try repository.deleteEntry(entry)
+            try repository.newEntry(
+                AnimeEntry(
+                    name: "Replacement", type: .series, tmdbID: 42,
+                    detail: .init(language: Language.english.rawValue, title: "Replacement", episodeCount: 2)))
+        case .convertToSeason:
+            try await converter.convertSeriesToSeason(
+                entry, seasonNumber: 2, language: .english, posterLanguage: .originalLanguage,
+                fetcher: store.infoFetcher)
+        case .convertToSeries:
+            try await converter.convertSeasonToSeries(
+                entry, language: .english, posterLanguage: .originalLanguage, fetcher: store.infoFetcher)
+        }
+        let current = try #require(repository.visibleLibraryEntries().first)
+        let count = current.detail?.episodeCount
+        let parentCount = current.parentSeriesEntry?.detail?.episodeCount
+        await loader.finish(id: 42)
+        await task.value
+        let persisted = ModelContext(data.sharedModelContainer)
+        let rows = try persisted.fetch(FetchDescriptor<AnimeEntry>())
+        #expect(rows.count == (change == .convertToSeason ? 2 : 1))
+        let saved = try #require(rows.first { $0.id == current.id })
+        #expect(saved.detail?.episodeCount == count)
+        #expect(saved.parentSeriesEntry?.detail?.episodeCount == parentCount)
+        #expect(current.detail?.episodeCount == count)
+    }
+
+    @Test @MainActor func hiddenTargetKeepsCurrentDetailWithoutLoadError() async throws {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let entry = AnimeEntry(
+            name: "Original", type: .series, tmdbID: 42,
+            detail: .init(language: Language.japanese.rawValue, title: "Original"))
+        try repository.newEntry(entry)
+        let loader = HeldSessionDetailLoader()
+        let session = EntryDetailSession(
+            entry: entry, repository: repository,
+            detailInfoLoader: { _, id, language in await loader.load(id: id, language: language) })
+        let task = Task { await session.loadDetails(language: .english) {} }
+        while await !loader.requestedIDs.contains(42) { await Task.yield() }
+        entry.setDisplayState(false)
+        try session.save()
+        await loader.finish(id: 42)
+        await task.value
+        #expect(session.model.loadError == nil)
+        #expect(session.model.displayTitle == "Original")
+        #expect(entry.detail?.title == "Original")
+    }
+
     @Test @MainActor func replacingSessionCancelsLoadingAndRejectsALateResult() async throws {
         let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
         let loader = HeldSessionDetailLoader()
