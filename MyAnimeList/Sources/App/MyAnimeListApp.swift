@@ -87,6 +87,9 @@ struct MyAnimeListApp: App {
             allowsCloudSync: !startup.isLibraryFixture
         )
         if !startup.isLibraryFixture && !isSimulatedStartup {
+            AiringTimelineStore.shared.metadataLibrary = { [weak libraryStore] in
+                recoveryActivityGate.allowsLibraryActivity ? libraryStore : nil
+            }
             AiringTimelineStore.shared.publishUpNext = { [weak libraryStore] content, query in
                 guard recoveryActivityGate.allowsLibraryActivity, let libraryStore else { return }
                 UpNextWidgetPublisher.shared.publish(content: content, query: query, library: libraryStore)

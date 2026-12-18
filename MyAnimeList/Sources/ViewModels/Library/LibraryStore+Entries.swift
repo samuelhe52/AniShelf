@@ -128,6 +128,8 @@ extension LibraryStore {
                 let result = try writer.applyEntryRefresh(
                     entryID: id, identity: identity, fetched: fetched.entry, parent: fetched.parent
                 )
+                repository.recordMetadataWrite(id)
+                if let parentID = result.parentID { repository.recordMetadataWrite(parentID) }
                 repository.entryRefreshCommitted.send(id)
                 if let parentID = result.parentID { repository.entryRefreshCommitted.send(parentID) }
                 return result

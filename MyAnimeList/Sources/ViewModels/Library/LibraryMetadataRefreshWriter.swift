@@ -36,11 +36,7 @@ enum EntryMetadataRefreshError: Error {
 }
 
 struct LibraryMetadataRefreshWriter: Sendable {
-    private let modelContainer: ModelContainer
-
-    init(modelContainer: ModelContainer) {
-        self.modelContainer = modelContainer
-    }
+    let modelContainer: ModelContainer
 
     /// Keep the final identity check and save synchronous with respect to other windows.
     /// A separate context leaves pending user edits out of this transaction.
@@ -280,7 +276,7 @@ struct LibraryMetadataRefreshWriter: Sendable {
         }
     }
 
-    private func entry(
+    func entry(
         for id: PersistentIdentifier,
         in modelContext: ModelContext
     ) throws -> AnimeEntry? {
@@ -350,7 +346,7 @@ extension AnimeEntry {
 }
 
 extension EntryMetadata {
-    fileprivate mutating func applyDetailFields(
+    mutating func applyDetailFields(
         name: String?, overview: String?, date: Date?, link: URL?, language: Language
     ) {
         // A localized endpoint can return the original text. Only prefer a saved

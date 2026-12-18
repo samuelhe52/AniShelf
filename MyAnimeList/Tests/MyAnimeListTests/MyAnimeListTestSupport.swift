@@ -164,3 +164,40 @@ func makeWhatsNewEntry(version: String) -> WhatsNewEntry {
         )
     )
 }
+
+/// An undated series is ineligible for TVMaze but still has useful text and counts.
+func localizedBroadcastClient() -> RecordingTMDbHTTPClient {
+    RecordingTMDbHTTPClient { request in
+        #expect(request.url.path == "/3/tv/42")
+        #expect(request.url.queryValue(named: "language") == "zh")
+        return HTTPResponse(
+            data: Data(
+                #"""
+                {"id":42,"name":"新标题","overview":"全剧简介","status":"Ended",
+                 "homepage":"https://example.org/series","first_air_date":"2020-01-01",
+                 "number_of_episodes":24,"seasons":[{"season_number":2,"episode_count":12}],
+                 "season/2":{"episodes":[]}}
+                """#.utf8))
+    }
+}
+
+@MainActor
+func makeBroadcastSeason(in repository: LibraryRepository) throws -> (AnimeEntry, AnimeEntry) {
+    let parent = AnimeEntry(
+        name: "作品", nameTranslations: ["ja-JP": "作品"], overview: "旧简介", type: .series, tmdbID: 42,
+        detail: .init(
+            language: "zh", title: "作品", overview: "旧简介", status: "Returning Series",
+            episodeCount: 13, seasons: [.init(id: 102, seasonNumber: 2, title: "第二季", episodeCount: 1)])
+    )
+    parent.setDisplayState(false)
+    let season = AnimeEntry(
+        name: "第二季", overview: "本季简介", type: .season(seasonNumber: 2, parentSeriesID: 42), tmdbID: 102,
+        detail: .init(
+            language: "zh", title: "作品", subtitle: "第二季", overview: "本季简介",
+            status: "Returning Series", episodeCount: 1)
+    )
+    season.parentSeriesEntry = parent
+    repository.insert(season)
+    try repository.newEntry(parent)
+    return (parent, season)
+}

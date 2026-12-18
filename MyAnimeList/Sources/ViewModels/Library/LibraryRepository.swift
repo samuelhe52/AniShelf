@@ -20,6 +20,36 @@ final class LibraryRepository {
     /// Invalidate older requests synchronously, before SwiftData merges the save into the UI.
     let entryRefreshCommitted = PassthroughSubject<PersistentIdentifier, Never>()
 
+    let broadcastMetadataCommitted = PassthroughSubject<
+        (changed: Set<PersistentIdentifier>, language: Language), Never
+    >()
+
+    // A session can reuse an already completed response. Compare when the network
+    // call began, not when a second consumer arrived or the response finished.
+    private var latestMetadataWrite: [PersistentIdentifier: ContinuousClock.Instant] = [:]
+    private var invalidatedAt: ContinuousClock.Instant?
+
+    func invalidateBroadcastRequests() {
+        invalidatedAt = .now
+        latestMetadataWrite.removeAll()
+    }
+
+    func acceptsBroadcast(_ started: ContinuousClock.Instant, for id: PersistentIdentifier) -> Bool {
+        if let invalidatedAt, started <= invalidatedAt { return false }
+        return latestMetadataWrite[id].map { started > $0 } ?? true
+    }
+
+    func recordMetadataWrite(_ id: PersistentIdentifier, at started: ContinuousClock.Instant = .now) {
+        latestMetadataWrite[id] = max(started, latestMetadataWrite[id] ?? started)
+    }
+
+    func applyBroadcast(
+        _ updates: [(BroadcastMetadataTarget, TMDbSeriesBroadcastDetails)], language: Language
+    ) throws {
+        let writer = LibraryMetadataRefreshWriter(modelContainer: dataProvider.sharedModelContainer)
+        try writer.applyBroadcast(updates, language: language, repository: self)
+    }
+
     init(
         dataProvider: DataProvider,
         syncChangeRecorder: LibrarySyncChangeRecorder? = nil,

@@ -12,9 +12,9 @@ import Observation
 import SwiftUI
 import os
 
-fileprivate let episodeCountRefreshLogger = Logger(
+fileprivate let broadcastRefreshLogger = Logger(
     subsystem: .bundleIdentifier,
-    category: "EpisodeCountRefresh"
+    category: "BroadcastMetadata"
 )
 
 enum EntryDetailSheet: Identifiable, Equatable {
@@ -66,6 +66,7 @@ final class EntryDetailSession {
     private let broadcastEligibilityChecker: TMDbBroadcastEligibilityChecker
     private let wasManaged: Bool
     @ObservationIgnored private var loadingTasks: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var metadataSubscription: AnyCancellable?
     @ObservationIgnored private var didManuallyRefresh = false
 
     var presentation = EntryDetailPresentationState()
@@ -149,6 +150,13 @@ final class EntryDetailSession {
             )
         // The first frame shows the stored detail; the view's load task only refreshes it.
         model.prepare(for: entry, language: .resolvedAnimeInfoLanguage())
+        metadataSubscription = repository.broadcastMetadataCommitted.sink { [weak self] update in
+            guard let self, self.canRenderEntry,
+                update.changed.contains(self.entry.id)
+                    || self.entry.parentSeriesEntry.map({ update.changed.contains($0.id) }) == true
+            else { return }
+            self.model.refreshDisplayedDetail(for: self.entry, language: update.language)
+        }
     }
 
     /// Owns the whole detail pipeline independently of an outgoing view's transition lifetime.
@@ -293,7 +301,7 @@ final class EntryDetailSession {
     func refreshEpisodeCountsIfEligible(language: Language) async {
         // The broadcast checker shares a per-session cache with Airtime. A host remount
         // must not replay older counts over a complete manual response.
-        guard !Task.isCancelled, !didManuallyRefresh else { return }
+        guard !Task.isCancelled, !didManuallyRefresh, canRenderEntry else { return }
         guard
             EntryDetailBroadcastModel.passesPreliminaryGate(
                 entryType: entry.type,
@@ -301,52 +309,17 @@ final class EntryDetailSession {
             )
         else { return }
 
+        let target = BroadcastMetadataTarget(entry)
         let seriesID = entry.type.parentSeriesID ?? entry.tmdbID
         do {
-            let checked = try await broadcastEligibilityChecker.checkWithDetails(
-                entryType: entry.type,
-                tmdbSeriesID: seriesID
-            )
-            guard !Task.isCancelled, !didManuallyRefresh, case .eligible = checked.result,
-                let details = checked.details,
-                let detail = entry.detail
-            else { return }
-
-            var previousCounts: [(AnimeEntrySeasonSummary, Int?)] = []
-            let previousEpisodeCount = detail.episodeCount
-            switch entry.type {
-            case .series:
-                if let count = details.episodeCount, count > 0 {
-                    detail.episodeCount = count
-                }
-                for season in detail.seasons {
-                    guard let count = details.seasonEpisodeCounts[season.seasonNumber], count > 0,
-                        season.episodeCount != count
-                    else { continue }
-                    previousCounts.append((season, season.episodeCount))
-                    season.episodeCount = count
-                }
-            case .season(let seasonNumber, _):
-                if let count = details.seasonEpisodeCounts[seasonNumber], count > 0 {
-                    detail.episodeCount = count
-                }
-            case .movie:
-                return
-            }
-
-            guard detail.episodeCount != previousEpisodeCount || !previousCounts.isEmpty else { return }
-            do {
-                try repository.save()
-                model.refreshDisplayedDetail(for: entry, language: language)
-            } catch {
-                detail.episodeCount = previousEpisodeCount
-                for (season, count) in previousCounts { season.episodeCount = count }
-                throw error
-            }
+            // Airtime evaluates eligibility separately against this same session response.
+            let details = try await broadcastEligibilityChecker.seriesDetails(tmdbSeriesID: seriesID)
+            guard !Task.isCancelled, !didManuallyRefresh else { return }
+            try repository.applyBroadcast([(target, details)], language: language)
         } catch {
             guard !Task.isCancelled else { return }
-            episodeCountRefreshLogger.error(
-                "Failed to refresh episode counts for TMDb \(seriesID, privacy: .public): \(error.localizedDescription)"
+            broadcastRefreshLogger.error(
+                "Failed to update series metadata for TMDb \(seriesID, privacy: .public): \(error.localizedDescription)"
             )
         }
     }

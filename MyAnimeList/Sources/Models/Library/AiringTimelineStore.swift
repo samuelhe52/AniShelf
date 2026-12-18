@@ -53,7 +53,8 @@ final class AiringTimelineStore {
 
     @ObservationIgnored var publishUpNext: ((AiringTimelineContent, AiringTimelineQuery) -> Void)?
 
-    private let cache = AiringTimelineCache.shared
+    @ObservationIgnored var metadataLibrary: (() -> LibraryStore?)?
+    private let cache: AiringTimelineCache
 
     /// Records belong to one fetcher (the TMDb key). A new language keeps them: the dates still
     /// hold, and the records refetch for the text.
@@ -61,7 +62,13 @@ final class AiringTimelineStore {
         let fetcherID: ObjectIdentifier
     }
 
-    private init() {
+    init(cache: AiringTimelineCache, isEnabled: Bool) {
+        self.cache = cache
+        self.isEnabled = isEnabled
+    }
+
+    private convenience init() {
+        self.init(cache: .shared, isEnabled: UserDefaults.standard.isBroadcastScheduleEnabled)
         // The store outlives every view, so the observer is never removed.
         NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
@@ -227,6 +234,13 @@ final class AiringTimelineStore {
         beginOperation(operation)
         airingTimelineLogger.debug("Refreshing \(targets.count) TMDb records.")
 
+        let library = metadataLibrary?()
+        let rows = library?.airingTimelineEntries ?? [:]
+        let writeTargets = entries.mapValues { identities in
+            identities.compactMap { rows[$0].map(BroadcastMetadataTarget.init) }
+        }
+        var updates: [(BroadcastMetadataTarget, TMDbSeriesBroadcastDetails)] = []
+
         // A cancelled request is not a failure: closing the page or an interrupted pull to
         // refresh cancels them, and counting those showed the error after every pull.
         await withTaskGroup(of: (Int, AiringTimelineShowRecord?, Bool).self) { group in
@@ -249,12 +263,29 @@ final class AiringTimelineStore {
             }
             for _ in 0..<8 { addNext() }
             for await (seriesID, record, cancelled) in group {
+                if let record, !cancelled {
+                    for target in writeTargets[seriesID] ?? [] {
+                        updates.append((target, record.details))
+                    }
+                }
                 applyTMDb(
                     record, seriesID: seriesID, language: query.language,
                     context: RecordsContext(fetcherID: query.fetcherID), operation: operation, cancelled: cancelled
                 )
                 addNext()
             }
+        }
+
+        // Only the live network pass writes to the app library. Disk reads, widget
+        // snapshots and TVMaze replies never reach this transaction.
+        guard !Task.isCancelled, isEnabled, !updates.isEmpty, let library,
+            metadataLibrary?() === library, library.infoFetcher === fetcher,
+            library.language == query.language, self.query?.language == query.language
+        else { return }
+        do {
+            try library.repository.applyBroadcast(updates, language: query.language)
+        } catch {
+            airingTimelineLogger.error("Could not apply series metadata: \(error.localizedDescription)")
         }
     }
 

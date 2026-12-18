@@ -52,6 +52,13 @@ extension EntryDetailViewModelTests {
         #expect(await provider.requestCount == 3)
         #expect(!session.model.collapseSeriesSeasonsByDefault)
 
+        // An automatic update must keep the revision set by the last manual reload.
+        second.episodeCount = 13
+        session.model.refreshDisplayedDetail(for: entry, language: .english)
+        try await loadExpandedLists()
+        #expect(await provider.requestCount == 3)
+        #expect(!session.model.collapseSeriesSeasonsByDefault)
+
         detail.overview = "Unrelated correction"
         session.applyManualRefresh(language: .english)
         try await loadExpandedLists()

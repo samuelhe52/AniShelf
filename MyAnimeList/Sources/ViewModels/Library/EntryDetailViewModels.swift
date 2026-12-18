@@ -279,6 +279,7 @@ final class EntryDetailViewModel {
         let identity = entry.libraryIdentity
         let parentID = entry.parentSeriesEntry?.id
         let generation = loadGeneration
+        let started = ContinuousClock.now
         activeLoadCount += 1
         loadError = nil
         isLoading = true
@@ -302,6 +303,8 @@ final class EntryDetailViewModel {
                 detail = try writer.applyDetailLoad(
                     to: entry, response: response, language: language, save: repository.saveLoadedDetail
                 )
+                repository.recordMetadataWrite(id, at: started)
+                if let parentID { repository.recordMetadataWrite(parentID, at: started) }
             } else {
                 // Detached preview entries have no store to write to.
                 detail = entry.replaceDetail(from: response.detail)
@@ -495,9 +498,7 @@ final class EntryDetailViewModel {
         staffCards = Self.displayedStaffCards(from: detail.orderedStaff, language: language)
         // Only an explicit refresh invalidates expanded lists. In particular, an automatic
         // count correction must not start a second round of episode requests.
-        let previousSeasons =
-            isManualRefresh
-            ? Dictionary(uniqueKeysWithValues: seasonCards.lazy.map { ($0.id, $0) }) : [:]
+        let previousSeasons = Dictionary(uniqueKeysWithValues: seasonCards.lazy.map { ($0.id, $0) })
         seasonCards = Self.orderedSeasonSummaries(detail.seasons).map {
             var card = EntryDetailSeasonCard(
                 id: $0.id,
@@ -509,7 +510,7 @@ final class EntryDetailViewModel {
             )
             if let previous = previousSeasons[card.id] {
                 card.episodeListRevision = previous.episodeListRevision
-                if card != previous { card.episodeListRevision += 1 }
+                if isManualRefresh && card != previous { card.episodeListRevision += 1 }
             }
             return card
         }

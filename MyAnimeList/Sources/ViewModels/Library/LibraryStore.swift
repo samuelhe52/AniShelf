@@ -68,7 +68,9 @@ class LibraryStore {
     /// Store-wide so a Refresh All started from any window, Settings, or the menu bar runs once.
     ///
     /// Only `LibraryProfileSettingsActions` should write this.
-    var isRefreshingAllMetadata = false
+    var isRefreshingAllMetadata = false {
+        didSet { repository.invalidateBroadcastRequests() }
+    }
     var refreshingEntryID: PersistentIdentifier?
     var isRefreshingMetadata: Bool { isRefreshingAllMetadata || refreshingEntryID != nil }
     var lastEntryRefresh: EntryMetadataRefreshNotice?
@@ -77,8 +79,12 @@ class LibraryStore {
     ///
     /// Only `restoreMissingParentSeries(for:)` should write this.
     @ObservationIgnored var parentSeriesRestoreAttemptedIDs: Set<PersistentIdentifier> = []
-    @ObservationIgnored var infoFetcher: InfoFetcher
-    var language: Language = .resolvedAnimeInfoLanguage()
+    @ObservationIgnored var infoFetcher: InfoFetcher {
+        didSet { repository.invalidateBroadcastRequests() }
+    }
+    var language: Language = .resolvedAnimeInfoLanguage() {
+        didSet { if language != oldValue { repository.invalidateBroadcastRequests() } }
+    }
     /// Read at each fetch so a settings change applies to the next library write.
     var posterLanguage: PosterLanguagePreference { preferences.loadPosterLanguage() }
     private(set) var libraryCloudSyncStatus: LibraryCloudSyncStatus
