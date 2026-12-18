@@ -143,7 +143,7 @@ struct AiringNotificationCardView: View {
                     }
                 }
             case .total(let episodeCount):
-                Text("\(episodeCount) episodes", bundle: strings)
+                Text("\(episodeCount) episodes total", bundle: strings)
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
