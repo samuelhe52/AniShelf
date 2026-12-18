@@ -99,10 +99,10 @@ Slices, each its own PR, merged before the next starts:
 - An episode leaves the widget at its airtime (Samuel's choice). Expected (date-only)
   rows show their date only, never a clock time, and sort to the end of their day, as in
   Timeline. A flagged ("time unverified") row keeps its time; no tag on the widget.
-- "Episode 10", never `S01E10`; TMDb placeholder episode names count as no name; no
+- "Episode 10" (revised in [052.016](../052-recently-airing-timeline/016-episode-labels.md)). TMDb placeholder episode names count as no name; no
   source label.
 - Sizes:
-  - Small: the next episode. Poster, series title, "Episode 10", and a time line
+  - Small: the next episode. Poster, series title, episode label, and a time line
     ("Tonight 23:00", weekday and time, or the date for an expected row) with a relative
     countdown when less than a day away.
   - Medium: the next three rows, with a time column as in Timeline.
@@ -131,7 +131,7 @@ Slices, each its own PR, merged before the next starts:
 
 ### Lock Screen and StandBy (slice 2)
 
-- Rectangular: next series title and "Episode 10 · 23:00" or the relative time.
+- Rectangular: next series title and the localized episode label and time or the relative time.
 - Inline: series title and time.
 - Circular: today's episode count.
 - StandBy uses the small family; check its readability.
@@ -210,3 +210,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-13: replace separate clear and tinted layouts with a fade behind captions — see [017-artwork-fade.md](017-artwork-fade.md)
 - Updated 2026-12-13: separate Mac Debug and installed widget registrations — see [018-mac-debug-registration.md](018-mac-debug-registration.md)
 - Updated 2026-12-13: keep artwork in full color per widget — see [019-full-color.md](019-full-color.md)
+- Updated 2026-12-18: widget episode labels follow [052.016](../052-recently-airing-timeline/016-episode-labels.md) instead of the bare "Episode 10"

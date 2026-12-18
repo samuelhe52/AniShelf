@@ -195,7 +195,7 @@ fileprivate struct BroadcastPolicyPreviewCase: Identifiable {
             type: .season(seasonNumber: 1, parentSeriesID: 10_001),
             tmdbID: 10_002
         ),
-        explanation: "TVMaze date agrees; its S02E07 numbering remains authoritative for display.",
+        explanation: "TVMaze date agrees; its S2E7 numbering remains authoritative for display.",
         availability: availability(
             showName: "正反対な君と僕",
             scheduleDays: [.thursday],

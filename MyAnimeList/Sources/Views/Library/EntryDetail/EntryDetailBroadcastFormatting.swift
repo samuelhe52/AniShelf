@@ -95,11 +95,11 @@ enum EntryDetailBroadcastFormatting {
     static func episodeSummary(_ airing: TVMazeNextEpisodeAiring) -> String? {
         switch (airing.seasonNumber, airing.episodeNumber) {
         case (.some(let season), .some(let episode)):
-            String(format: "S%02dE%02d", season, episode)
+            "S\(season)E\(episode)"
         case (.some(let season), nil):
-            String(format: "S%02d", season)
+            "S\(season)"
         case (nil, .some(let episode)):
-            String(format: "E%02d", episode)
+            "E\(episode)"
         case (nil, nil):
             nil
         }

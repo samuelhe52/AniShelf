@@ -14463,6 +14463,28 @@
         }
       }
     },
+    "Special %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Special %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特別編・第%lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特别篇·第%lld集"
+          }
+        }
+      }
+    },
     "Specials" : {
       "localizations" : {
         "ja" : {

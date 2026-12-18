@@ -37,7 +37,8 @@ struct AiringTimelineEpisodeCard: View {
                         AiringTimelineEpisodeStill(image: still)
                     }
                     AiringTimelineMacHeader(
-                        entry: entry, episode: row.episode, progress: summary, aired: aired,
+                        entry: entry, episode: row.episode, number: row.airingNumber(for: entry), progress: summary,
+                        aired: aired,
                         showsPoster: still == nil, openEntry: openEntry
                     ) {
                         if let action = watchedAction(aired: aired, progress: summary),
@@ -63,7 +64,8 @@ struct AiringTimelineEpisodeCard: View {
                             showsPoster: still == nil, openEntry: openEntry
                         )
                         if let episode = row.episode {
-                            AiringTimelineEpisodeHeading(episode: episode, wide: wide)
+                            AiringTimelineEpisodeHeading(
+                                episode: episode, number: row.airingNumber(for: entry), wide: wide)
                         }
                     }
                     .padding(.horizontal, 4)
@@ -363,6 +365,7 @@ fileprivate struct AiringTimelineProgressText: View {
     fileprivate struct AiringTimelineMacHeader<Actions: View>: View {
         let entry: AnimeEntry
         let episode: TMDbNextEpisodeSchedule?
+        let number: AiringEpisodeNumber?
         let progress: AnimeEntryEpisodeProgressSummary?
         let aired: Bool
         let showsPoster: Bool
@@ -378,7 +381,7 @@ fileprivate struct AiringTimelineProgressText: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     if let episode {
-                        AiringTimelineEpisodeHeading(episode: episode, wide: false)
+                        AiringTimelineEpisodeHeading(episode: episode, number: number, wide: false)
                             .textSelection(.enabled)
                     }
                     Button(action: openEntry) {
@@ -429,6 +432,7 @@ fileprivate struct AiringTimelineProgressText: View {
 /// The episode is the subject of the card: its name is the largest text.
 fileprivate struct AiringTimelineEpisodeHeading: View {
     let episode: TMDbNextEpisodeSchedule
+    let number: AiringEpisodeNumber?
     let wide: Bool
 
     var body: some View {
@@ -436,14 +440,14 @@ fileprivate struct AiringTimelineEpisodeHeading: View {
         let titleFont: Font = wide ? .title2.bold() : .title3.bold()
         VStack(alignment: .leading, spacing: 3) {
             if let name = episode.meaningfulName {
-                if let number = episode.episodeNumber {
-                    Text("Episode \(number)")
+                if let number {
+                    number.label()
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
                 Text(name).font(titleFont)
-            } else if let number = episode.episodeNumber {
-                Text("Episode \(number)").font(titleFont)
+            } else if let number {
+                number.label().font(titleFont)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

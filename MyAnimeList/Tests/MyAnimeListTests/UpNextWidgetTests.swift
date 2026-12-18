@@ -342,6 +342,37 @@ struct UpNextWidgetTests {
         #expect(ArtworkAnalysis.read(from: poster) == nil)
     }
 
+    @MainActor @Test func seasonVisibilityDoesNotChangeWidgetRoutes() throws {
+        let entry = AnimeEntry(name: "Show", type: .series, tmdbID: 1)
+        let query = AiringTimelineQuery(
+            candidates: [entry.libraryIdentity], language: .english,
+            fetcherID: ObjectIdentifier(UpNextWidgetPublisher.self)
+        )
+        var row = AiringTimelineRow(
+            seriesID: 1, entryID: entry.libraryIdentity, day: query.today,
+            episode: .init(seasonNumber: 1, airDate: nil, episodeNumber: 9), kind: .expected(nil)
+        )
+        func published(_ row: AiringTimelineRow) throws -> UpNextWidgetRow {
+            let content = AiringTimelineContent(
+                today: query.today, days: [.init(date: query.today, rows: [row])], stripDays: [query.today])
+            return try #require(
+                UpNextWidgetPublisher.project(
+                    content: content, query: query, entries: [entry.libraryIdentity: entry])?.snapshot.rows.first)
+        }
+
+        let original = try published(row)
+        #expect(original.showsFirstSeason == false)
+        row.hasLaterSeason = true
+        let multiple = try published(row)
+        #expect(multiple.showsFirstSeason == true)
+        #expect(multiple.episode == original.episode)
+        #expect(multiple.episode.seasonNumber == 1)
+        let season = AnimeEntry(name: "Season", type: .season(seasonNumber: 2, parentSeriesID: 1), tmdbID: 2)
+        row.hasLaterSeason = false
+        #expect(row.airingNumber(for: season)?.code == "S1E9")
+        #expect(row.airingNumber(for: season)?.showsFirstSeason == true)
+    }
+
     @MainActor @Test func projectsBackdropsForLaterUpcomingRowsAsWellAsTheLead() throws {
         let entries = (1...3).map { id in
             AnimeEntry(

@@ -141,7 +141,7 @@ details cache and `TVMazeConfirmedMappingStore`. Nothing is written to disk.
   - poster, series title, and a progress line ("watched through 8 · 1 behind") — a tap
     opens entry detail;
   - relative time first ("Tonight 23:00"), then "in 5 hours · Tue, Dec 9";
-  - "Episode 10 · <title>", not `S02E10`;
+  - "Episode 10 · <title>" (labels revised in [016](016-episode-labels.md));
   - synopsis clamped to two lines, a tap expands;
   - reminder switch (existing enable path); for aired episodes, the watched action.
 - Only problems get extra text: a flagged card adds "time may be wrong · TMDb lists
@@ -237,3 +237,4 @@ link to this work.
 - Updated 2026-12-08 to keep pull-initiated progress in the native control until completion. See [013](013-native-pull-refresh.md).
 - Updated 2026-12-08 to record the toolbar refresh animation and the three-flow review. See [014](014-toolbar-refresh-animation.md).
 - Updated 2026-12-11: the Broadcast Airtimes setting now turns the timeline and the Up Next widget off — see [015-broadcast-airtimes-switch.md](015-broadcast-airtimes-switch.md)
+- Updated 2026-12-18: episode labels now carry the season where it matters, so the "Episode 10, not S02E10" bullet no longer holds — see [016-episode-labels.md](016-episode-labels.md)

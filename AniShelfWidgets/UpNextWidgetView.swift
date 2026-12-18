@@ -8,6 +8,15 @@
 import SwiftUI
 import WidgetKit
 
+extension UpNextWidgetRow {
+    fileprivate var airingNumber: AiringEpisodeNumber? {
+        AiringEpisodeNumber(
+            season: episode.seasonNumber, episode: episode.episodeNumber,
+            showsFirstSeason: showsFirstSeason ?? false
+        )
+    }
+}
+
 struct UpNextWidgetView: View {
     @Environment(\.widgetFamily) private var family
     #if os(iOS)
@@ -64,19 +73,9 @@ struct UpNextWidgetView: View {
                         .minimumScaleFactor(textSize.isAccessibilitySize ? 0.75 : 1)
                         .layoutPriority(1)
                     let time = accessoryTime(for: row)
-                    let minimumScale: CGFloat = 0.75
-                    ViewThatFits(in: .horizontal) {
-                        if let number = row.episode.episodeNumber {
-                            ScalableEpisodeLabel(minimumScale: minimumScale) {
-                                Text("Episode \(number) · \(time)")
-                                    .minimumScaleFactor(minimumScale)
-                            }
-                        }
-                        Text(verbatim: time)
-                            .minimumScaleFactor(minimumScale)
-                    }
-                    .font(.caption2.weight(.medium))
-                    .lineLimit(1)
+                    EpisodeWithTime(row: row, time: Text(verbatim: time), minimumScale: 0.75)
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
                 } else {
                     Text(entry.emptyMessage)
                         .font(.headline)
@@ -119,13 +118,40 @@ struct UpNextWidgetView: View {
     #endif
 }
 
-fileprivate struct ScalableEpisodeLabel: Layout {
+/// A narrow widget may omit the number, but must never turn season two into a bare episode.
+fileprivate struct EpisodeWithTime: View {
+    let row: UpNextWidgetRow
+    let time: Text
+    let minimumScale: CGFloat
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if let number = row.airingNumber {
+                pair(number.listLabel)
+                if number.hasCompactFallback {
+                    pair(number.compactLabel())
+                }
+            }
+            time.minimumScaleFactor(minimumScale)
+        }
+    }
+
+    /// One Text, so the number and time scale together. The en space stands in for layout spacing.
+    private func pair(_ label: Text) -> some View {
+        ScalableLabel(minimumScale: minimumScale) {
+            (label + Text(verbatim: "\u{2002}") + time).minimumScaleFactor(minimumScale)
+        }
+    }
+}
+
+/// ViewThatFits measures a Text at its ideal width before `minimumScaleFactor` can shrink it.
+/// Report the scaled-down width as the minimum so a label that fits once scaled is chosen.
+fileprivate struct ScalableLabel: Layout {
     let minimumScale: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let label = subviews.first else { return .zero }
         let idealWidth = label.sizeThatFits(.unspecified).width
-        // ViewThatFits measures ideal width before Text has a chance to scale.
         let minimumWidth = ceil(idealWidth * minimumScale)
         let width = max(minimumWidth, min(idealWidth, proposal.width ?? minimumWidth))
         let size = label.sizeThatFits(ProposedViewSize(width: width, height: proposal.height))
@@ -240,12 +266,18 @@ fileprivate struct NextEpisodeSpotlight: View {
     }
 
     @ViewBuilder private var episodeLabel: some View {
-        if let number = row.episode.episodeNumber {
-            Text("Episode \(number)")
-                .font(.caption)
-                .widgetSecondaryText()
-                .lineLimit(1)
-                .minimumScaleFactor(textSize.isAccessibilitySize ? 0.75 : 1)
+        if let number = row.airingNumber {
+            let scale: CGFloat = textSize.isAccessibilitySize ? 0.75 : 1
+            ViewThatFits(in: .horizontal) {
+                ScalableLabel(minimumScale: scale) { number.listLabel.minimumScaleFactor(scale) }
+                if number.hasCompactFallback {
+                    ScalableLabel(minimumScale: scale) { number.compactLabel().minimumScaleFactor(scale) }
+                }
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .font(.caption)
+            .widgetSecondaryText()
+            .lineLimit(1)
         }
     }
 
@@ -288,14 +320,8 @@ fileprivate struct WidgetAiringTime: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        if includesEpisode, let number = row.episode.episodeNumber {
-            ViewThatFits(in: .horizontal) {
-                ScalableEpisodeLabel(minimumScale: 0.8) {
-                    Text("Episode \(number) · \(timeLabel)")
-                        .minimumScaleFactor(0.8)
-                }
-                timeLabel
-            }
+        if includesEpisode {
+            EpisodeWithTime(row: row, time: timeLabel, minimumScale: 0.75)
         } else {
             timeLabel
         }
@@ -360,12 +386,16 @@ fileprivate struct ScheduleList: View {
             Text(verbatim: row.title)
                 .font((single ? Font.headline : .subheadline).weight(.semibold))
                 .lineLimit(single ? 3 : 1)
-            if !textSize.isAccessibilitySize || large, let number = row.episode.episodeNumber {
-                Group {
+            if !textSize.isAccessibilitySize || large, let number = row.airingNumber {
+                HStack(spacing: 6) {
+                    ViewThatFits(in: .horizontal) {
+                        number.listLabel
+                        if number.hasCompactFallback { number.compactLabel() }
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .layoutPriority(1)
                     if !textSize.isAccessibilitySize, let title = row.episodeTitle {
-                        Text("Episode \(number) · \(title)")
-                    } else {
-                        Text("Episode \(number)")
+                        Text(verbatim: title)
                     }
                 }
                 .font(.caption2)
