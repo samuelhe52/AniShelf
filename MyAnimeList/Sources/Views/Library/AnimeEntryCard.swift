@@ -15,11 +15,12 @@ import SwiftUI
         @Environment(\.libraryEntryDetailActivation) private var detailActivation
         @Environment(LibraryEntryInteractionState.self) private var interaction
         @State private var imageLoaded = false
+        @State private var nearCenter = false
 
         let item: LibraryEntryDisplayItem
         let isCentered: Bool
         let layout: LibraryGalleryLayoutPolicy.Layout
-        let viewportWidth: CGFloat
+        let limitsArtwork: Bool
         let slotHeight: CGFloat
         let detailActions: LibraryEntryDetailActions
         let onToggleFavorite: (AnimeEntry) -> Void
@@ -34,20 +35,38 @@ import SwiftUI
         }
 
         var body: some View {
+            let layout = layout
+            if limitsArtwork {
+                // The phone's scroll view spans its long edge even in portrait. Keep the
+                // targets, but mount artwork only when a slot crosses the preload boundary.
+                Color.clear
+                    .frame(width: layout.slotWidth, height: slotHeight)
+                    .overlay {
+                        if isCentered || nearCenter { artwork }
+                    }
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        abs(Self.distance(of: proxy, layout: layout)) < layout.artworkRadius
+                    } action: {
+                        nearCenter = $0
+                    }
+            } else {
+                artwork.frame(width: layout.slotWidth, height: slotHeight)
+            }
+        }
+
+        private var artwork: some View {
             let anchor = UnitPoint(x: 0.5, y: layout.cardSize.height / 2 / max(1, layout.renderedHeight))
             let layout = layout
-            let viewportWidth = viewportWidth
 
-            VStack(spacing: LibraryGalleryLayoutPolicy.Layout.reflectionGap) {
+            return VStack(spacing: LibraryGalleryLayoutPolicy.Layout.reflectionGap) {
                 poster
                 reflection
             }
             .frame(width: layout.cardSize.width, height: layout.renderedHeight)
-            // Render-only: scrolling updates no view state and runs no body. Hidden cards
-            // are parked outside the viewport (see `Layout.pose(at:)`), so the transformed
-            // posters are the only touch targets.
+            // Continuous motion stays render-only. Park hidden cards outside the viewport
+            // so the transformed posters are the only touch targets.
             .visualEffect { content, proxy in
-                let pose = layout.pose(at: Self.distance(of: proxy, layout: layout, viewportWidth: viewportWidth))
+                let pose = layout.pose(at: Self.distance(of: proxy, layout: layout))
                 return
                     content
                     .rotation3DEffect(
@@ -58,8 +77,9 @@ import SwiftUI
                     .offset(x: pose.offset)
                     .opacity(pose.opacity)
             }
+            // Undo the scroll view's horizontal scale for artwork and its projected offset.
+            .scaleEffect(x: 1 / layout.pagingScale, y: 1)
             .offset(y: layout.posterOffset(in: slotHeight))
-            .frame(width: layout.slotWidth, height: slotHeight)
         }
 
         private var poster: some View {
@@ -79,7 +99,6 @@ import SwiftUI
                     if isCentered || layout.showsPosterBadges {
                         let interactive = isCentered && layout.showsPosterBadges
                         let layout = layout
-                        let viewportWidth = viewportWidth
                         decorations
                             .allowsHitTesting(interactive)
                             .accessibilityHidden(!interactive)
@@ -87,7 +106,7 @@ import SwiftUI
                                 badges.opacity(layout.showsPosterBadges ? 1 : 0)
                             }
                             .visualEffect { content, proxy in
-                                let distance = Self.distance(of: proxy, layout: layout, viewportWidth: viewportWidth)
+                                let distance = Self.distance(of: proxy, layout: layout)
                                 return content.opacity(max(0, 1 - abs(distance) * 2))
                             }
                     }
@@ -166,10 +185,9 @@ import SwiftUI
         /// Effects read layout geometry, so the transforms applied to this card do not feed back into it.
         nonisolated private static func distance(
             of geometry: GeometryProxy,
-            layout: LibraryGalleryLayoutPolicy.Layout,
-            viewportWidth: CGFloat
+            layout: LibraryGalleryLayoutPolicy.Layout
         ) -> CGFloat {
-            (geometry.frame(in: .named(LibraryGalleryLayoutPolicy.viewportSpace)).midX - viewportWidth / 2)
+            (geometry.frame(in: .named(LibraryGalleryLayoutPolicy.viewportSpace)).midX - layout.viewportWidth / 2)
                 / layout.slotWidth
         }
 

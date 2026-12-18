@@ -65,7 +65,14 @@ import SwiftUI
         var body: some View {
             ZStack {
                 GeometryReader { geometry in
-                    libraryNavigation(windowWidth: geometry.size.width)
+                    // The phone gallery pages over the same long edge in both orientations.
+                    let insets = UIDevice.current.userInterfaceIdiom == .phone ? geometry.safeAreaInsets : EdgeInsets()
+                    libraryNavigation(
+                        windowSize: CGSize(
+                            width: geometry.size.width + insets.leading + insets.trailing,
+                            height: geometry.size.height + insets.top + insets.bottom
+                        )
+                    )
                 }
                 .opacity(showProfileSettings ? 0 : 1)
                 .allowsHitTesting(!showProfileSettings)
@@ -136,7 +143,7 @@ import SwiftUI
             )
         }
 
-        private func libraryNavigation(windowWidth: CGFloat) -> some View {
+        private func libraryNavigation(windowSize: CGSize) -> some View {
             let detailSession = detailSessionStore.session(
                 for: interaction.presentedDetailEntryID
             )
@@ -161,7 +168,7 @@ import SwiftUI
             )
 
             return
-                libraryBrowserStack(windowWidth: windowWidth)
+                libraryBrowserStack(windowSize: windowSize)
                 .environment(\.libraryEntryDetailActivation, currentDetailActivation)
                 .inspector(
                     isPresented: Binding(
@@ -374,10 +381,10 @@ import SwiftUI
             return { withAnimation(.smooth(duration: 0.35)) { prefersImmersiveGallery.toggle() } }
         }
 
-        private func libraryBrowserStack(windowWidth: CGFloat) -> some View {
+        private func libraryBrowserStack(windowSize: CGSize) -> some View {
             NavigationStack {
                 ZStack {
-                    libraryView(windowWidth: windowWidth)
+                    libraryView(windowSize: windowSize)
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if showsCategoryStrip {
@@ -465,7 +472,7 @@ import SwiftUI
         // MARK: - Content
 
         @ViewBuilder
-        private func libraryView(windowWidth: CGFloat) -> some View {
+        private func libraryView(windowSize: CGSize) -> some View {
             let displayItems = scope.displayItems
             let layoutIDs = scope.displayIDs
             let detailActions = LibraryEntryDetailActions(
@@ -487,7 +494,7 @@ import SwiftUI
                             scrollInputs: scrollInputs,
                             displayIDs: layoutIDs,
                             detailActions: detailActions,
-                            windowWidth: windowWidth,
+                            windowSize: windowSize,
                             isLandscapePhone: isLandscapePhone,
                             isImmersive: isImmersive,
                             toggleImmersion: immersionAction,

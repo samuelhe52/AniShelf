@@ -23,6 +23,7 @@ import SwiftUI
         let scrollInputs: LibraryScrollInputs
         let detailActions: LibraryEntryDetailActions
         let windowWidth: CGFloat
+        let phonePagingWidth: CGFloat?
         let isLandscapePhone: Bool
         let isImmersive: Bool
         let toggleImmersion: (() -> Void)?
@@ -39,7 +40,7 @@ import SwiftUI
             scrollInputs: LibraryScrollInputs,
             displayIDs: [LibraryEntryIdentity],
             detailActions: LibraryEntryDetailActions,
-            windowWidth: CGFloat,
+            windowSize: CGSize,
             isLandscapePhone: Bool,
             isImmersive: Bool,
             toggleImmersion: (() -> Void)?,
@@ -48,7 +49,10 @@ import SwiftUI
             self.bookmark = bookmark
             self.scrollInputs = scrollInputs
             self.detailActions = detailActions
-            self.windowWidth = windowWidth
+            self.windowWidth = windowSize.width
+            self.phonePagingWidth =
+                UIDevice.current.userInterfaceIdiom == .phone && !limitsPosterBias
+                ? max(windowSize.width, windowSize.height) : nil
             self.isLandscapePhone = isLandscapePhone
             self.isImmersive = isImmersive
             self.toggleImmersion = toggleImmersion
@@ -68,18 +72,22 @@ import SwiftUI
         private var libraryContent: some View {
             VStack(spacing: 8) {
                 GeometryReader { geometry in
-                    if isLandscapePhone {
+                    let size = geometry.size
+                    let padding: CGFloat = isImmersive ? 18 : 0
+                    let height = max(0, size.height - padding)
+                    let layout = shelfLayout(width: size.width, height: height)
+                    if phonePagingWidth != nil {
                         let top = geometry.frame(in: .global).minY
                         AnimatedShelf(
-                            targetTop: top, top: top, height: geometry.size.height,
-                            progress: isImmersive ? 1 : 0
-                        ) { height, progress in
-                            shelf(size: CGSize(width: geometry.size.width, height: height), immersion: progress)
+                            targetTop: top, top: top, height: height, layout: layout,
+                            topPadding: padding
+                        ) { layout, height in
+                            shelf(layout: layout, size: CGSize(width: size.width, height: height))
                         }
-                        .animation(.smooth(duration: 0.35), value: geometry.size.height)
+                        .animation(.smooth(duration: 0.35), value: size.height)
                         .highPriorityGesture(immersionGesture, isEnabled: toggleImmersion != nil)
                     } else {
-                        shelf(size: geometry.size, immersion: nil)
+                        shelf(layout: layout, size: size)
                     }
                 }
                 // Let the tilted posters reach both edges. The caption and controls stay inset.
@@ -107,6 +115,7 @@ import SwiftUI
                 // the column's edge moves it a few points per frame within 400–520 pt; sliding
                 // after every step of a drag makes the carousel flicker.
                 guard
+                    phonePagingWidth == nil,
                     old.window == new.window,
                     abs(old.gallery - new.gallery) >= Self.inspectorToggleMinimumWidthChange
                 else { return }
@@ -126,17 +135,23 @@ import SwiftUI
                 }
         }
 
-        private func shelf(size: CGSize, immersion: CGFloat?) -> some View {
-            let layout = LibraryGalleryLayoutPolicy().layout(
+        private func shelfLayout(width: CGFloat, height: CGFloat) -> LibraryGalleryLayoutPolicy.Layout {
+            LibraryGalleryLayoutPolicy().layout(
                 for: .init(
-                    availableSize: CGSize(width: windowWidth, height: size.height),
+                    // During rotation the outer window can resize before the shelf. Never combine
+                    // the landscape width with a portrait height (or vice versa).
+                    availableSize: CGSize(width: phonePagingWidth == nil ? windowWidth : width, height: height),
+                    phonePagingWidth: phonePagingWidth,
                     dynamicTypeSize: dynamicTypeSize,
                     headerHeight: watchDatesEnabled ? watchDatesHeight : 0,
                     limitsPosterBias: limitsPosterBias,
-                    immersion: immersion
+                    isImmersive: isImmersive
                 )
             )
-            return galleryViewport(layout: layout, size: size)
+        }
+
+        private func shelf(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
+            galleryViewport(layout: layout, size: size)
                 .overlay(alignment: .top) {
                     if layout.showsHeader, let entry = currentEntry {
                         AnimeEntryDates(entry: entry, maximumWidth: layout.cardSize.width)
@@ -148,33 +163,25 @@ import SwiftUI
                 }
         }
 
-        // Navigation changes the safe area in one step. Interpolate the viewport in screen
-        // coordinates, including the height reclaimed from the caption. Compute the poses
-        // at each size so no poster interpolates towards the 10,000 pt parking offset.
-        private struct AnimatedShelf<Content: View>: View, Animatable {
+        // Repack the neighbors at each intermediate card size instead of animating them
+        // to or from the 10,000 pt parking offset.
+        @Animatable
+        fileprivate struct AnimatedShelf<Content: View>: View {
             let targetTop: CGFloat
             var top: CGFloat
             var height: CGFloat
-            var progress: CGFloat
-            let content: (CGFloat, CGFloat) -> Content
-
-            nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
-                get { .init(.init(top, height), progress) }
-                set {
-                    top = newValue.first.first
-                    height = newValue.first.second
-                    progress = newValue.second
-                }
-            }
+            var layout: LibraryGalleryLayoutPolicy.Layout
+            var topPadding: CGFloat
+            let content: (LibraryGalleryLayoutPolicy.Layout, CGFloat) -> Content
 
             var body: some View {
-                let topPadding = 18 * progress
-                content(max(0, height - topPadding), progress)
-                    .padding(.top, topPadding)
+                let rotating = layout.wideFraction > 0 && layout.wideFraction < 1
+                content(layout, height)
                     .frame(height: height)
-                    .offset(y: top - targetTop)
-                    // The first frame already needs compensation, even before progress moves.
-                    .transaction { if top != targetTop { $0.animation = nil } }
+                    .padding(.top, topPadding)
+                    // Rotation already animates the origin. Only immersive mode's bar change jumps.
+                    .offset(y: rotating ? 0 : top - targetTop)
+                    .transaction { if rotating || top != targetTop { $0.animation = nil } }
             }
         }
 
@@ -209,15 +216,15 @@ import SwiftUI
 
         private func galleryViewport(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
             galleryScroll(layout: layout, slotHeight: size.height)
-                // Only rebuild for a new stride (e.g. rotation). Immersion keeps it fixed.
+                // Keep the phone's scroll coordinates fixed. Scale the drag distance instead
+                // of moving the selected target while UIKit rotates the window.
                 .id(layout.slotWidth)
-                // Keep the scroll geometry fixed as the inspector changes the visible pane.
-                // Otherwise the scroll view can adjust its offset as the margins change,
-                // moving the posters separately from the caption and inspector animation.
-                .frame(width: windowWidth)
+                .frame(width: layout.viewportWidth)
+                .scaleEffect(x: layout.pagingScale, y: 1)
                 .frame(width: size.width)
-                // Keep painting under the inspector while it slides in.
-                .clipShape(HorizontallyExtendedRect(overhang: abs(inspectorShift)))
+                // Only the inspector needs horizontal clipping. On phones the window clips
+                // the shelf; a second clip can cut through the center card during rotation.
+                .clipShape(HorizontallyExtendedRect(overhang: phonePagingWidth ?? abs(inspectorShift)))
                 .contentShape(.interaction, Rectangle())
                 .overlay(alignment: .trailing) {
                     if interaction.inspectorPresentation != nil {
@@ -241,7 +248,7 @@ import SwiftUI
                             item: item,
                             isCentered: currentEntryID == item.id,
                             layout: layout,
-                            viewportWidth: windowWidth,
+                            limitsArtwork: phonePagingWidth != nil,
                             slotHeight: slotHeight,
                             detailActions: detailActions,
                             onToggleFavorite: toggleFavorite,
@@ -254,7 +261,7 @@ import SwiftUI
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, max(0, (windowWidth - layout.slotWidth) / 2), for: .scrollContent)
+            .contentMargins(.horizontal, max(0, (layout.viewportWidth - layout.slotWidth) / 2), for: .scrollContent)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("library-gallery")
             .animation(.default, value: scope.groupStrategy)
