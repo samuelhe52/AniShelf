@@ -49,7 +49,7 @@ Movies show no episode text.
 - **Scroll container.** The scroll view keeps `scrollPosition(id:)`, the bookmark,
   jump and deletion handlers, and `onScrollPhaseChange`. It is re-identified when the
   slot width changes, so a reflow (such as rotating the device) restores the
-  selected entry.
+  selected entry. Phones no longer rebuild on rotation; see [007](007-phone-rotation.md).
 - **Landscape.** `LibraryView` drops the gallery's vertical scene padding when the
   vertical size class is compact.
 

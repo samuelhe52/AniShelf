@@ -19,7 +19,7 @@ action and two-finger gesture share one toggle. The key stays out of
 - Keeping the scroll view alive alone still produced a jump. The navigation
   bars changed the viewport’s origin and height in one layout pass.
   `AnimatedShelf` compensates for the new origin from the first frame and
-  interpolates the remaining height after the caption. Letting SwiftUI animate
+  interpolates the remaining height after the caption. (Rotation later made `AnimatedShelf` interpolate the whole `Layout`; see [050.007](../050-gallery-cover-carousel/007-phone-rotation.md).) Letting SwiftUI animate
   the compensation again briefly clipped the row. At each step the policy
   packs the projected edges and fades neighbors four and five before
   [parking hidden cards](../050-gallery-cover-carousel/002-visualeffect-transforms.md)
