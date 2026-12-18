@@ -134,7 +134,7 @@ with no live fetching.
 
 | Choice | Reason and alternative |
 | --- | --- |
-| Series card, no episode content | Localized episode content exists only in TMDb, and identifying the TMDb episode requires matching TVMaze numbering or dates. Samuel rejected matching as not robust enough for production. TVMaze-only episode content was rejected because TVMaze is not localized. |
+| Series card, with the scheduled number added in [052.016](../052-recently-airing-timeline/016-episode-labels.md) | Localized episode content exists only in TMDb, and identifying the TMDb episode requires matching TVMaze numbering or dates. Samuel rejected matching as not robust enough for production. TVMaze-only episode content was rejected because TVMaze is not localized. |
 | Persisted data only | Local notification content is fixed at `add` time; a Notification Service Extension runs only for remote pushes. Live fetching in the content extension was possible but rejected by Samuel ("not recommended by apple anyway"). |
 | Poster via attachment | The attachment carries the bytes to the extension and also gives the banner thumbnail, with no App Group. Alternative: an App Group container shared with the extension. |
 | Progress refreshes on existing passes | Accepted in plan review. Alternatives: also reschedule on each progress change; or no progress. |
@@ -167,3 +167,4 @@ with no live fetching.
 - Updated 2026-12-04: implementation deviations (banner thumbnail, tap crash fix, rebuild rework, card layout) — see [001-action.md](001-action.md)
 - Updated 2026-12-04: iOS 27 does not render attachment thumbnails in collapsed banners (a public, unacknowledged bug); the thumbnail stays enabled so it appears once fixed — see [001-action.md](001-action.md)
 - Updated 2026-12-04: review fixes — card progress follows the Gallery caption through a shared `EpisodeProgressDisplay`, and attachment-less pending requests read as posterless so the poster is retried — see [001-action.md](001-action.md)
+- Updated 2026-12-18: the card now shows the scheduled season and episode number, so "no episode content" no longer holds — see [052.016](../052-recently-airing-timeline/016-episode-labels.md)

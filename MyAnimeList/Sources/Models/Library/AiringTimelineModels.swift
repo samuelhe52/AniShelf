@@ -297,6 +297,18 @@ struct AiringTimelineRow: Identifiable, Equatable {
     let kind: Kind
     /// A TVMaze request for this show is in flight, so a time can still arrive.
     var isTimePending = false
+    var hasLaterSeason = false
+
+    /// The matched entry may belong to a different season. It can inform visibility only.
+    func airingNumber(for entry: AnimeEntry) -> AiringEpisodeNumber? {
+        guard let episode, let number = episode.episodeNumber else { return nil }
+        let showFirst =
+            episode.seasonNumber == 1
+            && (hasLaterSeason || entry.type.seasonNumber != nil
+                || (entry.detail?.seasonCount ?? 0) > 1
+                || entry.detail?.seasons.contains(where: { $0.seasonNumber > 1 }) == true)
+        return AiringEpisodeNumber(season: episode.seasonNumber, episode: number, showsFirstSeason: showFirst)
+    }
 
     var id: ID {
         ID(
@@ -439,8 +451,14 @@ enum AiringTimelineBuilder {
         }
         var rows: [AiringTimelineRow] = []
         var seen: Set<AiringTimelineRow.ID> = []
+        let hasLaterSeason =
+            schedule.seasonAirDates.keys.contains { $0 > 1 }
+            || (airingSeason ?? 0) > 1 || record.episodes.contains { $0.seasonNumber > 1 }
         func append(_ row: AiringTimelineRow) {
-            if seen.insert(row.id).inserted { rows.append(row) }
+            guard seen.insert(row.id).inserted else { return }
+            var row = row
+            row.hasLaterSeason = hasLaterSeason
+            rows.append(row)
         }
 
         for episode in record.episodes {

@@ -27,7 +27,7 @@ struct AiringReminderManagerTests {
         let request = AiringReminderRequest(
             identifier: "AniShelf.AiringReminder.series-100",
             title: "Reminder Anime",
-            body: "S01E06 airs in 15 minutes.",
+            body: "S1E6 airs in 15 minutes.",
             subscriptionID: "series:100",
             tvMazeShowID: 70,
             seasonNumber: 1,
@@ -40,7 +40,8 @@ struct AiringReminderManagerTests {
 
         #expect(content.title == "Reminder Anime")
         #expect(content.subtitle.isEmpty)
-        #expect(content.body == "S01E06 airs in 15 minutes.")
+        #expect(AiringReminderPayloadKey.airingNumber(in: content.userInfo)?.code == "S1E6")
+        #expect(content.body == "S1E6 airs in 15 minutes.")
         #expect(content.categoryIdentifier == "AniShelf.AiringReminder")
     }
 
@@ -54,7 +55,7 @@ struct AiringReminderManagerTests {
         let request = AiringReminderRequest(
             identifier: "AniShelf.AiringReminder.series-100",
             title: "Reminder Anime",
-            body: "S01E07 airs in 15 minutes.",
+            body: "S1E7 airs in 15 minutes.",
             subscriptionID: "series:100",
             tvMazeShowID: 70,
             seasonNumber: 1,
@@ -373,7 +374,7 @@ struct AiringReminderManagerTests {
         #expect(
             requests.first { $0.subscriptionID == custom.rawID }?.body
                 == String.localizedStringWithFormat(
-                    String(localized: "%@ aired %lld minutes ago."), "S01E01", Int64(90)
+                    String(localized: "%@ aired %lld minutes ago."), "S1E1", Int64(90)
                 ))
 
         try await restored.setDefaultTiming(.oneHourAfter)

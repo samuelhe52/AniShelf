@@ -226,6 +226,7 @@ final class UpNextWidgetPublisher {
                             entryID: row.entryID.rawID, seriesID: row.seriesID,
                             seasonNumber: row.id.seasonNumber, episodeNumber: row.id.episodeNumber
                         ),
+                        showsFirstSeason: row.airingNumber(for: entry)?.showsFirstSeason,
                         title: entry.displayName,
                         episodeTitle: row.episode?.meaningfulName,
                         day: query.calendar.dateComponents([.year, .month, .day], from: row.day),

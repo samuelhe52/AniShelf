@@ -22,6 +22,7 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
             title: content.title,
             fallbackBody: content.body,
             snapshot: snapshot,
+            number: AiringReminderPayloadKey.airingNumber(in: content.userInfo),
             airtime: AiringReminderPayloadKey.airtime(in: content.userInfo),
             now: now,
             poster: Self.loadPoster(from: content.attachments.first),

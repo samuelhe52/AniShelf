@@ -19,6 +19,10 @@ enum AiringReminderPayloadKey {
     static let episodeCount = "episodeCount"
     static let language = "language"
 
+    static func airingNumber(in payload: [AnyHashable: Any]) -> AiringEpisodeNumber? {
+        AiringEpisodeNumber(season: payload[seasonNumber] as? Int, episode: payload[episodeNumber] as? Int)
+    }
+
     static func airtime(in payload: [AnyHashable: Any]) -> Date? {
         (payload[airStamp] as? Double).map(Date.init(timeIntervalSince1970:))
     }

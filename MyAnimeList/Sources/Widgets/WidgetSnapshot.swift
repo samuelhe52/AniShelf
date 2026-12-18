@@ -327,6 +327,8 @@ struct WeekAheadSchedule: Codable, Sendable, Equatable {
 
 struct UpNextWidgetRow: Codable, Sendable, Equatable, Identifiable {
     let episode: WidgetRoute.Episode
+    /// Older snapshots have no season context. Keep the original route intact.
+    var showsFirstSeason: Bool?
     let title: String
     let episodeTitle: String?
     /// Gregorian year, month and day, without the publisher's time zone.

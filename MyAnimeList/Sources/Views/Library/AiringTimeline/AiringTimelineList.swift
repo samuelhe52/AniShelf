@@ -597,8 +597,8 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                     // Reminders change in an async call, which carries no animation.
                     .animation(.smooth(duration: 0.25), value: hasReminder)
                     HStack(spacing: 6) {
-                        if let number = row.episode?.episodeNumber {
-                            Text("Episode \(number)")
+                        if let number = row.airingNumber(for: entry) {
+                            number.listLabel
                         }
                         // One text whose words change, never one that comes or goes (see above).
                         (status.map { Text($0) } ?? Text(verbatim: ""))

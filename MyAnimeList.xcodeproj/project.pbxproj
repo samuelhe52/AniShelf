@@ -28,9 +28,11 @@
 		9FA17E520000000000000001 /* AiringNotificationContent.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000002 /* AiringNotificationContent.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9FA17E530000000000000001 /* AniShelfWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000002 /* AniShelfWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		9FA17E520000000000000003 /* AiringReminderCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000004 /* AiringReminderCard.swift */; };
+		9FA17E590000000000000003 /* AiringEpisodeNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E590000000000000004 /* AiringEpisodeNumber.swift */; };
 		9FA17E520000000000000020 /* EpisodeProgressDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */; };
 		9FA17E520000000000000011 /* UserNotificationsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9FA17E520000000000000012 /* UserNotificationsUI.framework */; };
 		9FA17E530000000000000011 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000012 /* WidgetSnapshot.swift */; };
+		9FA17E590000000000000005 /* AiringEpisodeNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E590000000000000004 /* AiringEpisodeNumber.swift */; };
 		9FA17E530000000000000023 /* FromYourShelfConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000024 /* FromYourShelfConfiguration.swift */; };
 		9FA17E530000000000000021 /* LibraryWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000022 /* LibraryWidgetSnapshot.swift */; };
 		9FA17E530000000000000025 /* WidgetInteractionIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA17E530000000000000026 /* WidgetInteractionIntents.swift */; };
@@ -111,6 +113,7 @@
 		9FA17E520000000000000002 /* AiringNotificationContent.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AiringNotificationContent.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9FA17E530000000000000002 /* AniShelfWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AniShelfWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9FA17E520000000000000004 /* AiringReminderCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AiringReminderCard.swift; path = MyAnimeList/Sources/Notifications/AiringReminderCard.swift; sourceTree = SOURCE_ROOT; };
+		9FA17E590000000000000004 /* AiringEpisodeNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AiringEpisodeNumber.swift; path = MyAnimeList/Sources/Models/Library/AiringEpisodeNumber.swift; sourceTree = SOURCE_ROOT; };
 		9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EpisodeProgressDisplay.swift; path = MyAnimeList/Sources/Models/Library/EpisodeProgressDisplay.swift; sourceTree = SOURCE_ROOT; };
 		9FA17E520000000000000012 /* UserNotificationsUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotificationsUI.framework; path = System/Library/Frameworks/UserNotificationsUI.framework; sourceTree = SDKROOT; };
 		9FA17E530000000000000012 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetSnapshot.swift; path = MyAnimeList/Sources/Widgets/WidgetSnapshot.swift; sourceTree = SOURCE_ROOT; };
@@ -418,6 +421,7 @@
 				9FA17E520000000000000009 /* AiringNotificationContent */,
 				9FA17E530000000000000009 /* AniShelfWidgets */,
 				9FA17E520000000000000004 /* AiringReminderCard.swift */,
+				9FA17E590000000000000004 /* AiringEpisodeNumber.swift */,
 				9FA17E520000000000000021 /* EpisodeProgressDisplay.swift */,
 				9F8D66312D055FEF00CF355D /* Products */,
 			);
@@ -757,6 +761,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9FA17E520000000000000003 /* AiringReminderCard.swift in Sources */,
+				9FA17E590000000000000003 /* AiringEpisodeNumber.swift in Sources */,
 				9FA17E520000000000000020 /* EpisodeProgressDisplay.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -766,6 +771,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9FA17E530000000000000011 /* WidgetSnapshot.swift in Sources */,
+				9FA17E590000000000000005 /* AiringEpisodeNumber.swift in Sources */,
 				9FA17E530000000000000023 /* FromYourShelfConfiguration.swift in Sources */,
 				9FA17E530000000000000021 /* LibraryWidgetSnapshot.swift in Sources */,
 				9FA17E530000000000000025 /* WidgetInteractionIntents.swift in Sources */,
