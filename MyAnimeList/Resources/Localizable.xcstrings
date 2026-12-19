@@ -4420,6 +4420,22 @@
         }
       }
     },
+    "Copied the title. Paste it in VidHub to search." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルをコピーしました。VidHubに貼り付けて検索してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制片名，在VidHub中粘贴搜索"
+          }
+        }
+      }
+    },
     "Copy API Key" : {
       "localizations" : {
         "ja" : {
@@ -17449,6 +17465,9 @@
         }
       }
     },
+    "VidHub" : {
+      "shouldTranslate" : false
+    },
     "View" : {
       "localizations" : {
         "ja" : {
@@ -17940,6 +17959,9 @@
           }
         }
       }
+    },
+    "YouTube" : {
+      "shouldTranslate" : false
     },
     "Your Apple Account needs attention. Open Settings to verify it, then try again." : {
       "localizations" : {
