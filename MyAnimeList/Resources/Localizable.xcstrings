@@ -10433,6 +10433,22 @@
         }
       }
     },
+    "Not available in mainland China" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国本土では現在利用できません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国大陆地区暂不支持"
+          }
+        }
+      }
+    },
     "Not available on this device" : {
       "localizations" : {
         "ja" : {

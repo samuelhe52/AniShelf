@@ -136,6 +136,10 @@ struct AIConfiguration {
 struct AIAvailability {
     enum UnavailableReason: Equatable {
         case apple(SystemLanguageModel.Availability.UnavailableReason)
+        /// The device, system, and language meet Apple's requirements, but the mainland
+        /// China rollout does not offer the on-device model here. The system reports this
+        /// as `deviceNotEligible`, the same answer an unsupported device gives.
+        case appleRegionUnavailable
         case requiresOS27
         case missingKey
     }
@@ -143,22 +147,33 @@ struct AIAvailability {
     let apple: SystemLanguageModel.Availability
     let supportsProviders: Bool
     let keyedProviders: Set<AIBackend>
+    /// True only when `deviceNotEligible` is explained by the mainland China rollout.
+    let appleRegionBlocked: Bool
 
     init(keys: AIProviderKeyStorage) {
-        apple = SystemLanguageModel.default.availability
+        let apple = SystemLanguageModel.default.availability
+        self.apple = apple
         if #available(iOS 27.0, macOS 27.0, *) { supportsProviders = true } else { supportsProviders = false }
         keyedProviders = Set(AIBackend.allCases.filter { $0.isProvider && keys.key(for: $0) != nil })
+        appleRegionBlocked = Self.appleRegionBlocks(apple)
     }
 
-    init(apple: SystemLanguageModel.Availability, supportsProviders: Bool, keyedProviders: Set<AIBackend>) {
+    init(
+        apple: SystemLanguageModel.Availability, supportsProviders: Bool, keyedProviders: Set<AIBackend>,
+        appleRegionBlocked: Bool = false
+    ) {
         self.apple = apple
         self.supportsProviders = supportsProviders
         self.keyedProviders = keyedProviders
+        self.appleRegionBlocked = appleRegionBlocked
     }
 
     func reason(for backend: AIBackend) -> UnavailableReason? {
         if backend == .apple {
-            if case .unavailable(let reason) = apple { return .apple(reason) }
+            if case .unavailable(let reason) = apple {
+                if reason == .deviceNotEligible, appleRegionBlocked { return .appleRegionUnavailable }
+                return .apple(reason)
+            }
             return nil
         }
         if !supportsProviders { return .requiresOS27 }
@@ -166,4 +181,48 @@ struct AIAvailability {
     }
 
     func isUsable(_ backend: AIBackend) -> Bool { reason(for: backend) == nil }
+}
+
+extension AIAvailability {
+    /// Whether a `deviceNotEligible` answer comes from the mainland China rollout rather than
+    /// unsupported hardware. The system reports both as `deviceNotEligible` and exposes neither
+    /// the sales region nor the Apple Account country, so this uses the closest public signals:
+    ///
+    /// - Region: the device's region is mainland China. A device set to another region keeps
+    ///   the generic "Not available on this device".
+    /// - Hardware: Apple silicon on the Mac; at least 8 GB of memory on an iPhone or iPad,
+    ///   Apple Intelligence's floor. An older device keeps the generic answer.
+    /// - Language: the current locale is one the model supports.
+    ///
+    /// Only `deviceNotEligible` is ever relabelled. Every other reason, and every device that
+    /// fails one of these checks, is returned unchanged.
+    ///
+    /// Confirmed on 2026-12-19 on a mainland China Mac (CH/A, Apple M4) running macOS 27.3
+    /// release (26C62): Apple Intelligence is on and works in System Settings, yet
+    /// `SystemLanguageModel.default.availability` still answers `deviceNotEligible`, and the
+    /// on-device foundation models are not opened to third-party apps there.
+    static func appleRegionBlocks(_ availability: SystemLanguageModel.Availability) -> Bool {
+        guard case .unavailable(.deviceNotEligible) = availability else { return false }
+        guard Locale.current.region?.identifier == "CN" else { return false }
+        guard SystemLanguageModel.default.supportsLocale(Locale.current) else { return false }
+        #if os(macOS)
+        return isAppleSilicon
+        #else
+        return ProcessInfo.processInfo.physicalMemory >= 8 * 1024 * 1024 * 1024
+        #endif
+    }
+
+    #if os(macOS)
+    private static var isAppleSilicon: Bool {
+        #if arch(arm64)
+        return true
+        #else
+        // Under Rosetta the x86_64 slice runs on Apple silicon, where `hw.optional.arm64`
+        // reads 0; the translation flag is what identifies the hardware.
+        var translated: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("sysctl.proc_translated", &translated, &size, nil, 0) == 0 && translated == 1
+        #endif
+    }
+    #endif
 }

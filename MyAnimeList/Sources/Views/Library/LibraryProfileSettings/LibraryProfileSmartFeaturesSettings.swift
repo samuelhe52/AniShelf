@@ -140,6 +140,7 @@ struct LibraryProfileSmartFeaturesSettings: View {
         case nil: isActive ? "In use" : "Ready"
         case .missingKey: "Add an API key below"
         case .requiresOS27: Self.requiresNewerSystem
+        case .appleRegionUnavailable: "Not available in mainland China"
         case .apple(.deviceNotEligible): "Not available on this device"
         case .apple(.appleIntelligenceNotEnabled): "Turn on Apple Intelligence in system settings"
         case .apple(.modelNotReady): "The model is still downloading"

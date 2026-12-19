@@ -209,7 +209,7 @@ final class AISettingsModel {
             let fresh = AIAvailability(keys: keys)
             availability = AIAvailability(
                 apple: fresh.apple, supportsProviders: supportsProvidersOverride ?? fresh.supportsProviders,
-                keyedProviders: fresh.keyedProviders
+                keyedProviders: fresh.keyedProviders, appleRegionBlocked: fresh.appleRegionBlocked
             )
         }
         activeBackend = configuration.resolvedBackend(availability: availability)

@@ -42,6 +42,33 @@ struct AIFoundationTests {
         #expect(AIConfiguration(defaults: defaults).model(for: .openRouter) == "custom-model")
     }
 
+    @Test func regionBlockedLabelReplacesOnlyDeviceNotEligible() {
+        let blocked = AIAvailability(
+            apple: .unavailable(.deviceNotEligible), supportsProviders: true, keyedProviders: [],
+            appleRegionBlocked: true)
+        #expect(blocked.reason(for: .apple) == .appleRegionUnavailable)
+        let unblocked = AIAvailability(
+            apple: .unavailable(.deviceNotEligible), supportsProviders: true, keyedProviders: [],
+            appleRegionBlocked: false)
+        #expect(unblocked.reason(for: .apple) == .apple(.deviceNotEligible))
+        let others: [SystemLanguageModel.Availability.UnavailableReason] = [
+            .appleIntelligenceNotEnabled, .modelNotReady,
+        ]
+        for reason in others {
+            let other = AIAvailability(
+                apple: .unavailable(reason), supportsProviders: true, keyedProviders: [],
+                appleRegionBlocked: true)
+            #expect(other.reason(for: .apple) == .apple(reason))
+        }
+        let oldOS = AIAvailability(
+            apple: .unavailable(.deviceNotEligible), supportsProviders: false, keyedProviders: [],
+            appleRegionBlocked: true)
+        #expect(oldOS.reason(for: .openAI) == .requiresOS27)
+        let available = AIAvailability(
+            apple: .available, supportsProviders: true, keyedProviders: [], appleRegionBlocked: true)
+        #expect(available.reason(for: .apple) == nil)
+    }
+
     @Test func keyStorageSeparatesProvidersAndPreservesKeyOnFailure() {
         let fake = AIKeychainFake()
         let keys = AIProviderKeyStorage(keychain: fake.client)
