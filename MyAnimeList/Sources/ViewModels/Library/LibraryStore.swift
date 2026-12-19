@@ -54,6 +54,9 @@ class LibraryStore {
     /// display caches read this to rebuild their row snapshots.
     private(set) var backgroundWriteRevision = 0
 
+    @ObservationIgnored private(set) var widgetDataRevision = 0
+    @ObservationIgnored private weak var widgetContainer: ModelContainer?
+
     // MARK: - State
 
     private(set) var library: [AnimeEntry]
@@ -65,13 +68,23 @@ class LibraryStore {
     /// Store-wide so a Refresh All started from any window, Settings, or the menu bar runs once.
     ///
     /// Only `LibraryProfileSettingsActions` should write this.
-    var isRefreshingAllMetadata = false
+    var isRefreshingAllMetadata = false {
+        didSet { repository.invalidateBroadcastRequests() }
+    }
+    var refreshingEntryID: PersistentIdentifier?
+    var isRefreshingMetadata: Bool { isRefreshingAllMetadata || refreshingEntryID != nil }
+    var lastEntryRefresh: EntryMetadataRefreshNotice?
+    var restoringParentIDs: Set<PersistentIdentifier> = []
     /// Seasons whose missing parent series this launch already tried to restore.
     ///
     /// Only `restoreMissingParentSeries(for:)` should write this.
     @ObservationIgnored var parentSeriesRestoreAttemptedIDs: Set<PersistentIdentifier> = []
-    @ObservationIgnored var infoFetcher: InfoFetcher
-    var language: Language = .resolvedAnimeInfoLanguage()
+    @ObservationIgnored var infoFetcher: InfoFetcher {
+        didSet { repository.invalidateBroadcastRequests() }
+    }
+    var language: Language = .resolvedAnimeInfoLanguage() {
+        didSet { if language != oldValue { repository.invalidateBroadcastRequests() } }
+    }
     /// Read at each fetch so a settings change applies to the next library write.
     var posterLanguage: PosterLanguagePreference { preferences.loadPosterLanguage() }
     private(set) var libraryCloudSyncStatus: LibraryCloudSyncStatus
@@ -149,8 +162,12 @@ class LibraryStore {
                 // A screen saver showing a category must empty when that category is deleted.
                 screenSaverPublisher?.libraryDidChange()
             #endif
+            widgetDataRevision &+= 1
+            LibraryWidgetPublisher.shared.libraryDidChange(self)
         }
     }
+
+    private(set) var tracksEpisodeProgress: Bool
 
     /// Whether the library already holds an entry, regardless of the active category or filters.
     func containsEntry(_ identity: LibraryEntryIdentity) -> Bool {
@@ -163,17 +180,19 @@ class LibraryStore {
 
     init(
         dataProvider: DataProvider,
+        dirtyQueueStore: LibraryEntrySyncDirtyQueueStore? = nil,
         preferences: LibraryPreferences = .init(),
         hasTMDbAPIKey: @escaping @MainActor () -> Bool = {
             guard let key = TMDbAPIKeyStorage().retrieveKey() else { return false }
             return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         },
+        airingReminderCoordinator: AiringReminderCoordinator? = nil,
         airingReminderPruningEnabled: Bool = false,
         allowsCloudSync: Bool = true
     ) {
         self.dataProvider = dataProvider
         self.allowsCloudSync = allowsCloudSync
-        let syncChangeRecorder = LibrarySyncChangeRecorder(dataProvider: dataProvider)
+        let syncChangeRecorder = LibrarySyncChangeRecorder(dataProvider: dataProvider, dirtyQueueStore: dirtyQueueStore)
         let repository = LibraryRepository(
             dataProvider: dataProvider,
             syncChangeRecorder: syncChangeRecorder
@@ -189,6 +208,7 @@ class LibraryStore {
         self.infoFetcher = .init()
         self.library = []
         self.libraryCloudSyncStatus = snapshot.cloudSyncStatus
+        self.tracksEpisodeProgress = snapshot.tracksEpisodeProgress
         self.airingReminderPruningEnabled = airingReminderPruningEnabled
         self.shouldResumeInterruptedCloudSyncBootstrap =
             snapshot.cloudSyncStatus.isEnabled && snapshot.cloudSyncStatus.bootstrapState == .running
@@ -197,7 +217,7 @@ class LibraryStore {
         setupUpdateLibrary()
         setupTMDbAPIConfigurationChangeMonitor()
         if !dataProvider.inMemory {
-            AiringReminderCoordinator.shared.cardProvider = { [weak repository] subscription in
+            airingReminderCoordinator?.cardProvider = { [weak repository] subscription in
                 guard let entry = repository?.existingEntry(identityRawID: subscription.entryIdentityRawID)
                 else { return nil }
                 let watched = EpisodeProgressDisplay.watchedEpisodeCount(
@@ -281,6 +301,11 @@ class LibraryStore {
         if libraryCloudSyncStatus != snapshot.cloudSyncStatus {
             libraryCloudSyncStatus = snapshot.cloudSyncStatus
         }
+        if tracksEpisodeProgress != snapshot.tracksEpisodeProgress {
+            tracksEpisodeProgress = snapshot.tracksEpisodeProgress
+            widgetDataRevision &+= 1
+            LibraryWidgetPublisher.shared.libraryDidChange(self)
+        }
         // Open windows keep their browse state; each applies new default filters itself.
     }
 
@@ -331,6 +356,13 @@ class LibraryStore {
         #if os(macOS)
             screenSaverPublisher?.libraryDidChange()
         #endif
+        // Restoring a backup replaces the container without a save. An empty sync also
+        // refreshes the library, but must leave the data revision alone.
+        if widgetContainer !== dataProvider.sharedModelContainer {
+            widgetContainer = dataProvider.sharedModelContainer
+            widgetDataRevision &+= 1
+        }
+        LibraryWidgetPublisher.shared.libraryDidChange(self)
     }
 
     func enableAiringReminderPruning() {
@@ -353,6 +385,11 @@ class LibraryStore {
             containerID != ObjectIdentifier(dataProvider.sharedModelContainer)
         {
             return
+        }
+        if changes.invalidatedAllIdentifiers || !changes.insertedIdentifiers.isEmpty
+            || !changes.updatedIdentifiers.isEmpty || !changes.deletedIdentifiers.isEmpty
+        {
+            widgetDataRevision &+= 1
         }
         let isBackgroundWrite =
             changes.contextID.map {
@@ -388,6 +425,7 @@ class LibraryStore {
                 #if os(macOS)
                     screenSaverPublisher?.libraryDidChange()
                 #endif
+                LibraryWidgetPublisher.shared.libraryDidChange(self)
             }
         } catch {
             libraryStoreLogger.error("Error refreshing library: \(error)")

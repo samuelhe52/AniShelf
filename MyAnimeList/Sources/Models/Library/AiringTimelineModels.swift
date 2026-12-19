@@ -21,7 +21,7 @@ enum AiringTimelinePolicy {
 
 // MARK: - Query
 
-struct AiringTimelineQuery: Equatable {
+struct AiringTimelineQuery: Equatable, Sendable {
     let candidates: Set<LibraryEntryIdentity>
     let language: Language
     let fetcherID: ObjectIdentifier
@@ -75,6 +75,39 @@ struct AiringTimelineQuery: Equatable {
             if lhsSeason != rhsSeason { return lhsSeason < rhsSeason }
             return lhs.rawID < rhs.rawID
         }
+    }
+}
+
+extension LibraryStore {
+    /// Watching and plan-to-watch entries by identity. Rows read their entry here: a lookup
+    /// through the repository is a SwiftData fetch, once per row on each update.
+    var airingTimelineEntries: [LibraryEntryIdentity: AnimeEntry] {
+        Dictionary(
+            library.lazy
+                .filter { $0.watchStatus == .watching || $0.watchStatus == .planToWatch }
+                .map { ($0.libraryIdentity, $0) },
+            uniquingKeysWith: { first, second in
+                AnimeEntryDuplicateResolver.preferredEntry(from: [first, second]) ?? first
+            }
+        )
+    }
+
+    func airingTimelineQuery(
+        entries: [LibraryEntryIdentity: AnimeEntry], now: Date = .now, timeZone: TimeZone = .current
+    ) -> AiringTimelineQuery {
+        AiringTimelineQuery(
+            candidates: Set(
+                entries.values.lazy
+                    .compactMap {
+                        AiringTimelineQuery.candidate(
+                            identity: $0.libraryIdentity, status: $0.watchStatus, seriesStatus: $0.detail?.status
+                        )
+                    }),
+            language: language,
+            fetcherID: ObjectIdentifier(infoFetcher),
+            now: now,
+            timeZone: timeZone
+        )
     }
 }
 
@@ -199,6 +232,17 @@ enum AiringTimelinePairing {
     }
 }
 
+extension TMDbNextEpisodeSchedule {
+    /// TMDb fills unnamed episodes with labels that only repeat the number.
+    var meaningfulName: String? {
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        guard let number = episodeNumber else { return name }
+        let compact = name.filter { !$0.isWhitespace }.lowercased()
+        let placeholders = ["episode\(number)", "第\(number)集", "第\(number)話", "第\(number)话", "\(number)"]
+        return placeholders.contains(compact) ? nil : name
+    }
+}
+
 // MARK: - Rows
 
 struct AiringTimelineRow: Identifiable, Equatable {
@@ -253,6 +297,18 @@ struct AiringTimelineRow: Identifiable, Equatable {
     let kind: Kind
     /// A TVMaze request for this show is in flight, so a time can still arrive.
     var isTimePending = false
+    var hasLaterSeason = false
+
+    /// The matched entry may belong to a different season. It can inform visibility only.
+    func airingNumber(for entry: AnimeEntry) -> AiringEpisodeNumber? {
+        guard let episode, let number = episode.episodeNumber else { return nil }
+        let showFirst =
+            episode.seasonNumber == 1
+            && (hasLaterSeason || entry.type.seasonNumber != nil
+                || (entry.detail?.seasonCount ?? 0) > 1
+                || entry.detail?.seasons.contains(where: { $0.seasonNumber > 1 }) == true)
+        return AiringEpisodeNumber(season: episode.seasonNumber, episode: number, showsFirstSeason: showFirst)
+    }
 
     var id: ID {
         ID(
@@ -274,6 +330,8 @@ struct AiringTimelineContent: Equatable {
     let days: [AiringTimelineDay]
     /// Every day from the first season start (at most `backDays` back) to the last known episode.
     let stripDays: [Date]
+    /// Cached rows can still appear while widget counts wait for fresh records for every show.
+    var hasCompleteSchedule = true
 
     static func empty(today: Date) -> Self {
         Self(today: today, days: [], stripDays: [])
@@ -302,8 +360,16 @@ enum AiringTimelineBuilder {
         pendingTVMaze: Set<Int> = []
     ) -> AiringTimelineContent {
         var rows: [AiringTimelineRow] = []
+        var hasCompleteSchedule = true
+        let today = query.calendarToday
         for (seriesID, entries) in query.entriesBySeries {
-            guard let record = records[seriesID] else { continue }
+            guard let record = records[seriesID] else {
+                hasCompleteSchedule = false
+                continue
+            }
+            if record.tmdbNeedsRefetch(now: now, today: today) {
+                hasCompleteSchedule = false
+            }
             rows += self.rows(for: record, entries: entries, query: query, now: now).map { row in
                 var row = row
                 row.isTimePending = pendingTVMaze.contains(seriesID) && row.kind.exactTime == nil
@@ -334,9 +400,13 @@ enum AiringTimelineBuilder {
         var day = first
         while day <= last {
             stripDays.append(day)
-            day = calendar.date(byAdding: .day, value: 1, to: day)!
+            // A day starting at 01:00 after a skipped midnight can still end at midnight.
+            guard let next = calendar.dateInterval(of: .day, for: day)?.end, next > day else { break }
+            day = next
         }
-        return AiringTimelineContent(today: query.today, days: days, stripDays: stripDays)
+        return AiringTimelineContent(
+            today: query.today, days: days, stripDays: stripDays, hasCompleteSchedule: hasCompleteSchedule
+        )
     }
 
     static func rows(
@@ -381,8 +451,14 @@ enum AiringTimelineBuilder {
         }
         var rows: [AiringTimelineRow] = []
         var seen: Set<AiringTimelineRow.ID> = []
+        let hasLaterSeason =
+            schedule.seasonAirDates.keys.contains { $0 > 1 }
+            || (airingSeason ?? 0) > 1 || record.episodes.contains { $0.seasonNumber > 1 }
         func append(_ row: AiringTimelineRow) {
-            if seen.insert(row.id).inserted { rows.append(row) }
+            guard seen.insert(row.id).inserted else { return }
+            var row = row
+            row.hasLaterSeason = hasLaterSeason
+            rows.append(row)
         }
 
         for episode in record.episodes {

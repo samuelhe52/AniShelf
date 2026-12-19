@@ -84,6 +84,9 @@ final class LibrarySyncCoordinator {
     private let namespaceProvider: @MainActor () async throws -> CloudLibrarySyncChangeTokenStore.Namespace?
     let hydrateMissingEntry: @MainActor (LibraryEntrySyncSnapshot, LibraryStore) async throws -> AnimeEntry
     let dateProvider: @MainActor @Sendable () -> Date
+    var publishWidgetsAfterSync: (LibraryStore) async -> Void = { store in
+        await LibraryWidgetPublisher.shared.publishAfterSync(store)
+    }
 
     private let syncGate = SyncGate()
     private var activeSyncRequestCount = 0

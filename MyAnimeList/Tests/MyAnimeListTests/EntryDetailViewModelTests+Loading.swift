@@ -14,60 +14,164 @@ import Testing
 @testable import MyAnimeList
 
 extension EntryDetailViewModelTests {
-    @Test(arguments: [false, true])
-    @MainActor func testLogoLookupOnlyWritesChangedDetailAndInvalidatesRowsWhenNeeded(changesRuntime: Bool)
-        async throws
-    {
+    @Test @MainActor func testFinishedMovieWithoutLogoSkipsRequestsAcrossSessions() async throws {
         let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
-        let scope = LibraryBrowseScope(store: store)
         let entry = AnimeEntry(
             name: "Movie", type: .movie, tmdbID: 804,
-            detail: AnimeEntryDetail(language: Language.english.rawValue, title: "Movie", runtimeMinutes: 90)
+            detail: .init(language: Language.english.rawValue, title: "Movie", status: "Released")
         )
         try store.repository.newEntry(entry)
-        try store.refreshLibrary()
-        _ = scope.displayItems
-        let computeCount = scope.displayComputeCount
-        var saveCount = 0
+        let original = entry.detail
+        let loader = FailingEntryDetailLoader()
+        for _ in 0..<2 {
+            let session = EntryDetailSession(
+                entry: entry, repository: store.repository,
+                broadcastEligibilityChecker: TMDbBroadcastEligibilityChecker { _ in
+                    Issue.record("A movie must not request a schedule")
+                    throw EntryDetailLoaderError()
+                },
+                detailInfoLoader: { type, id, language in
+                    try await loader.load(entryType: type, tmdbID: id, language: language)
+                }
+            )
+            await session.loadDetails(language: .english) {}
+            #expect(session.model.displayTitle == "Movie")
+            #expect(session.model.logoImage == nil)
+            #expect(session.model.loadError == nil)
+        }
+        #expect(await loader.requestCount == 0)
+        #expect(entry.detail === original)
+    }
+
+    @Test @MainActor func testLanguageSwitchUpdatesMovieAndLibraryWithoutTranslations() async throws {
+        let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
+        let entry = AnimeEntry(
+            name: "映画", nameTranslations: ["ja-JP": "映画"], overview: "あらすじ",
+            type: .movie, tmdbID: 550,
+            detail: .init(language: Language.japanese.rawValue, title: "映画", overview: "あらすじ")
+        )
+        try store.repository.newEntry(entry)
+        let scope = LibraryBrowseScope(store: store)
+        scope.filters = []
+        #expect(scope.displayItems.first?.snapshot.title == "映画")
+        let client = RecordingTMDbHTTPClient { request in
+            HTTPResponse(data: libraryMetadataRefreshFixtureData(for: request.url.path))
+        }
         let model = EntryDetailViewModel(
             repository: store.repository,
-            detailInfoLoader: { _, _, language in
-                AnimeEntryDetailDTO(
-                    language: language.rawValue, title: "Movie", runtimeMinutes: changesRuntime ? 95 : 90
-                )
-            },
-            detailPersistenceSaver: { saveCount += 1 }
+            infoFetcher: InfoFetcher(apiKey: "test-key", httpClient: client, configuration: .default)
         )
+        await model.load(for: entry, language: .japanese)
+        await model.load(for: entry, language: .english)
+        await model.load(for: entry, language: .english)
 
-        // Each visit creates a fresh detail model. A title with no logo must not rewrite
-        // identical metadata on every visit, but changed metadata still needs saving.
-        await model.load(for: entry, language: .english, includesTitleLogo: true)
-        _ = scope.displayItems
-
-        #expect(saveCount == (changesRuntime ? 1 : 0))
-        #expect(entry.detail?.runtimeMinutes == (changesRuntime ? 95 : 90))
-        #expect(scope.displayComputeCount == computeCount + (changesRuntime ? 1 : 0))
         #expect(model.loadError == nil)
+        #expect(model.displayTitle == "Fight Club")
+        #expect(scope.displayItems.first?.snapshot.title == "Fight Club")
+        #expect(entry.detail?.language == Language.english.rawValue)
+        #expect(entry.overview?.hasPrefix("A ticking-time-bomb") == true)
+        #expect(entry.overview == model.overviewText)
+        #expect(entry.nameTranslations == ["ja-JP": "映画"])
+        let requests = await client.requests
+        #expect(
+            requests.map(\.url.path).sorted() == [
+                "/3/configuration", "/3/movie/550", "/3/movie/550/credits", "/3/movie/550/images"
+            ])
+        #expect(requests.allSatisfy { $0.url.queryValue(named: "append_to_response") == nil })
+    }
+
+    @Test @MainActor func testDetailLoadKeepsKnownTranslationWhenProviderFallsBack() async throws {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let entry = AnimeEntry(
+            name: "作品", nameTranslations: ["ja-JP": "作品", "en-US": "Series"],
+            overview: "あらすじ", overviewTranslations: ["en-US": "Synopsis"],
+            type: .series, tmdbID: 42, originalLanguageCode: "ja"
+        )
+        try repository.newEntry(entry)
+        let model = EntryDetailViewModel(repository: repository) { _, _, language in
+            AnimeEntryDetailDTO(language: language.rawValue, title: "作品", overview: nil)
+        }
+
+        await model.load(for: entry, language: .english)
+
+        #expect(model.loadError == nil)
+        #expect(model.displayTitle == "Series")
+        #expect(model.overviewText == "Synopsis")
+        #expect(entry.name == "Series")
+        #expect(entry.overview == "Synopsis")
+        #expect(entry.nameTranslations == ["ja-JP": "作品", "en-US": "Series"])
+        #expect(entry.overviewTranslations == ["en-US": "Synopsis"])
+    }
+
+    @Test @MainActor func testLanguageSwitchUpdatesHiddenParentAndBothOpenSeasonTitles() async throws {
+        let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
+        let parent = AnimeEntry(name: "作品", type: .series, tmdbID: 42)
+        parent.setDisplayState(false)
+        let first = AnimeEntry(
+            name: "第一期", type: .season(seasonNumber: 1, parentSeriesID: 42), tmdbID: 101,
+            detail: .init(language: Language.japanese.rawValue, title: "作品", subtitle: "第一期")
+        )
+        let second = AnimeEntry(
+            name: "第二期", type: .season(seasonNumber: 2, parentSeriesID: 42), tmdbID: 102,
+            detail: .init(language: Language.japanese.rawValue, title: "作品", subtitle: "第二期")
+        )
+        first.parentSeriesEntry = parent
+        second.parentSeriesEntry = parent
+        store.repository.insert(first)
+        store.repository.insert(second)
+        try store.repository.newEntry(parent)
+        let siblingDetail = first.detail
+        let client = SeasonRefreshFixture.client()
+        let sibling = EntryDetailViewModel(repository: store.repository)
+        let model = EntryDetailViewModel(
+            repository: store.repository,
+            infoFetcher: InfoFetcher(apiKey: "test-key", httpClient: client, configuration: .default)
+        )
+        sibling.prepare(for: first, language: .japanese)
+        model.prepare(for: second, language: .japanese)
+        #expect(sibling.displayTitle == "作品")
+        await model.load(for: second, language: .english)
+        #expect(model.loadError == nil)
+        #expect(model.displayTitle == "Series")
+        #expect(model.subtitleText == "Second season")
+        #expect(second.name == "Second season")
+        #expect(parent.overview == "Series plot")
+        #expect(second.overview == "Season plot")
+        #expect(model.overviewText == "Season plot")
+        #expect(second.displayName == "Series")
+        #expect(!parent.onDisplay)
+        #expect(parent.detail == nil)
+        #expect(sibling.displayTitle == "Series")
+        #expect(sibling.subtitleText == "第一期")
+        #expect(first.detail === siblingDetail)
+        #expect(first.detail?.title == "作品")
+        let requests = await client.requests
+        #expect(
+            requests.map(\.url.path).sorted() == [
+                "/3/configuration", "/3/tv/42", "/3/tv/42/images", "/3/tv/42/season/2",
+                "/3/tv/42/season/2/aggregate_credits"
+            ])
+        #expect(requests.allSatisfy { $0.url.queryValue(named: "append_to_response") == nil })
     }
 
     @Test @MainActor func testSecondModelAppliesResponseAnotherModelAlreadySaved() async throws {
         let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
         let entry = AnimeEntry(
             name: "Movie", type: .movie, tmdbID: 805,
-            detail: AnimeEntryDetail(language: Language.english.rawValue, title: "Old", runtimeMinutes: 90)
+            detail: AnimeEntryDetail(language: Language.japanese.rawValue, title: "Old", runtimeMinutes: 90)
         )
         try store.repository.newEntry(entry)
         let loader: EntryDetailInfoLoader = { _, _, language in
             AnimeEntryDetailDTO(language: language.rawValue, title: "New", runtimeMinutes: 95)
         }
-        // Two inspectors show the same cached entry, then both look up its missing logo.
+        // Two inspectors show the same cached entry, then both change languages.
         let first = EntryDetailViewModel(repository: store.repository, detailInfoLoader: loader)
         let second = EntryDetailViewModel(repository: store.repository, detailInfoLoader: loader)
         first.prepare(for: entry, language: .english)
         second.prepare(for: entry, language: .english)
 
-        await first.load(for: entry, language: .english, includesTitleLogo: true)
-        await second.load(for: entry, language: .english, includesTitleLogo: true)
+        await first.load(for: entry, language: .english)
+        await second.load(for: entry, language: .english)
 
         #expect(entry.detail?.title == "New")
         #expect(first.displayTitle == "New")
@@ -106,35 +210,47 @@ extension EntryDetailViewModelTests {
         #expect(await httpClient.requests.isEmpty)
     }
 
-    @Test(arguments: ["/logo.png", nil] as [String?])
-    @MainActor func testTitleLogoHeaderFetchesMissingCachedLogoOnce(logoPath: String?) async {
+    @Test @MainActor func testSeasonHeaderFollowsSharedParentWithoutReplacingSiblingDetail() {
         let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
-        let loader = HeaderLogoEntryDetailLoader(logoPath: logoPath)
-        let viewModel = EntryDetailViewModel(
-            repository: repository,
-            detailInfoLoader: { _, _, language in
-                await loader.load(language: language)
-            },
-            detailPersistenceSaver: {}
+        let parent = AnimeEntry(name: "Original", type: .series, tmdbID: 42)
+        parent.setDisplayState(false)
+        let sibling = AnimeEntry(
+            name: "Season 2", type: .season(seasonNumber: 2, parentSeriesID: 42), tmdbID: 44,
+            detail: .init(language: Language.english.rawValue, title: "Saved title", subtitle: "Season 2")
         )
-        let entry = AnimeEntry(
-            name: "Series",
-            type: .series,
-            tmdbID: 38,
-            detail: AnimeEntryDetail(language: Language.english.rawValue, title: "Cached Detail")
+        sibling.parentSeriesEntry = parent
+        let model = EntryDetailViewModel(repository: repository)
+        model.prepare(for: sibling, language: .english)
+        #expect(model.displayTitle == "Original")
+
+        parent.name = "Refreshed"
+        #expect(model.displayTitle == "Refreshed")
+        #expect(model.subtitleText == "Season 2")
+        #expect(sibling.detail?.title == "Saved title")
+
+        sibling.parentSeriesEntry = nil
+        #expect(model.displayTitle == "Saved title")
+    }
+
+    @Test @MainActor func testManualRefreshClearsFailureAndSatisfiesDetailLoad() async {
+        let repository = LibraryRepository(dataProvider: DataProvider(inMemory: true))
+        let loader = FailingEntryDetailLoader()
+        let entry = AnimeEntry.template(id: 806)
+        let session = EntryDetailSession(
+            entry: entry, repository: repository,
+            detailInfoLoader: { type, id, language in
+                try await loader.load(entryType: type, tmdbID: id, language: language)
+            }
         )
+        await session.model.load(for: entry, language: .japanese)
+        #expect(session.model.loadError != nil)
 
-        await viewModel.load(for: entry, language: .english)
-        #expect(await loader.requestCount == 0)
-        #expect(viewModel.displayTitle == "Cached Detail")
+        entry.replaceDetail(from: .init(language: Language.english.rawValue, title: "Manual"))
+        session.applyManualRefresh(language: .english)
+        await session.model.load(for: entry, language: .english)
 
-        await viewModel.load(for: entry, language: .english, includesTitleLogo: true)
-        #expect(await loader.requestCount == 1)
-        #expect(viewModel.displayTitle == "Refreshed Detail")
-        #expect((viewModel.logoImage != nil) == (logoPath != nil))
-
-        await viewModel.load(for: entry, language: .english)
-        await viewModel.load(for: entry, language: .english, includesTitleLogo: true)
+        #expect(session.model.loadError == nil)
+        #expect(session.model.displayTitle == "Manual")
         #expect(await loader.requestCount == 1)
     }
 
@@ -161,13 +277,18 @@ extension EntryDetailViewModelTests {
         async throws
     {
         let dataProvider = DataProvider(inMemory: true)
-        let repository = LibraryRepository(dataProvider: dataProvider)
+        var saveAttemptCount = 0
+        let repository = LibraryRepository(dataProvider: dataProvider) { context in
+            saveAttemptCount += 1
+            if saveAttemptCount == 1 { throw EntryDetailPersistenceError() }
+            try context.save()
+        }
         let entry = AnimeEntry(
             name: "Series",
             type: .series,
             tmdbID: 40,
             detail: AnimeEntryDetail(
-                language: Language.english.rawValue,
+                language: Language.japanese.rawValue,
                 title: "Persisted Detail",
                 overview: "Persisted overview",
                 characters: [
@@ -211,27 +332,19 @@ extension EntryDetailViewModelTests {
         entry.notes = "Unsaved user note"
 
         let loader = RetryingPersistedEntryDetailLoader()
-        var saveAttemptCount = 0
         let viewModel = EntryDetailViewModel(
             repository: repository,
             detailInfoLoader: { entryType, tmdbID, language in
                 try await loader.load(entryType: entryType, tmdbID: tmdbID, language: language)
-            },
-            detailPersistenceSaver: {
-                saveAttemptCount += 1
-                if saveAttemptCount == 1 {
-                    throw EntryDetailPersistenceError()
-                }
-                try dataProvider.dataHandler.modelContext.save()
             }
         )
 
-        // The logo-less stored detail is what makes this load fetch.
-        await viewModel.load(for: entry, language: .english, includesTitleLogo: true)
+        await viewModel.load(for: entry, language: .english)
 
         #expect(await loader.requestCount == 1)
         #expect(saveAttemptCount == 1)
         #expect(viewModel.loadError == "The detail could not be saved.")
+        #expect(entry.name == "Series")
         #expect(viewModel.displayTitle == "Persisted Detail")
         #expect(entry.detail?.title == "Persisted Detail")
         #expect(entry.detail?.overview == "Persisted overview")
@@ -264,7 +377,7 @@ extension EntryDetailViewModelTests {
         #expect(persistedEntry.detail?.seasons.map(\.title) == ["Persisted Season"])
         #expect(persistedEntry.detail?.orderedEpisodes.map(\.title) == ["Persisted Episode"])
 
-        await viewModel.load(for: entry, language: .english, includesTitleLogo: true)
+        await viewModel.load(for: entry, language: .english)
 
         #expect(await loader.requestCount == 2)
         #expect(saveAttemptCount == 2)
@@ -272,6 +385,10 @@ extension EntryDetailViewModelTests {
         #expect(viewModel.displayTitle == "Retried Detail")
         #expect(entry.detail?.title == "Retried Detail")
         #expect(entry.detail?.overview == "Retried overview")
+        let afterRetry = ModelContext(dataProvider.sharedModelContainer)
+        let saved = try #require(afterRetry.model(for: entry.id) as? AnimeEntry)
+        #expect(saved.name == "Retried Detail")
+        #expect(saved.notes != "Unsaved user note")
         #expect(entry.detail?.orderedCharacters.map(\.characterName) == ["Retried Character"])
         #expect(entry.notes == "Unsaved user note")
         #expect(!viewModel.isLoading)
@@ -279,23 +396,20 @@ extension EntryDetailViewModelTests {
 
     @Test @MainActor func testEntryDetailRemovesNewDetailAfterSaveFailureAndRetries() async throws {
         let dataProvider = DataProvider(inMemory: true)
-        let repository = LibraryRepository(dataProvider: dataProvider)
+        var saveAttemptCount = 0
+        let repository = LibraryRepository(dataProvider: dataProvider) { context in
+            saveAttemptCount += 1
+            if saveAttemptCount == 1 { throw EntryDetailPersistenceError() }
+            try context.save()
+        }
         let entry = AnimeEntry(name: "Movie", type: .movie, tmdbID: 41)
         try dataProvider.dataHandler.newEntry(entry)
 
         let loader = RetryingPersistedEntryDetailLoader()
-        var saveAttemptCount = 0
         let viewModel = EntryDetailViewModel(
             repository: repository,
             detailInfoLoader: { entryType, tmdbID, language in
                 try await loader.load(entryType: entryType, tmdbID: tmdbID, language: language)
-            },
-            detailPersistenceSaver: {
-                saveAttemptCount += 1
-                if saveAttemptCount == 1 {
-                    throw EntryDetailPersistenceError()
-                }
-                try dataProvider.dataHandler.modelContext.save()
             }
         )
 
@@ -321,6 +435,10 @@ extension EntryDetailViewModelTests {
         #expect(viewModel.loadError == nil)
         #expect(viewModel.displayTitle == "Retried Detail")
         #expect(entry.detail?.title == "Retried Detail")
+        let afterRetry = ModelContext(dataProvider.sharedModelContainer)
+        let saved = try #require(afterRetry.model(for: entry.id) as? AnimeEntry)
+        #expect(saved.name == "Retried Detail")
+        #expect(saved.detail?.persistentModelID == entry.detail?.persistentModelID)
         #expect(!viewModel.isLoading)
     }
 

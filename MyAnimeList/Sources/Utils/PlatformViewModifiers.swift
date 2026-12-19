@@ -14,6 +14,23 @@ import SwiftUI
 #endif
 
 extension EnvironmentValues {
+    #if os(iOS)
+        var hasVerticalToolbar: Bool {
+            if #available(iOS 27.1, *) { return toolbarVerticalEdge != nil }
+            return false
+        }
+
+        /// Entry detail uses the compact landscape page on the Duo cover, too.
+        @MainActor var isCompactHeightPhone: Bool {
+            UIDevice.current.userInterfaceIdiom == .phone && verticalSizeClass == .compact
+        }
+
+        /// The gallery keeps its portrait layout beside a vertical toolbar.
+        @MainActor var isLandscapePhone: Bool {
+            isCompactHeightPhone && !hasVerticalToolbar
+        }
+    #endif
+
     var platformHorizontalSizeClass: PlatformHorizontalSizeClass? {
         #if os(macOS)
             .regular
@@ -51,7 +68,7 @@ extension View {
                 self
             }
         #else
-            ignoresSafeArea(edges: .top)
+            ignoresSafeArea(edges: showsHero ? .top : [])
         #endif
     }
 

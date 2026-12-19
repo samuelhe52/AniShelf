@@ -15,39 +15,60 @@ import SwiftUI
         @Environment(\.libraryEntryDetailActivation) private var detailActivation
         @Environment(LibraryEntryInteractionState.self) private var interaction
         @State private var imageLoaded = false
+        @State private var nearCenter = false
 
         let item: LibraryEntryDisplayItem
         let isCentered: Bool
         let layout: LibraryGalleryLayoutPolicy.Layout
-        let viewportWidth: CGFloat
-        let slotHeight: CGFloat
+        let scroll: LibraryGalleryLayoutPolicy.ScrollMetrics
+        let limitsArtwork: Bool
         let detailActions: LibraryEntryDetailActions
         let onToggleFavorite: (AnimeEntry) -> Void
         let onCenter: () -> Void
 
         private var entry: AnimeEntry { item.entry }
         private var snapshot: LibraryEntrySnapshot { item.snapshot }
-        /// One inset for every badge, sized for the small poster corner radius.
-        private let badgeInset: CGFloat = 10
-        private var posterShape: RoundedRectangle {
-            RoundedRectangle(cornerRadius: min(8, layout.cardSize.width * 0.035))
-        }
+        /// One inset for every badge, sized to clear the poster corner radius.
+        private let badgeInset: CGFloat = 12
+        private var posterShape: RoundedRectangle { RoundedRectangle(cornerRadius: layout.cornerRadius) }
+        private var menuShape: RoundedRectangle { RoundedRectangle(cornerRadius: scroll.cornerRadius) }
 
         var body: some View {
+            let layout = layout
+            if limitsArtwork {
+                // The phone's scroll view spans its long edge even in portrait. Keep the
+                // targets, but mount artwork only when a slot crosses the preload boundary.
+                Color.clear
+                    .frame(width: layout.slotWidth, height: scroll.slotHeight)
+                    .overlay {
+                        if isCentered || nearCenter {
+                            // Keep the projection and artwork together through rotation.
+                            artwork.geometryGroup()
+                        }
+                    }
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        abs(Self.distance(of: proxy, layout: layout)) < layout.artworkRadius
+                    } action: {
+                        nearCenter = $0
+                    }
+            } else {
+                artwork.frame(width: layout.slotWidth, height: scroll.slotHeight)
+            }
+        }
+
+        private var artwork: some View {
             let anchor = UnitPoint(x: 0.5, y: layout.cardSize.height / 2 / max(1, layout.renderedHeight))
             let layout = layout
-            let viewportWidth = viewportWidth
 
-            VStack(spacing: LibraryGalleryLayoutPolicy.Layout.reflectionGap) {
+            return VStack(spacing: scroll.reflectionGap) {
                 poster
                 reflection
             }
-            .frame(width: layout.cardSize.width, height: layout.renderedHeight)
-            // Render-only: scrolling updates no view state and runs no body. Hidden cards
-            // are parked outside the viewport (see `Layout.pose(at:)`), so the transformed
-            // posters are the only touch targets.
+            .frame(width: scroll.posterSize.width, height: scroll.renderedHeight)
+            // Continuous motion stays render-only. Park hidden cards outside the viewport
+            // so the transformed posters are the only touch targets.
             .visualEffect { content, proxy in
-                let pose = layout.pose(at: Self.distance(of: proxy, layout: layout, viewportWidth: viewportWidth))
+                let pose = layout.pose(at: Self.distance(of: proxy, layout: layout))
                 return
                     content
                     .rotation3DEffect(
@@ -58,8 +79,7 @@ import SwiftUI
                     .offset(x: pose.offset)
                     .opacity(pose.opacity)
             }
-            .offset(y: layout.posterOffset(in: slotHeight))
-            .frame(width: layout.slotWidth, height: slotHeight)
+            .offset(y: scroll.posterOffset)
         }
 
         private var poster: some View {
@@ -74,19 +94,29 @@ import SwiftUI
                         .accessibilityAction { activate() }
                 }
                 .overlay {
-                    if layout.showsPosterBadges {
+                    // Keep the centered overlay mounted across the size threshold so it
+                    // fades while its corners continue to follow the resizing poster.
+                    if isCentered || layout.showsPosterBadges {
+                        let interactive = isCentered && layout.showsPosterBadges
                         let layout = layout
-                        let viewportWidth = viewportWidth
                         decorations
-                            .allowsHitTesting(isCentered)
-                            .accessibilityHidden(!isCentered)
+                            .allowsHitTesting(interactive)
+                            .accessibilityHidden(!interactive)
+                            .animation(.easeInOut(duration: 0.2)) { badges in
+                                badges.opacity(layout.showsPosterBadges ? 1 : 0)
+                            }
                             .visualEffect { content, proxy in
-                                let distance = Self.distance(of: proxy, layout: layout, viewportWidth: viewportWidth)
+                                let distance = Self.distance(of: proxy, layout: layout)
                                 return content.opacity(max(0, 1 - abs(distance) * 2))
                             }
                     }
                 }
-                .contentShape(.contextMenuPreview, posterShape)
+                // The menu lifts the poster out of its ancestors during highlight and
+                // dismissal. Include the paging correction in both the source and its
+                // bounds. The separate preview is already in screen coordinates.
+                .scaleEffect(scroll.posterScale)
+                .frame(width: scroll.posterSize.width, height: scroll.posterSize.height)
+                .contentShape(.contextMenuPreview, menuShape)
                 .contextMenu {
                     if isCentered { contextMenu }
                 } preview: {
@@ -100,13 +130,14 @@ import SwiftUI
 
         private var reflection: some View {
             Color.clear
-                .frame(height: layout.reflectionHeight)
+                .frame(height: scroll.reflectionHeight)
                 .overlay(alignment: .top) {
                     // The main image has populated the Kingfisher memory cache before
                     // the reflection appears, so both copies share the decoded bitmap.
                     if imageLoaded {
                         posterImage(loaded: .constant(true))
-                            .scaleEffect(x: 1, y: -1)
+                            .scaleEffect(x: scroll.posterScale, y: -scroll.posterScale)
+                            .frame(width: scroll.posterSize.width, height: scroll.posterSize.height)
                     }
                 }
                 .clipped()
@@ -155,14 +186,14 @@ import SwiftUI
             }
         }
 
-        /// The signed distance of the slot from the viewport center, in slots. Effects read
-        /// layout geometry, so the transforms applied to this card do not feed back into it.
+        /// The signed distance of the slot from the viewport center, in slots.
+        ///
+        /// Effects read layout geometry, so the transforms applied to this card do not feed back into it.
         nonisolated private static func distance(
             of geometry: GeometryProxy,
-            layout: LibraryGalleryLayoutPolicy.Layout,
-            viewportWidth: CGFloat
+            layout: LibraryGalleryLayoutPolicy.Layout
         ) -> CGFloat {
-            (geometry.frame(in: .named(LibraryGalleryLayoutPolicy.viewportSpace)).midX - viewportWidth / 2)
+            (geometry.frame(in: .named(LibraryGalleryLayoutPolicy.viewportSpace)).midX - layout.viewportWidth / 2)
                 / layout.slotWidth
         }
 
@@ -211,9 +242,10 @@ import SwiftUI
                     shadowRadius: 4,
                     shadowYOffset: 1
                 )
-                // No padding: the 34-point tap frame sits in the corner, which puts the heart's
-                // center 17 points in, level with the status dot's (inset + 14 / 2).
-                .frame(width: 34, height: 34)
+                // Padding inside the label places the heart like the other badges and
+                // makes the inset around it part of the tap target.
+                .padding(badgeInset)
+                .contentShape(.rect)
             }
         }
     }

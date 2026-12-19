@@ -16,28 +16,28 @@ import Testing
 extension LibrarySyncCoordinatorTests {
     @Test @MainActor func sharedScheduledFailureCountsAsOneRetryAttempt() async throws {
         let gate = SyncGate()
-        var syncStarted = false
-        var resumeSync: CheckedContinuation<Void, Never>?
+        let sync = SyncTestSuspension<Void>()
         let scheduler = LibrarySyncScheduler(
             localDebounceInterval: 0,
             failureRetryIntervals: [1],
             hasPendingLocalWork: { true },
             syncOutcome: { _ in
                 gate.begin(kind: .ordinary, ownerHandlesResult: true)
-                syncStarted = true
-                await withCheckedContinuation { resumeSync = $0 }
+                await sync.pause("the scheduled sync")
                 gate.finish(.retryableFailure)
                 return .init(.retryableFailure)
             }
         )
 
         scheduler.schedulePendingLocalSync()
-        while !syncStarted { await Task.yield() }
+        try await waitForSyncTestCondition("the scheduled sync to pause") { sync.isWaiting }
         let foreground = Task { await gate.waitForRunningPass() }
-        while !gate.consumeRerunRequest() { await Task.yield() }
-        resumeSync?.resume()
+        try await waitForSyncTestCondition("a queued sync request") { gate.consumeRerunRequest() }
+        sync.resume()
         let shared = try #require(await foreground.value)
-        while scheduler.retryState.failureRetryAttempt == 0 { await Task.yield() }
+        try await waitForSyncTestCondition("the scheduler to count a retry") {
+            scheduler.retryState.failureRetryAttempt > 0
+        }
         #expect(shared.wasCoalesced)
         #expect(!shared.shouldHandleResult)
         if shared.shouldHandleResult {
@@ -49,31 +49,35 @@ extension LibrarySyncCoordinatorTests {
 
     @Test @MainActor func replacedScheduledPassKeepsSharedFailureRetrying() async throws {
         let gate = SyncGate()
-        var resumeOwner: CheckedContinuation<Void, Never>?
+        let owner = SyncTestSuspension<Void>()
+        var ownerStarted = false
         var replacementWaiting = false
         let scheduler = LibrarySyncScheduler(
             localDebounceInterval: 0,
             failureRetryIntervals: [5],
             hasPendingLocalWork: { true },
             syncOutcome: { _ in
-                guard resumeOwner == nil else {
+                guard !ownerStarted else {
                     replacementWaiting = true
                     return await gate.waitForRunningPass() ?? .init(.skipped(.disabled))
                 }
+                ownerStarted = true
                 gate.begin(kind: .ordinary, ownerHandlesResult: true)
-                await withCheckedContinuation { resumeOwner = $0 }
+                await owner.pause("the original sync owner")
                 gate.finish(.retryableFailure)
                 return .init(.retryableFailure)
             }
         )
 
         scheduler.schedulePendingLocalSync()
-        while resumeOwner == nil { await Task.yield() }
+        try await waitForSyncTestCondition("the original sync owner to pause") { owner.isWaiting }
         // A local edit replaces the running pass, and the replacement waits on it.
         scheduler.schedulePendingLocalSync()
-        while !replacementWaiting { await Task.yield() }
-        resumeOwner?.resume()
-        for _ in 0..<100 { await Task.yield() }
+        try await waitForSyncTestCondition("the replacement sync to start waiting") { replacementWaiting }
+        owner.resume()
+        try await waitForSyncTestCondition("the replacement sync to count a retry") {
+            scheduler.retryState.failureRetryAttempt > 0
+        }
 
         #expect(scheduler.retryState.failureRetryAttempt == 1)
         #expect(scheduler.retryState.nextRetryAllowedAt != nil)
@@ -84,9 +88,9 @@ extension LibrarySyncCoordinatorTests {
         let gate = SyncGate()
         gate.begin(kind: .bootstrap, ownerHandlesResult: false)
         let first = Task { await gate.waitForRunningPass() }
-        while !gate.consumeRerunRequest() { await Task.yield() }
+        try await waitForSyncTestCondition("a queued sync request") { gate.consumeRerunRequest() }
         let second = Task { await gate.waitForRunningPass() }
-        while !gate.consumeRerunRequest() { await Task.yield() }
+        try await waitForSyncTestCondition("a queued sync request") { gate.consumeRerunRequest() }
 
         gate.finish(.retryableFailure)
         let firstOutcome = try #require(await first.value)
@@ -338,18 +342,14 @@ extension LibrarySyncCoordinatorTests {
 
     @Test @MainActor func localSyncSchedulerAwaitableFlushWaitsForSyncCompletion() async throws {
         var hasPendingLocalWork = true
-        var syncStarted = false
-        var syncContinuation: CheckedContinuation<Void, Never>?
+        let sync = SyncTestSuspension<Void>()
         let scheduler = LibrarySyncScheduler(
             localDebounceInterval: 0,
             hasPendingLocalWork: {
                 hasPendingLocalWork
             },
             sync: { _ in
-                syncStarted = true
-                await withCheckedContinuation { continuation in
-                    syncContinuation = continuation
-                }
+                await sync.pause("the sync started by the flush")
                 hasPendingLocalWork = false
                 return .success
             }
@@ -358,13 +358,11 @@ extension LibrarySyncCoordinatorTests {
         let flushTask = Task {
             await scheduler.flushPendingLocalSyncAndWait()
         }
-        while !syncStarted {
-            await Task.yield()
-        }
+        try await waitForSyncTestCondition("the sync started by the flush to pause") { sync.isWaiting }
 
         #expect(!flushTask.isCancelled)
 
-        syncContinuation?.resume()
+        sync.resume()
         let outcome = await flushTask.value
 
         #expect(outcome == .completed(.success))
@@ -385,11 +383,9 @@ extension LibrarySyncCoordinatorTests {
         )
 
         scheduler.schedulePendingLocalSync()
-        while syncCount == 0 {
-            await Task.yield()
-        }
-        while scheduler.retryState.nextRetryAllowedAt == nil {
-            await Task.yield()
+        try await waitForSyncTestCondition("the scheduled sync to start") { syncCount > 0 }
+        try await waitForSyncTestCondition("the scheduler retry delay") {
+            scheduler.retryState.nextRetryAllowedAt != nil
         }
 
         let outcome = await scheduler.flushPendingLocalSyncAndWait()
@@ -420,9 +416,7 @@ extension LibrarySyncCoordinatorTests {
         let flushTask = Task {
             await scheduler.flushPendingLocalSyncAndWait()
         }
-        while !syncStarted {
-            await Task.yield()
-        }
+        try await waitForSyncTestCondition("the flush to start syncing") { syncStarted }
 
         flushTask.cancel()
         let outcome = await flushTask.value
@@ -434,8 +428,7 @@ extension LibrarySyncCoordinatorTests {
 
     @Test @MainActor func localSyncSchedulerResetCancelsInFlightSyncHandling() async throws {
         var syncCount = 0
-        var syncStarted = false
-        var syncContinuation: CheckedContinuation<Void, Never>?
+        let sync = SyncTestSuspension<Void>()
         var retryStates: [LibraryCloudSyncRetryState] = []
         let scheduler = LibrarySyncScheduler(
             localDebounceInterval: 0,
@@ -445,10 +438,7 @@ extension LibrarySyncCoordinatorTests {
             },
             sync: { _ in
                 syncCount += 1
-                syncStarted = true
-                await withCheckedContinuation { continuation in
-                    syncContinuation = continuation
-                }
+                await sync.pause("the in-flight sync")
                 return .retryableFailure
             },
             retryStateDidChange: { retryStates.append($0) }
@@ -457,12 +447,10 @@ extension LibrarySyncCoordinatorTests {
         let flushTask = Task {
             await scheduler.flushPendingLocalSyncAndWait()
         }
-        while !syncStarted {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the in-flight sync to pause") { sync.isWaiting }
 
         scheduler.resetRetryBackoff()
-        syncContinuation?.resume()
+        sync.resume()
         let outcome = await flushTask.value
 
         #expect(outcome == .cancelled)

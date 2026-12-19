@@ -43,6 +43,25 @@ struct LibraryEntryInteractionStateTests {
             #expect(state.presentedDetailEntryID == nil)
         }
 
+        @Test @MainActor func widgetRouteClearsTheWorkflowAndUnderlyingDetails() throws {
+            let state = LibraryEntryInteractionState()
+            let entry = AnimeEntry.template(id: 42)
+            state.openDetails(for: entry)
+            state.actions.presentWorkflow(.sharing(entry.libraryIdentity))
+            guard case .workflow(let oldPresentation) = try #require(state.activeSheetRoute) else {
+                Issue.record("Expected a workflow on top of the detail presentation.")
+                return
+            }
+
+            state.dismissPresentationsForWidgetRoute()
+            #expect(state.activeSheetRoute == nil)
+            #expect(state.detailPresentation == nil)
+
+            state.actions.presentWorkflow(.sharing(entry.libraryIdentity))
+            state.sheetRouteDidDismiss(.workflow(oldPresentation))
+            #expect(state.activeSheetRoute != nil)
+        }
+
         // Selection must never invalidate the store's display cache; see docs-ai 023.
         @Test @MainActor func selectionTogglesReuseTheCachedDisplayList() throws {
             let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
@@ -96,6 +115,60 @@ struct LibraryEntryInteractionStateTests {
             )
         }
 
+        @Test @MainActor func expansionBelongsOnlyToTheCurrentInspectorEntry() throws {
+            let state = LibraryEntryInteractionState(initialDetailHost: .inspector)
+            let entry = AnimeEntry.template(id: 42)
+            state.openDetails(for: entry)
+            let inspector = try #require(state.inspectorPresentation)
+            state.expandDetail(inspector.detailPresentationID)
+            #expect(state.expandedPresentationID == inspector.detailPresentationID)
+            state.collapseDetail()
+            #expect(state.expandedPresentationID == nil)
+            #expect(state.inspectorPresentation == inspector)
+
+            state.expandDetail(inspector.detailPresentationID)
+            state.presentTimelineEpisode(Self.firstRow)
+            #expect(state.expandedPresentationID == nil)
+            let episode = try #require(state.detailPresentation)
+            state.expandDetail(episode.id)
+            #expect(state.expandedPresentationID == nil)
+            state.pushTimelineEntry(entry)
+            state.expandDetail(episode.id)
+            #expect(state.expandedPresentationID == nil)
+
+            state.openDetails(for: entry)
+            state.expandDetail(inspector.detailPresentationID)
+            #expect(state.expandedPresentationID == nil)
+            let current = try #require(state.detailPresentation)
+            state.expandDetail(current.id)
+            state.dismissDetails()
+            #expect(state.expandedPresentationID == nil)
+        }
+
+        @Test @MainActor func compactMigrationWaitsForExpandedCoverAndDoesNotReexpand() throws {
+            let state = LibraryEntryInteractionState(initialDetailHost: .inspector)
+            state.openDetails(for: AnimeEntry.template(id: 42))
+            let inspector = try #require(state.inspectorPresentation)
+            state.detailHostDidAppear(inspector)
+            state.expandDetail(inspector.detailPresentationID)
+            state.expandedCoverDidAppear()
+            // A library search behind the cover must not send the expanded entry dormant.
+            state.requestDetailHost(.sheet, migrationBlocked: true, rootPresentationActive: true)
+            #expect(state.expandedPresentationID == inspector.detailPresentationID)
+            state.reconcileDetailHostIfPossible(migrationBlocked: false)
+            #expect(state.expandedPresentationID == nil)
+            #expect(state.inspectorPresentation == inspector)
+            state.expandedCoverDidDismiss(migrationBlocked: false)
+            #expect(state.retiringDetailHostPresentationID == inspector.id)
+            state.detailHostDidDisappear(inspector, migrationBlocked: false)
+            #expect(state.detailSheetPresentation?.detailPresentationID == inspector.detailPresentationID)
+            state.expandDetail(inspector.detailPresentationID)
+            #expect(state.expandedPresentationID == nil)
+            state.requestDetailHost(.inspector, migrationBlocked: false)
+            #expect(state.inspectorPresentation?.entryIdentity == inspector.entryIdentity)
+            #expect(state.expandedPresentationID == nil)
+        }
+
         @Test func detailHostPolicyUsesOnlyHorizontalSizeClass() {
             let regularPolicy = LibraryEntryDetailHostPolicy(horizontalSizeClass: .regular)
             let compactPolicy = LibraryEntryDetailHostPolicy(horizontalSizeClass: .compact)
@@ -103,6 +176,9 @@ struct LibraryEntryInteractionStateTests {
 
             #expect(regularPolicy.host == .inspector)
             #expect(regularPolicy.activation == .singleTap)
+            #expect(regularPolicy.allowsExpansion)
+            let phone = LibraryEntryDetailHostPolicy(horizontalSizeClass: .regular, isCompactHeightPhone: true)
+            #expect(!phone.allowsExpansion)
             #expect(compactPolicy.host == .sheet)
             #expect(compactPolicy.activation == .userPreference)
             #expect(unspecifiedPolicy.host == .sheet)
@@ -117,6 +193,33 @@ struct LibraryEntryInteractionStateTests {
 
             #expect(compactPolicy.host == .inspector)
             #expect(compactPolicy.activation == .userPreference)
+            #expect(!compactPolicy.allowsExpansion)
+        }
+
+        @Test @MainActor func foldingCollapsesExpansionWithoutRetiringTheNativeInspector() throws {
+            let state = LibraryEntryInteractionState(initialDetailHost: .inspector)
+            state.openDetails(for: AnimeEntry.template(id: 42))
+            let inspector = try #require(state.inspectorPresentation)
+            state.detailHostDidAppear(inspector)
+            state.expandDetail(inspector.detailPresentationID)
+            state.expandedCoverDidAppear()
+
+            // The host is unchanged even when a prompt delays the collapse.
+            state.requestDetailHost(.inspector, allowsExpansion: false, migrationBlocked: true)
+            #expect(state.expandedPresentationID == inspector.detailPresentationID)
+            state.reconcileDetailHostIfPossible(migrationBlocked: false)
+            #expect(state.expandedPresentationID == nil)
+            state.expandedCoverDidDismiss(migrationBlocked: false)
+            state.expandDetail(inspector.detailPresentationID)
+            #expect(state.expandedPresentationID == nil)
+            #expect(state.inspectorPresentation == inspector)
+            #expect(state.retiringDetailHostPresentationID == nil)
+
+            state.requestDetailHost(.inspector, migrationBlocked: false)
+            #expect(state.inspectorPresentation == inspector)
+            #expect(state.expandedPresentationID == nil)
+            state.expandDetail(inspector.detailPresentationID)
+            #expect(state.expandedPresentationID == inspector.detailPresentationID)
         }
 
         @Test(arguments: [LibraryEntryDetailHost.inspector, .sheet])
@@ -335,7 +438,8 @@ struct LibraryEntryInteractionStateTests {
             state.pushTimelineEntry(entry)
 
             state.retargetTimelineEpisode(to: Self.secondRow)
-            #expect(state.detailPresentation?.item == .timelineEpisode(Self.secondRow, pushedEntry: entry.libraryIdentity))
+            #expect(
+                state.detailPresentation?.item == .timelineEpisode(Self.secondRow, pushedEntry: entry.libraryIdentity))
             #expect(state.inspectorPresentation?.item == state.detailPresentation?.item)
 
             // Editing the pushed entry can take its row off the timeline.

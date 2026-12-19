@@ -123,29 +123,39 @@ struct TVMazeResolver: Sendable {
             return .ineligible
         }
 
-        if let mappedShowID = try await loadMappedShowID(tmdbSeriesID),
-            let show = try await fetchShow(mappedShowID)
+        guard let match = try await resolveShow(seriesID: tmdbSeriesID, externalIDs: externalIDs, fetch: fetchShow)
+        else { return .requiresUserAssistance }
+        if savesMatch && !match.wasMapped {
+            try await persistMappedShowID(match.show.id, forTMDbSeriesID: tmdbSeriesID)
+        }
+        return .resolved(match.show)
+    }
+
+    /// Finds a show using the caller's endpoint so it can fetch the episode data it needs in one call.
+    func resolveShow<Show>(
+        seriesID: Int, externalIDs: TMDbSeriesExternalIDs, fetch: (Int) async throws -> Show?
+    ) async throws -> (show: Show, wasMapped: Bool)? {
+        if let mappedShowID = try await loadMappedShowID(seriesID),
+            let show = try await fetch(mappedShowID)
         {
-            return .resolved(show)
+            return (show, true)
         }
 
         if let tvdbID = externalIDs.tvdbID,
             let showID = try await lookupTVDBShowID(tvdbID),
-            let show = try await fetchShow(showID)
+            let show = try await fetch(showID)
         {
-            if savesMatch { try await persistMappedShowID(show.id, forTMDbSeriesID: tmdbSeriesID) }
-            return .resolved(show)
+            return (show, false)
         }
 
         if let imdbID = externalIDs.imdbID,
             let showID = try await lookupIMDbShowID(imdbID),
-            let show = try await fetchShow(showID)
+            let show = try await fetch(showID)
         {
-            if savesMatch { try await persistMappedShowID(show.id, forTMDbSeriesID: tmdbSeriesID) }
-            return .resolved(show)
+            return (show, false)
         }
 
-        return .requiresUserAssistance
+        return nil
     }
 
     // MARK: - User-Initiated Title Fallback

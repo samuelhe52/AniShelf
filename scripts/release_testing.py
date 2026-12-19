@@ -1,4 +1,4 @@
-"""Archive and export a local test build using fastlane's team API key JSON."""
+"""Archive with the team API key and export Mac builds with local Developer ID assets."""
 
 import argparse
 import json
@@ -48,19 +48,20 @@ def main():
             "-authenticationKeyIssuerID", issuer_id,
         ]
         archive = ["-archivePath", args.archive_path]
-        try:
-            subprocess.run([
-                "xcodebuild", "-quiet", "-project", args.project, "-scheme", args.scheme,
-                "-configuration", args.configuration, "-destination", f"generic/platform={args.platform}",
-                *archive, *auth, "archive",
-            ], check=True)
-            subprocess.run([
-                "xcodebuild", "-exportArchive", *archive, "-exportOptionsPlist", args.export_options,
-                "-exportPath", output / "export", *auth,
-            ], check=True)
-        except subprocess.CalledProcessError as error:
-            return error.returncode
-    return 0
+        result = subprocess.run([
+            "xcodebuild", "-quiet", "-project", args.project, "-scheme", args.scheme,
+            "-configuration", args.configuration, "-destination", f"generic/platform={args.platform}",
+            *archive, *auth, "archive",
+        ])
+        if result.returncode:
+            return result.returncode
+
+        # Developer ID profile repair queries cloud signing, which the team key cannot access.
+        export_auth = auth if args.platform == "iOS" else []
+        return subprocess.run([
+            "xcodebuild", "-exportArchive", *archive, "-exportOptionsPlist", args.export_options,
+            "-exportPath", output / "export", *export_auth,
+        ]).returncode
 
 
 if __name__ == "__main__":

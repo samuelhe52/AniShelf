@@ -22,8 +22,9 @@ fileprivate final class TestTMDbAPIKeyAvailability {
 @MainActor
 fileprivate final class SuspendedFirstNamespaceResolution {
     let namespace: CloudLibrarySyncChangeTokenStore.Namespace
-    private var continuation: CheckedContinuation<Void, Never>?
-    private(set) var isSuspended = false
+    private let suspension = SyncTestSuspension<Void>()
+    var isSuspended: Bool { suspension.isWaiting }
+    private(set) var didResumeFirstResolution = false
     private var resolutionCount = 0
 
     init(namespace: CloudLibrarySyncChangeTokenStore.Namespace) {
@@ -33,18 +34,14 @@ fileprivate final class SuspendedFirstNamespaceResolution {
     func resolve() async -> CloudLibrarySyncChangeTokenStore.Namespace {
         resolutionCount += 1
         if resolutionCount == 1 {
-            isSuspended = true
-            await withCheckedContinuation { continuation in
-                self.continuation = continuation
-            }
-            isSuspended = false
+            await suspension.pause("the first namespace resolution")
+            didResumeFirstResolution = true
         }
         return namespace
     }
 
     func resume() {
-        continuation?.resume()
-        continuation = nil
+        suspension.resume()
     }
 }
 
@@ -479,20 +476,16 @@ extension LibrarySyncCoordinatorTests {
         let firstSync = Task {
             await store.performLibrarySyncResult(trigger: .foreground)
         }
-        while !namespaceResolution.isSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("namespace resolution to pause") { namespaceResolution.isSuspended }
 
         let secondSync = Task {
             await store.performLibrarySyncResult(trigger: .cloudNotification)
         }
-        while !database.isFetchSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
 
         namespaceResolution.resume()
-        while namespaceResolution.isSuspended {
-            await Task.yield()
+        try await waitForSyncTestCondition("namespace resolution to resume") {
+            namespaceResolution.didResumeFirstResolution
         }
         await Task.yield()
         database.resumeSuspendedFetch()
@@ -521,9 +514,7 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await store.performLibrarySyncResult(trigger: .foreground)
         }
-        while !namespaceResolution.isSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("namespace resolution to pause") { namespaceResolution.isSuspended }
 
         #expect(store.libraryCloudSyncStatus.currentPhase == nil)
         #expect(store.needsBackgroundLibrarySyncProtection)
@@ -572,9 +563,7 @@ extension LibrarySyncCoordinatorTests {
         )
 
         let rebuildTask = Task { await store.rebuildLibraryCloudSync() }
-        while !database.isFetchSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
 
         #expect(tokenStore.token(for: CloudLibrarySyncClient.recordZoneID, namespace: namespace) == nil)
         #expect(store.libraryCloudSyncStatus.lastCompletedScope == nil)
@@ -613,18 +602,14 @@ extension LibrarySyncCoordinatorTests {
         let ordinarySyncTask = Task {
             await store.performLibrarySyncResult(trigger: .foreground)
         }
-        while !database.isFetchSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
 
         var rebuildStarted = false
         let rebuildTask = Task {
             rebuildStarted = true
             return await store.rebuildLibraryCloudSync()
         }
-        while !rebuildStarted {
-            await Task.yield()
-        }
+        try await waitForSyncTestCondition("the rebuild task to start") { rebuildStarted }
 
         #expect(tokenStore.token(for: CloudLibrarySyncClient.recordZoneID, namespace: namespace) != nil)
         #expect(database.fetchedChangeTokens.count == 1)
@@ -671,9 +656,7 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await store.performLibrarySyncResult(trigger: .foreground)
         }
-        while !database.isFetchSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
 
         store.disableLibraryCloudSync()
         database.resumeSuspendedFetch()
@@ -700,9 +683,7 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await store.performLibrarySyncResult(trigger: .foreground)
         }
-        while !database.isFetchSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
 
         #expect(store.libraryCloudSyncStatus.currentPhase == .syncing)
         store.cancelLibrarySyncForBackgroundExpiration()

@@ -67,8 +67,8 @@ Key files:
 - **`rebuildPendingRequests` reworked** to use `replaceRequests`, because the new
   `await` on the card provider lets subscriptions change mid-rebuild.
 - **`hasCard` payload key** added so an empty snapshot still renders the card.
-- **Card layout** was reworked twice after Samuel's reviews. Final shape: the text
-  column is exactly as tall as the 84×126 pt poster (scaled with Dynamic Type, capped
+- **Card layout** was reworked twice after Samuel's reviews. Final shape at the time: the text
+  column exactly as tall as the 84×126 pt poster (scaled with Dynamic Type, capped
   at `xxLarge`); title (15 pt semibold, two lines) and status start at the poster's
   top edge, the episode line ends at its bottom edge, and the air time sits between
   them.
@@ -121,3 +121,4 @@ and `.build/airing-notification-diagnostics/` (local, not committed):
 - Native macOS banner rendering with the attachment is unverified.
 - Delivery from a real TVMaze schedule (rather than the probe) is unverified.
 - Card layout acceptance after the rework.
+- Updated 2026-12-18: the status line now carries the episode number and the text column may outgrow the poster — see [052.016](../052-recently-airing-timeline/016-episode-labels.md)

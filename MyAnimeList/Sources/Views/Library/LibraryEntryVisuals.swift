@@ -197,7 +197,7 @@ struct LibraryScoreBadge: View {
 }
 
 struct LibraryEpisodeProgressBadge: View {
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
     @Environment(\.colorScheme) private var colorScheme
 
     let label: String?
@@ -296,7 +296,7 @@ struct LibraryPosterEpisodeProgressBar: View {
         }
     }
 
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
     @AppStorage(.libraryPosterProgressBarOverlayEnabled)
     private var posterProgressBarOverlayEnabled = true
 
@@ -387,6 +387,7 @@ struct LibraryFavoriteSymbol: View {
 
 struct LibraryFavoriteToggle<Label: View>: View {
     @State private var favoriteOverride: Bool?
+    @State private var favoriteFeedback = false
 
     let entry: AnimeEntry
     let displayedIsFavorite: Bool
@@ -408,12 +409,13 @@ struct LibraryFavoriteToggle<Label: View>: View {
     var body: some View {
         Button {
             favoriteOverride = !isFavorite
+            favoriteFeedback.toggle()
             onToggleFavorite(entry)
         } label: {
             label(isFavorite)
         }
         .buttonStyle(.borderless)
-        .sensoryFeedback(.impact, trigger: isFavorite)
+        .sensoryFeedback(.impact(weight: .light), trigger: favoriteFeedback)
         .accessibilityLabel(Text(favoriteActionResource))
         .onChange(of: displayedIsFavorite, initial: true) { _, newValue in
             guard favoriteOverride != nil else { return }

@@ -7,6 +7,8 @@
 
 import CloudKit
 import Foundation
+import Synchronization
+import Testing
 
 @testable import DataProvider
 @testable import LibrarySync
@@ -14,6 +16,71 @@ import Foundation
 
 enum HydrationFailure: Error {
     case unavailable
+}
+
+@MainActor
+func waitForSyncTestCondition(
+    _ description: String, sourceLocation: SourceLocation = #_sourceLocation, until condition: () -> Bool
+) async throws {
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(5)
+    while !condition() {
+        try #require(clock.now < deadline, "Timed out waiting for \(description).", sourceLocation: sourceLocation)
+        try await clock.sleep(for: .milliseconds(1))
+    }
+}
+
+/// Publishes the continuation and the waiting state together, including for off-actor CloudKit fakes.
+final class SyncTestSuspension<Value: Sendable>: Sendable {
+    private struct Waiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Value, Never>
+        let deadline: Task<Void, Never>
+    }
+
+    private let waiter = Mutex<Waiter?>(nil)
+    private let timeoutValue: Value
+
+    init(onTimeout timeoutValue: Value) {
+        self.timeoutValue = timeoutValue
+    }
+
+    var isWaiting: Bool { waiter.withLock { $0 != nil } }
+
+    func pause(_ description: String, sourceLocation: SourceLocation = #_sourceLocation) async -> Value {
+        await withCheckedContinuation { continuation in
+            let id = UUID()
+            waiter.withLock { pending in
+                precondition(pending == nil)
+                let deadline = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(5))
+                    guard !Task.isCancelled, let self, let expired = takeWaiter(id: id) else { return }
+                    Issue.record("Timed out waiting to resume \(description).", sourceLocation: sourceLocation)
+                    expired.continuation.resume(returning: timeoutValue)
+                }
+                pending = Waiter(id: id, continuation: continuation, deadline: deadline)
+            }
+        }
+    }
+
+    func resume(returning value: Value) {
+        guard let resumed = takeWaiter() else { return }
+        resumed.deadline.cancel()
+        resumed.continuation.resume(returning: value)
+    }
+
+    private func takeWaiter(id: UUID? = nil) -> Waiter? {
+        waiter.withLock { pending in
+            guard let current = pending, id == nil || current.id == id else { return nil }
+            pending = nil
+            return current
+        }
+    }
+}
+
+extension SyncTestSuspension where Value == Void {
+    convenience init() { self.init(onTimeout: ()) }
+    func resume() { resume(returning: ()) }
 }
 
 @MainActor
@@ -111,8 +178,8 @@ final class FakeCloudLibrarySyncDatabase: CloudLibrarySyncDatabase, @unchecked S
     private var changes: [CloudLibrarySyncZoneChangeBatch]
     private let successfulSaveRecordIDs: [CKRecord.ID]?
     private let saveErrorsByCallIndex: [Int: any Error]
-    private var fetchContinuation: CheckedContinuation<Void, Never>?
-    private var saveContinuation: CheckedContinuation<Void, Never>?
+    private let fetchSuspension = SyncTestSuspension<Void>()
+    private let saveSuspension = SyncTestSuspension<Void>()
     private var saveCallCount = 0
     var fetchedChangeTokens: [CKServerChangeToken?] = []
     var savedRecords: [CKRecord] = []
@@ -125,8 +192,8 @@ final class FakeCloudLibrarySyncDatabase: CloudLibrarySyncDatabase, @unchecked S
     var suspendNextFetch = false
     var suspendNextSave = false
     var suspendedFetchCount = 0
-    var isFetchSuspended = false
-    var isSaveSuspended = false
+    var isFetchSuspended: Bool { fetchSuspension.isWaiting }
+    var isSaveSuspended: Bool { saveSuspension.isWaiting }
 
     init(
         changes: [CloudLibrarySyncZoneChangeBatch],
@@ -163,11 +230,7 @@ final class FakeCloudLibrarySyncDatabase: CloudLibrarySyncDatabase, @unchecked S
             if suspendedFetchCount > 0 {
                 suspendedFetchCount -= 1
             }
-            isFetchSuspended = true
-            await withCheckedContinuation { continuation in
-                fetchContinuation = continuation
-            }
-            isFetchSuspended = false
+            await fetchSuspension.pause("the mock CloudKit fetch")
         }
         return changes.removeFirst()
     }
@@ -185,23 +248,17 @@ final class FakeCloudLibrarySyncDatabase: CloudLibrarySyncDatabase, @unchecked S
         savedRecords.append(contentsOf: records)
         if suspendNextSave {
             suspendNextSave = false
-            isSaveSuspended = true
-            await withCheckedContinuation { continuation in
-                saveContinuation = continuation
-            }
-            isSaveSuspended = false
+            await saveSuspension.pause("the mock CloudKit save")
         }
         return successfulSaveRecordIDs ?? records.map(\.recordID)
     }
 
     func resumeSuspendedFetch() {
-        fetchContinuation?.resume()
-        fetchContinuation = nil
+        fetchSuspension.resume()
     }
 
     func resumeSuspendedSave() {
-        saveContinuation?.resume()
-        saveContinuation = nil
+        saveSuspension.resume()
     }
 }
 

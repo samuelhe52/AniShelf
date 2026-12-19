@@ -9,6 +9,14 @@ import DataProvider
 import Foundation
 import TMDb
 
+/// A season detail carries the series title and homepage, but its overview and date
+/// describe the season. Keep the corresponding series values from the same request.
+struct EntryDetailResponse: Sendable {
+    var detail: AnimeEntryDetailDTO
+    var parentOverview: String?
+    var parentAirDate: Date?
+}
+
 private actor TMDbResourceCache {
     private var cachedImagesConfiguration: ImagesConfiguration?
     private var imagesConfigurationTask: Task<ImagesConfiguration, Error>?
@@ -164,12 +172,12 @@ final class InfoFetcher: Sendable {
         entryType: AnimeType,
         tmdbID: Int,
         language: Language
-    ) async throws -> AnimeEntryDetailDTO {
+    ) async throws -> EntryDetailResponse {
         switch entryType {
         case .movie:
-            return try await movieDetail(tmdbID: tmdbID, language: language)
+            return EntryDetailResponse(detail: try await movieDetail(tmdbID: tmdbID, language: language))
         case .series:
-            return try await tvSeriesDetail(tmdbID: tmdbID, language: language)
+            return EntryDetailResponse(detail: try await tvSeriesDetail(tmdbID: tmdbID, language: language))
         case .season(let seasonNumber, let parentSeriesID):
             return try await tvSeasonDetail(
                 seasonNumber: seasonNumber,
@@ -204,9 +212,36 @@ final class InfoFetcher: Sendable {
                 parentSeriesID: parentSeriesID,
                 seasonNumber: seasonNumber,
                 language: language,
-                posterLanguage: posterLanguage
+                posterLanguage: posterLanguage,
+                includeParent: false
+            ).entry
+        }
+    }
+
+    /// A manual season refresh also updates the shared series, but never fetches sibling seasons.
+    func latestInfoIncludingParent(
+        entryType: AnimeType,
+        tmdbID: Int,
+        language: Language,
+        posterLanguage: PosterLanguagePreference
+    ) async throws -> (entry: (EntryMetadata, AnimeEntryDetailDTO), parent: (EntryMetadata, AnimeEntryDetailDTO)?) {
+        if case .season(let seasonNumber, let parentSeriesID) = entryType {
+            return try await latestTVSeasonInfo(
+                parentSeriesID: parentSeriesID,
+                seasonNumber: seasonNumber,
+                language: language,
+                posterLanguage: posterLanguage,
+                includeParent: true
             )
         }
+
+        let entry = try await latestInfo(
+            entryType: entryType,
+            tmdbID: tmdbID,
+            language: language,
+            posterLanguage: posterLanguage
+        )
+        return (entry, nil)
     }
 
     func episodePreviewInfo(

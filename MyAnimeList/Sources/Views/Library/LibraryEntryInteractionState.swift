@@ -13,6 +13,7 @@
     struct LibraryEntryDetailHostPolicy: Equatable, Sendable {
         let host: LibraryEntryDetailHost
         let activation: LibraryEntryDetailActivation
+        let allowsExpansion: Bool
 
         /// - Parameters:
         ///   - horizontalSizeClass: The library's width class, which also sets detail activation.
@@ -21,9 +22,14 @@
         ///     vertical bar. Detail then stays in the inspector, which SwiftUI presents as a sheet at
         ///     compact width, instead of migrating to the app's sheet (docs-ai 031). iPad window
         ///     resizing does not reliably re-present a native inspector, so it keeps the migration.
-        init(horizontalSizeClass: PlatformHorizontalSizeClass?, adaptsInspectorNatively: Bool = false) {
+        ///   - isCompactHeightPhone: Phones at compact height already show immersive detail.
+        init(
+            horizontalSizeClass: PlatformHorizontalSizeClass?, adaptsInspectorNatively: Bool = false,
+            isCompactHeightPhone: Bool = false
+        ) {
             host = horizontalSizeClass == .regular || adaptsInspectorNatively ? .inspector : .sheet
             activation = horizontalSizeClass == .regular ? .singleTap : .userPreference
+            allowsExpansion = horizontalSizeClass == .regular && !isCompactHeightPhone
         }
     }
 
@@ -102,6 +108,10 @@
         private(set) var desiredDetailHost: LibraryEntryDetailHost
         private(set) var detailPresentation: LibraryEntryDetailPresentation?
         private(set) var detailHostPresentation: LibraryEntryDetailHostPresentation?
+        private(set) var canExpandDetail: Bool
+        private(set) var expandedPresentationID: UUID?
+        // A compact sheet must wait for the cover's dismissal animation, not just its binding.
+        private(set) var isExpandedCoverOnScreen = false
         private(set) var isInteractivelyResizing = false
         private(set) var isDetailDormantUntilInspector = false
         private(set) var retiringDetailHostPresentationID: UUID?
@@ -110,6 +120,7 @@
         init(initialDetailHost: LibraryEntryDetailHost = .sheet) {
             actions = LibraryEntryActionState()
             desiredDetailHost = initialDetailHost
+            canExpandDetail = initialDetailHost == .inspector
             // A newer workflow supersedes a pending edit without retiring the detail.
             actions.willPresentWorkflow = { [weak self] in self?.detailEditRequest = nil }
         }
@@ -142,6 +153,13 @@
             }
         }
 
+        func dismissPresentationsForWidgetRoute() {
+            dismissDetails()
+            if let workflow = actions.workflowPresentation {
+                actions.workflowPresentationDidDismiss(workflow)
+            }
+        }
+
         func enterMultiSelection() {
             isMultiSelecting = true
         }
@@ -170,8 +188,9 @@
             detailPresentation?.item.detailEntryIdentity
         }
 
-        /// The entry a window persists and restores in its inspector: entry items only. A timeline
-        /// episode, and the entry pushed from its card, are not restored.
+        /// The library entry a window restores in its inspector.
+        ///
+        /// Timeline episodes and entries pushed from episode cards are transient.
         var restorableDetailEntryID: LibraryEntryIdentity? {
             guard case .entry(let identity) = detailPresentation?.item else { return nil }
             return identity
@@ -216,6 +235,7 @@
         }
 
         private func present(_ item: LibraryDetailItem) {
+            expandedPresentationID = nil
             isDetailDormantUntilInspector = false
             let presentation = LibraryEntryDetailPresentation(item: item)
             detailPresentation = presentation
@@ -236,16 +256,18 @@
             retargetDetailEditRequest()
         }
 
-        /// Pushes an entry's detail onto the presented episode card. The host stays; a host that
-        /// migrates later rebuilds with the entry pushed.
+        /// Pushes an entry's detail onto the presented episode card.
+        ///
+        /// A later host migration rebuilds the card with the entry still pushed.
         func pushTimelineEntry(_ entry: AnimeEntry) {
             guard case .timelineEpisode(let rowID, _) = detailPresentation?.item else { return }
             focus(entry)
             updatePresentedItem(.timelineEpisode(rowID, pushedEntry: entry.libraryIdentity))
         }
 
-        /// Back from pushed entry detail to the card. A host that is no longer current, such as one
-        /// retiring after a size-class change, cannot pop the one that replaces it.
+        /// Returns from a pushed entry to the episode card.
+        ///
+        /// A retiring host cannot pop the entry in its replacement.
         func popTimelineEntry(ifHostPresentationID hostPresentationID: UUID) {
             guard isCurrentDetailHostPresentation(hostPresentationID),
                 case .timelineEpisode(let rowID, .some) = detailPresentation?.item
@@ -276,7 +298,28 @@
             }
         }
 
+        func expandDetail(_ presentationID: UUID) {
+            guard let inspector = inspectorPresentation, case .entry = inspector.item,
+                inspector.detailPresentationID == presentationID, canExpandDetail
+            else { return }
+            expandedPresentationID = presentationID
+        }
+
+        func collapseDetail() {
+            expandedPresentationID = nil
+        }
+
+        func expandedCoverDidAppear() {
+            isExpandedCoverOnScreen = true
+        }
+
+        func expandedCoverDidDismiss(migrationBlocked: Bool) {
+            isExpandedCoverOnScreen = false
+            reconcileDetailHostIfPossible(migrationBlocked: migrationBlocked)
+        }
+
         func dismissDetails() {
+            collapseDetail()
             detailPresentation = nil
             detailHostPresentation = nil
             detailEditRequest = nil
@@ -294,12 +337,15 @@
 
         func requestDetailHost(
             _ host: LibraryEntryDetailHost,
+            allowsExpansion: Bool = true,
             migrationBlocked: Bool,
             rootPresentationActive: Bool = false
         ) {
             desiredDetailHost = host
+            // A folded Duo keeps the same native inspector as its compact sheet.
+            canExpandDetail = host == .inspector && allowsExpansion
 
-            if rootPresentationActive,
+            if rootPresentationActive, expandedPresentationID == nil,
                 host == .sheet,
                 detailPresentation != nil,
                 detailHostPresentation?.host == .inspector
@@ -318,9 +364,7 @@
                 isDetailDormantUntilInspector = false
             }
 
-            guard !migrationBlocked else { return }
-            guard !isInteractivelyResizing else { return }
-            reconcileDetailHostPresentation()
+            reconcileDetailHostIfPossible(migrationBlocked: migrationBlocked)
         }
 
         func interactiveResizeDidChange(
@@ -334,10 +378,16 @@
         }
 
         func reconcileDetailHostIfPossible(migrationBlocked: Bool) {
-            guard !isInteractivelyResizing,
-                !migrationBlocked,
-                !isDetailDormantUntilInspector
-            else { return }
+            // Let a nested sheet or prompt finish before removing its presenter.
+            guard !migrationBlocked, !isDetailDormantUntilInspector else { return }
+            if !canExpandDetail, expandedPresentationID != nil {
+                // On the cover the column is gone. Let the native sheet animate
+                // instead of trying to zoom back to a source outside the window.
+                withTransaction(\.disablesAnimations, desiredDetailHost == .inspector) {
+                    collapseDetail()
+                }
+            }
+            guard !isInteractivelyResizing, !isExpandedCoverOnScreen else { return }
             reconcileDetailHostPresentation()
         }
 

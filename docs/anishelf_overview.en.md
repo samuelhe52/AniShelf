@@ -11,6 +11,7 @@ AniShelf helps you track, record, and manage the anime series and films you've w
   - Episode-level watch progress
   - Rewatch status and rewatch count
 - Write notes and give ratings, including a note for each episode
+- Bookmark individual episodes
 - Favorite entries, then filter or group the library by favorite status
 - Batch add from search: add multiple entries at once by title or TMDb ID
 - Multi-select entries in list and grid views to change watch status, rating, favorite, and date tracking in bulk, or delete them in bulk
@@ -18,10 +19,12 @@ AniShelf helps you track, record, and manage the anime series and films you've w
 - View per-episode summaries, voice cast, and more
 - View an entry's TMDb rating
 - View air times for eligible series and set reminders for each new episode of currently airing shows, at a default time or a custom time for each anime
+- See recent and upcoming episodes of the airing anime in your library in the Timeline
 - Sync your library, settings, and watch progress across devices with iCloud Sync
 - Back up and restore your AniShelf library and settings, or export the library as TXT, CSV, TSV, JSON, or XLSX
 - Show anime info in English, Chinese, or Japanese
 - Group anime into your own categories, or describe a category in your own words and let Smart Features find the matching anime
+- Add widgets to see upcoming episodes, your watch progress, and picks from your library
 - Use AniShelf on iPhone, iPad, and as a native Mac app
 - On Mac, show your library as a screen saver
 
@@ -66,7 +69,10 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
    2. For films, select the entry and tap "Add to Library".
    3. Some shows air in multiple seasons, but the official release doesn't separate them into seasons (episode numbering is continuous). A typical example is *Frieren: Beyond Journey's End*, where "Season 1" contains all 38 episodes. In cases like this, add the whole series instead.
    4. To add several entries at once, tap "Batch Add" at the top right of the search page and enter multiple titles or TMDb IDs.
-4. Tap the icon at the bottom left to switch between library views.
+4. Tap the icon at the bottom left to switch between library views: grid, list, Gallery, and Timeline.
+   1. Gallery uses a CoverFlow layout. To use the classic Gallery, change "Gallery Style" in Appearance & Interaction in Settings.
+   2. Timeline shows recent and upcoming episodes of the airing anime you're Watching or have Planned. On Mac, choose "Recently Airing" in the sidebar.
+   3. On iPhone, turn the phone sideways in Gallery and spread two fingers, or tap the expand button beside Settings, to enter Immersive Mode. Pinch to exit.
 5. Use the status bar at the bottom center to filter entries, for example to show only entries you're Watching.
 6. Double-tap an entry on the main screen to open its detail page, where you can view details and record watch status, start and finish dates, notes, and more.
    1. Tap the "···" button on the detail page to convert between series and season entries, mark an entry as Dropped, and more.
@@ -79,6 +85,9 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
    8. Episode progress is off by default. Turn on "Track Episode Progress" under Library & Tracking in Settings. The progress control then appears while an entry is Watching.
    9. To rewatch an entry, change its status from Watched to Watching and tap "Start Rewatch" when asked "Are You Rewatching?". This clears episode progress, and marking the entry Watched again adds one to its rewatch count. Tap the badge next to the watch status to turn "Rewatching" on or off or to correct "Times Rewatched".
    10. Series and seasons can have a note for each episode as well as an overall note, shared between a series and its seasons. In the Notes section, tap "Overall" or an episode to write its note, or tap "Other…" to pick another episode. Touch and hold an episode chip to move or delete its note. You can also add a note from the episode list: touch and hold the episode on iPhone and iPad, or right-click it on Mac and choose "Add Note".
+   11. To bookmark an episode, swipe right on it in the episode list, or right-click it on Mac.
+   12. Choose "Refresh Metadata" in the "···" menu to fetch the latest info for just that entry.
+   13. On iPhone, turn the phone sideways to see the entry's artwork full screen, with its details in a panel at the side. Drag the panel to expand it. Touch and hold the artwork to hide everything else until you let go.
 7. Long-press an entry on the main screen for more actions. In list view, swipe right or left on an entry to quickly update its watch status or delete it. Swipe left and tap "Open", or swipe all the way, to open the entry in another app. To skip the choice, pick an app under "Swipe Action Opens" in Appearance & Interaction in Settings, or turn on "Remember Last Choice" to reuse the last app that opened each entry.
 8. In list or grid view, tap "Select" at the top right to enter multi-select mode, where you can change status, rating, favorite, and date tracking in bulk, or delete entries in bulk.
 9. To group anime your own way, turn on "Library Categories" under Library & Tracking in Settings.
@@ -86,18 +95,23 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
    2. Tap the title at the top of the library, or use "Category" in the status bar's menu, to switch categories. "All" shows the whole library. Choose "Edit Categories…" in the title menu, or tap "Manage Categories" in Settings, to rename, delete, or reorder categories. Deleting a category keeps its anime in your library.
    3. Turn on "Sticky Category Strip" to keep category tabs below the navigation bar in list and grid views. Touch and hold a tab to rename or delete it, or choose "Reorder Tabs", drag the tabs, and tap "Done".
    4. To change one entry's categories, touch and hold it (right-click on Mac) and use "Categories", or use the detail page. On Mac, you can also drag entries onto a category in the sidebar.
-   5. With Smart Features turned on, choose "Describe…" from "Category" in the status bar's menu or in the category manager, and describe the category you want, such as "mecha shows I rated 4 stars or higher". AniShelf proposes a name and checks your library; tap posters to include or leave out anime, then tap "Create Category".
+   5. When adding anime from search, you can put them in one or more categories.
+   6. With Smart Features turned on, choose "Describe…" from "Category" in the status bar's menu or in the category manager, and describe the category you want, such as "mecha shows I rated 4 stars or higher". AniShelf proposes a name and checks your library; tap posters to include or leave out anime, then tap "Create Category".
 10. Tap the settings icon at the top right to open Settings. It shows your library statistics, followed by the settings.
    1. To sync your library, settings, and watch progress across devices, turn on iCloud Sync in Sync & Data and make sure every device is signed in to the same Apple Account.
    2. In Sync & Data, "Backup" saves your library and settings as a `.mallib` file (your TMDb API key isn't included), and "Restore" replaces the current library with a backup. Turn off iCloud Sync before restoring. "Export as..." exports the library to common file formats; these files can't be restored.
-   3. In Language, turn off "Follow System" to choose English, Chinese, or Japanese for anime info. Under "Default Poster", choose "Follow Anime Info Language" to show posters in that language when TMDb has one. Both changes apply only to info fetched afterward, so tap "Refresh" when asked, or "Refresh Infos" in Metadata & Images later, to update existing entries.
+   3. In Language, turn off "Follow System" to choose English, Chinese, or Japanese for anime info. Under "Default Poster", choose "Follow Anime Info Language" to show posters in that language when TMDb has one. Both changes apply only to info fetched afterward, so tap "Refresh" when asked, or "Refresh Infos" in Metadata & Images later, to update existing entries. To refresh one entry, choose "Refresh Metadata" in the "···" menu on its detail page.
    4. In Airing & Reminders, choose the "Default Timing" for all reminders, and tap "Reminders" to review, retime, or remove each reminder.
-   5. In Smart Features, choose which model to use. Apple Intelligence runs on your device when it's supported and turned on. On iOS, iPadOS, and macOS 27 or later, you can instead use your own API key for OpenAI, OpenRouter, Bailian (Qwen 3.8 Flash; the key must be from the China (Beijing) region), or DeepSeek (DeepSeek Flash). GPT-6 Luna is recommended; whichever model you use, review the results before creating a category. With those providers, AniShelf sends your description and, for the anime it checks, their titles, years, kinds, studios, genres, and the start of their overviews to that provider. Your notes, ratings, and watch dates aren't sent.
-11. On Mac, AniShelf is a native app. Library scopes and categories are in the sidebar, and the selected entry's details appear in the inspector beside the library. Choose File > "New Window" to open another window; on iPad and Mac, each window keeps its own category, filters, sorting, and view mode.
+   5. In Smart Features, choose which model to use. Apple Intelligence runs on your device when it's supported and turned on. In mainland China, Smart Features that rely on Apple Intelligence may be unavailable even if Apple Intelligence is enabled in Settings. On iOS, iPadOS, and macOS 27 or later, you can instead use your own API key for OpenAI, OpenRouter, Bailian (Qwen 3.8 Flash; the key must be from the China (Beijing) region), or DeepSeek (DeepSeek Flash). GPT-6 Luna is recommended; whichever model you use, review the results before creating a category. With those providers, AniShelf sends your description and, for the anime it checks, their titles, years, kinds, studios, genres, and the start of their overviews to that provider. Your notes, ratings, and watch dates aren't sent.
+11. On Mac, AniShelf is a native app. Library scopes and categories are in the sidebar, and the selected entry's details appear in the inspector beside the library. Choose File > "New Window" to open another window; on iPad and Mac, each window keeps its own category, filters, sorting, and view mode. On iPad and an unfolded iPhone Duo, tap the expand button in the inspector to show the entry full screen, and tap the collapse button to go back.
 12. On Mac, AniShelf can show your library as a screen saver. Open "Screen Saver" in Settings.
    1. Under "Show", choose Favorites, Watched, All Library Entries, or one of your categories, and under "Entry Type", choose whether to include series, films, or both. Then pick a layout, such as Cover Wall, Backdrop, or Timeline, and choose which details appear on the slides. The preview at the top shows your changes as you make them.
    2. Under "Setup", click "Install…", then click "Open Wallpaper Settings". Click "Screen Saver…" and choose AniShelf under "Other" at the bottom of the list. If AniShelf asks for access to your Pictures folder, allow it: AniShelf saves the screen saver's artwork in `~/Pictures/AniShelf Screen Saver` and keeps it updated when your library or these settings change.
    3. To remove it, click "Uninstall Screen Saver…". AniShelf stops updating the screen saver and deletes its artwork. Then, in Wallpaper settings, click "Screen Saver…", Control-click AniShelf, and choose Delete "AniShelf".
+13. Add AniShelf widgets to your Home Screen on iPhone and iPad, or to the desktop on Mac.
+   1. The widgets are Up Next (when the next episodes air), Week Ahead (how many episodes air each day over the next week), Now Watching (your progress on the shows you're watching), and From Your Shelf and Three Picks (one or three anime from your library, changing on a schedule).
+   2. On iPhone and iPad, Up Next and Now Watching also fit on the Lock Screen, and the "Open Timeline" control can go in Control Center.
+   3. To change what a widget shows, touch and hold it (right-click on Mac) and choose "Edit Widget". From Your Shelf and Three Picks can pick from one category, status, or entry type, or from your favorites only, and "Rotation" sets how often they change. Turn on "Always Show in Full Color" to keep artwork in color when the Home Screen is tinted.
 
 ## FAQ
 
@@ -108,6 +122,8 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
 - Why can't I restore my library? **Turn off iCloud Sync first, then turn it on again after the restore. Only `.mallib` backup files can be restored; files made with "Export as..." (TXT, CSV, TSV, JSON, XLSX) can't.**
 - AniShelf asked me to "Resolve iCloud Sync Conflict". What should I choose? **This appears when you turn on or rebuild iCloud Sync and the same anime has different data on this device and in iCloud. "Use iCloud" keeps the iCloud version of those entries; "Use This Device" keeps this device's version and uploads it. "Cancel" turns iCloud Sync off without changing your library. Anime that exist in only one place are kept either way.**
 - iCloud Sync shows an error or sync issues? **In Settings, tap "Retry" next to the iCloud Sync status. If an orange sync issues line appears, tap it to see what went wrong; entries TMDb no longer lists can be discarded from iCloud there. If problems persist, tap "Rebuild iCloud Sync" in Settings to refetch your iCloud library and reconcile it with this device.**
+- AniShelf takes up a lot of storage? **Since 1.108.0, images are cached at a smaller size, but images cached by earlier versions stay until they're cleared. In Settings › Metadata & Images, tap "Check Metadata Cache Size", then "Clear Cache", and then tap "Prefetch Images" to download them again.**
+- Smart Features are unavailable, but Apple Intelligence is turned on? **In mainland China, Apple doesn't open its on-device Foundation Models to third-party apps, so Smart Features that rely on Apple Intelligence may be unavailable even if Apple Intelligence is enabled in Settings. Siri and other system features can still use Apple Intelligence. If Smart Features shows "Not available on this device", you can use your own API key instead, on iOS, iPadOS, or macOS 27 or later.**
 - How do I report a bug or request a feature? **Please open a GitHub Issue for bug reports and feature requests.**
 - Is it on the App Store? **Yes: [App Store link](https://apps.apple.com/app/id6759359144). In most cases, new features will still ship to TestFlight first and reach the App Store later.**
 - Does it support OS versions earlier than 26? **Not at the moment. The app makes heavy use of Liquid Glass, which isn't available before iOS, iPadOS, and macOS 26, and I don't have a test device running an earlier version. If you'd like to help with internal testing, open a GitHub Issue and I can try adding support, though the UI probably won't look as good.**

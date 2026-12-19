@@ -10,24 +10,28 @@
 
 <p align="center">
   <img width="32%" src="../.marketing/screenshots/ios/01-poster-grid-view.jpeg" alt="Poster grid view" />
-  <img width="32%" src="../.marketing/screenshots/ios/02-featured-library-card.jpeg" alt="Featured library card" />
+  <img width="32%" src="../.marketing/screenshots/ios/02-coverflow-gallery.jpeg" alt="CoverFlow gallery" />
   <img width="32%" src="../.marketing/screenshots/ios/03-library-list-view.jpeg" alt="Library list view" />
   <br />
   <img width="32%" src="../.marketing/screenshots/ios/04-anime-detail-overview.jpeg" alt="Anime detail overview" />
   <img width="32%" src="../.marketing/screenshots/ios/05-watch-management-sheet.jpeg" alt="Watch management sheet" />
   <img width="32%" src="../.marketing/screenshots/ios/06-library-stats-overview.jpeg" alt="Library stats overview" />
+  <br />
+  <img width="32%" src="../.marketing/screenshots/ios/07-timeline.jpeg" alt="Timeline of airing episodes" />
 </p>
 
 ### Dark
 
 <p align="center">
   <img width="32%" src="../.marketing/screenshots/ios/dark/01-poster-grid-view.jpeg" alt="Poster grid view" />
-  <img width="32%" src="../.marketing/screenshots/ios/dark/02-featured-library-card.jpeg" alt="Featured library card" />
+  <img width="32%" src="../.marketing/screenshots/ios/dark/02-coverflow-gallery.jpeg" alt="CoverFlow gallery" />
   <img width="32%" src="../.marketing/screenshots/ios/dark/03-library-list-view.jpeg" alt="Library list view" />
   <br />
   <img width="32%" src="../.marketing/screenshots/ios/dark/04-anime-detail-overview.jpeg" alt="Anime detail overview" />
   <img width="32%" src="../.marketing/screenshots/ios/dark/05-watch-management-sheet.jpeg" alt="Watch management sheet" />
   <img width="32%" src="../.marketing/screenshots/ios/dark/06-library-stats-overview.jpeg" alt="Library stats overview" />
+  <br />
+  <img width="32%" src="../.marketing/screenshots/ios/dark/07-timeline.jpeg" alt="Timeline of airing episodes" />
 </p>
 
 ## iPhone Duo
@@ -84,6 +88,9 @@
   <br />
   <img width="49%" src="../.marketing/screenshots/ipad/03-watch-management-inspector.jpeg" alt="Watch management in the inspector" />
   <img width="49%" src="../.marketing/screenshots/ipad/04-library-stats-and-settings.jpeg" alt="Library stats and settings" />
+  <br />
+  <img width="49%" src="../.marketing/screenshots/ipad/05-timeline-inspector.jpeg" alt="Timeline with an episode card in the inspector" />
+  <img width="49%" src="../.marketing/screenshots/ipad/06-coverflow-gallery.jpeg" alt="CoverFlow gallery in landscape" />
 </p>
 
 ### Dark
@@ -94,6 +101,9 @@
   <br />
   <img width="49%" src="../.marketing/screenshots/ipad/dark/03-watch-management-inspector.jpeg" alt="Watch management in the inspector" />
   <img width="49%" src="../.marketing/screenshots/ipad/dark/04-library-stats-and-settings.jpeg" alt="Library stats and settings" />
+  <br />
+  <img width="49%" src="../.marketing/screenshots/ipad/dark/05-timeline-inspector.jpeg" alt="Timeline with an episode card in the inspector" />
+  <img width="49%" src="../.marketing/screenshots/ipad/dark/06-coverflow-gallery.jpeg" alt="CoverFlow gallery in landscape" />
 </p>
 
 ## Mac

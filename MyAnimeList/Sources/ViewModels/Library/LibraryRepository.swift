@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/5/7.
 //
 
+import Combine
 import DataProvider
 import Foundation
 import LibrarySync
@@ -16,6 +17,39 @@ final class LibraryRepository {
     private let syncChangeRecorder: LibrarySyncChangeRecorder?
     private let transactionSaver: @MainActor (ModelContext) throws -> Void
 
+    /// Invalidate older requests synchronously, before SwiftData merges the save into the UI.
+    let entryRefreshCommitted = PassthroughSubject<PersistentIdentifier, Never>()
+
+    let broadcastMetadataCommitted = PassthroughSubject<
+        (changed: Set<PersistentIdentifier>, language: Language), Never
+    >()
+
+    // A session can reuse an already completed response. Compare when the network
+    // call began, not when a second consumer arrived or the response finished.
+    private var latestMetadataWrite: [PersistentIdentifier: ContinuousClock.Instant] = [:]
+    private var invalidatedAt: ContinuousClock.Instant?
+
+    func invalidateBroadcastRequests() {
+        invalidatedAt = .now
+        latestMetadataWrite.removeAll()
+    }
+
+    func acceptsBroadcast(_ started: ContinuousClock.Instant, for id: PersistentIdentifier) -> Bool {
+        if let invalidatedAt, started <= invalidatedAt { return false }
+        return latestMetadataWrite[id].map { started > $0 } ?? true
+    }
+
+    func recordMetadataWrite(_ id: PersistentIdentifier, at started: ContinuousClock.Instant = .now) {
+        latestMetadataWrite[id] = max(started, latestMetadataWrite[id] ?? started)
+    }
+
+    func applyBroadcast(
+        _ updates: [(BroadcastMetadataTarget, TMDbSeriesBroadcastDetails)], language: Language
+    ) throws {
+        let writer = LibraryMetadataRefreshWriter(modelContainer: dataProvider.sharedModelContainer)
+        try writer.applyBroadcast(updates, language: language, repository: self)
+    }
+
     init(
         dataProvider: DataProvider,
         syncChangeRecorder: LibrarySyncChangeRecorder? = nil,
@@ -26,8 +60,12 @@ final class LibraryRepository {
         self.transactionSaver = transactionSaver ?? { try $0.save() }
     }
 
-    func visibleLibraryEntries() throws -> [AnimeEntry] {
-        try dataProvider.getAllModels(ofType: AnimeEntry.self, predicate: #Predicate { $0.onDisplay })
+    func visibleLibraryEntries(in context: ModelContext? = nil) throws -> [AnimeEntry] {
+        try Self.visibleLibraryEntries(in: context ?? dataProvider.sharedModelContainer.mainContext)
+    }
+
+    nonisolated static func visibleLibraryEntries(in context: ModelContext) throws -> [AnimeEntry] {
+        try context.fetch(FetchDescriptor(predicate: #Predicate<AnimeEntry> { $0.onDisplay }))
     }
 
     func newEntry(_ entry: AnimeEntry) throws {
@@ -109,6 +147,19 @@ final class LibraryRepository {
 
     func save() throws {
         try dataProvider.dataHandler.modelContext.save()
+    }
+
+    /// The sync recorder reads clocks from the editing context. A metadata-only
+    /// transaction must not enqueue a draft that happens to be open there.
+    func saveLoadedDetail(in context: ModelContext) throws {
+        guard context.container === dataProvider.sharedModelContainer,
+            context !== dataProvider.sharedModelContainer.mainContext
+        else { throw EntryMetadataRefreshError.targetChanged }
+        if let syncChangeRecorder {
+            try syncChangeRecorder.withSuppressedRecording { try transactionSaver(context) }
+        } else {
+            try transactionSaver(context)
+        }
     }
 
     func toggleFavorite(_ entry: AnimeEntry) {

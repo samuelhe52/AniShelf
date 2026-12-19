@@ -25,6 +25,7 @@ struct LibraryPreferences {
         let autoPrefetchImagesOnAddAndRestore: Bool
         let categoryStripEnabled: Bool
         let categoriesEnabled: Bool
+        let tracksEpisodeProgress: Bool
         let categories: [LibraryCategory]
         let cloudSyncStatus: LibraryCloudSyncStatus
     }
@@ -54,6 +55,7 @@ struct LibraryPreferences {
             ),
             categoryStripEnabled: loadBool(forKey: .libraryCategoryStripEnabled, defaultValue: true),
             categoriesEnabled: loadBool(forKey: .libraryCategoriesEnabled, defaultValue: true),
+            tracksEpisodeProgress: defaults.isEpisodeProgressTrackingEnabled,
             categories: loadCategories(),
             cloudSyncStatus: loadCloudSyncStatus()
         )

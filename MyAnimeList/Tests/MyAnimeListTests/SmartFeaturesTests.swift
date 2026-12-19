@@ -91,6 +91,24 @@ struct SmartFeaturesTests {
 
     // MARK: - Draft flow
 
+    @Test(arguments: [0, 1, 2, 3, 4, 5, 20])
+    func matchRippleCapsEachBurst(matches: Int) {
+        var ripple = CategoryMatchRipple()
+        ripple.merge(matches)
+        let ticks = (0..<5).prefix { _ in ripple.takeTick() }
+        #expect(ticks.count == min(matches, 4))
+        #expect(!ripple.isActive)
+    }
+
+    @Test func overlappingMatchesShareTheActiveRipple() {
+        var ripple = CategoryMatchRipple()
+        let ticks = [1, 2, 20, 0, 0, 1, 0].map { matches in
+            ripple.merge(matches)
+            return ripple.takeTick()
+        }
+        #expect(ticks == [true, true, true, true, false, true, false])
+    }
+
     @Test func filtersOnlyRequestSkipsTheModelCheck() async throws {
         let (store, entries) = try makeStore()
         var plan = emptyPlan(name: "Finished")
@@ -137,6 +155,7 @@ struct SmartFeaturesTests {
         let proposal = try #require(draft.proposal)
         let verdicts = proposal.items.items.map(\.value.verdict)
         #expect(verdicts.count(where: { $0 == .match }) == 2)
+        #expect(draft.checkedMatchCount == 2)
         #expect(verdicts.count(where: { $0 == .rejected }) == 1)
         #expect(proposal.uncheckedCount == 1)
         // Only matches start accepted and listed; the rest wait under Not included.
@@ -163,6 +182,7 @@ struct SmartFeaturesTests {
         #expect(draft.state == .review)
         var proposal = try #require(draft.proposal)
         #expect(proposal.uncheckedCount == 3)
+        #expect(draft.checkedMatchCount == 1)
         #expect(proposal.items.items.count(where: \.value.isListed) == 1)
         #expect(draft.canRecheck)
 
@@ -173,6 +193,7 @@ struct SmartFeaturesTests {
         proposal = try #require(draft.proposal)
         #expect(proposal.uncheckedCount == 0)
         #expect(proposal.items.items.allSatisfy { $0.isAccepted && $0.value.isListed })
+        #expect(draft.checkedMatchCount == 4)
     }
 
     @Test func everyBatchFailingShowsTheError() async throws {

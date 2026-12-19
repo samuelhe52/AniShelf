@@ -26,39 +26,16 @@ struct AiringTimelinePage: View {
     private let timeline = AiringTimelineStore.shared
     @State private var windowDate = Date.now
     @State private var timeZone = TimeZone.current
-    @State private var scrollRequest: ScrollRequest?
+    #if os(macOS)
+        private var scrollRequest: ScrollRequest? { selection.scrollRequest }
+    #else
+        @State private var scrollRequest: ScrollRequest?
+    #endif
     @State private var focus = AiringTimelineFocus()
 
-    /// Watching and plan-to-watch entries by identity. Rows read their entry here: a lookup
-    /// through the repository is a SwiftData fetch, once per row on each update.
-    private var candidateEntries: [LibraryEntryIdentity: AnimeEntry] {
-        Dictionary(
-            library.library.lazy
-                .filter { $0.watchStatus == .watching || $0.watchStatus == .planToWatch }
-                .map { ($0.libraryIdentity, $0) },
-            uniquingKeysWith: { first, second in
-                AnimeEntryDuplicateResolver.preferredEntry(from: [first, second]) ?? first
-            }
-        )
+    private var query: AiringTimelineQuery {
+        library.airingTimelineQuery(entries: library.airingTimelineEntries, now: windowDate, timeZone: timeZone)
     }
-
-    private func query(entries: [LibraryEntryIdentity: AnimeEntry]) -> AiringTimelineQuery {
-        AiringTimelineQuery(
-            candidates: Set(
-                entries.values.lazy
-                    .compactMap {
-                        AiringTimelineQuery.candidate(
-                            identity: $0.libraryIdentity, status: $0.watchStatus, seriesStatus: $0.detail?.status
-                        )
-                    }),
-            language: library.language,
-            fetcherID: ObjectIdentifier(library.infoFetcher),
-            now: windowDate,
-            timeZone: timeZone
-        )
-    }
-
-    private var query: AiringTimelineQuery { query(entries: candidateEntries) }
 
     /// The row the list highlights: the inspector's. A sheet covers the list, so it marks none.
     private var highlightedRowID: AiringTimelineRow.ID? {
@@ -78,20 +55,117 @@ struct AiringTimelinePage: View {
     }
 
     var body: some View {
-        let entries = candidateEntries
-        let query = query(entries: entries)
+        let entries = library.airingTimelineEntries
+        let query = library.airingTimelineQuery(entries: entries, now: windowDate, timeZone: timeZone)
         let today = query.today
         let content = timeline.content
         let days = content?.days ?? []
         let rows = days.flatMap(\.rows)
 
+        Group {
+            if timeline.isEnabled {
+                schedule(content: content, entries: entries, query: query)
+            } else {
+                AiringTimelineDisabledView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(macOS)
+            // Opaque over the library page the window keeps beneath it.
+            .background(Color.platformSystemBackground)
+        #else
+            // The inspector slides, but the page takes its new width in a later update. An animation
+            // set when the inspector changes carries over to that resize, as in the grid.
+            .transaction(value: episodes.isInspectorPresented) { transaction in
+                transaction.animation = .smooth(duration: 0.3)
+            }
+        #endif
+        .toolbar {
+            #if os(macOS)
+                // Hidden while the library shows, as the library's items are on the timeline.
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Today") { selectDay(today) }
+                }
+                .hidden(!isActive || !timeline.isEnabled)
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Refresh", systemImage: "arrow.clockwise", action: requestRefresh)
+                        .disabled(timeline.isRefreshing)
+                }
+                .hidden(!isActive || !timeline.isEnabled)
+            #else
+                // In the browse menu's place, which the library toolbar drops on this style.
+                // Refresh is the library toolbar's, in Select's slot: items added here follow the
+                // library's, after the settings button.
+                if timeline.isEnabled {
+                    ToolbarItem(placement: .status) {
+                        Button("Today") { requestScroll(to: today) }
+                    }
+                }
+            #endif
+        }
+        // Turning Broadcast Airtimes back on reopens the timeline.
+        .task(id: timeline.isEnabled ? query : nil) {
+            await timeline.open(query: query, fetcher: library.infoFetcher)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                updateWindow()
+                Task { await timeline.open(query: self.query, fetcher: library.infoFetcher) }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in updateWindow() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in updateWindow() }
+        #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
+                _ in
+                updateWindow()
+            }
+            .onChange(of: timeline.isEnabled) { _, enabled in
+                if !enabled, episodes.rowID != nil { episodes.retarget(nil) }
+            }
+            .onChange(of: timeline.revision) {
+                guard content != nil, let id = episodes.rowID else { return }
+                episodes.retarget(refreshedRow(for: id, in: rows)?.id)
+            }
+        #else
+            .focusedSceneValue(\.refreshAiringTimeline, isActive && timeline.isEnabled ? macRefreshAction : nil)
+            // The page stays mounted while the library shows, so its query task does not rerun on
+            // return; this refreshes stale shows as reopening the page would.
+            .onChange(of: isActive) { _, active in
+                guard active else { return }
+                updateWindow()
+                Task { await timeline.open(query: self.query, fetcher: library.infoFetcher) }
+            }
+            .onChange(of: timeline.isEnabled) { _, enabled in
+                if !enabled {
+                    selection.rowID = nil
+                    selection.scrollRequest = nil
+                }
+            }
+            .onChange(of: timeline.revision, initial: true) {
+                guard content != nil, timeline.isEnabled else { return }
+                if let id = selection.rowID {
+                    selection.rowID = refreshedRow(for: id, in: rows)?.id
+                } else {
+                    selection.rowID = (rows.first { !$0.kind.isAired(at: .now) } ?? rows.first)?.id
+                }
+            }
+        #endif
+    }
+
+    @ViewBuilder
+    private func schedule(
+        content: AiringTimelineContent?, entries: [LibraryEntryIdentity: AnimeEntry], query: AiringTimelineQuery
+    ) -> some View {
+        let today = query.today
+        let days = content?.days ?? []
         VStack(alignment: .leading, spacing: 0) {
             AiringTimelineDayStrip(
                 days: content?.stripDays ?? placeholderStripDays(from: today, calendar: query.calendar),
                 today: today,
                 populatedDays: Set(days.map(\.date)),
                 focus: focus,
-                onSelect: requestScroll,
+                onSelect: selectDay,
                 isInspectorPresented: isInspectorPresented
             )
             #if os(macOS)
@@ -120,41 +194,6 @@ struct AiringTimelinePage: View {
                 refresh: { await refresh() }
             )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        #if os(macOS)
-            // Opaque over the library page the window keeps beneath it.
-            .background(Color.platformSystemBackground)
-        #else
-            // The inspector slides, but the page takes its new width in a later update. An animation
-            // set when the inspector changes carries over to that resize, as in the grid.
-            .transaction(value: episodes.isInspectorPresented) { transaction in
-                transaction.animation = .smooth(duration: 0.3)
-            }
-        #endif
-        .toolbar {
-            #if os(macOS)
-                // Hidden while the library shows, as the library's items are on the timeline.
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Today") { requestScroll(to: today) }
-                }
-                .hidden(!isActive)
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Refresh", systemImage: "arrow.clockwise", action: requestRefresh)
-                        .disabled(timeline.isRefreshing)
-                }
-                .hidden(!isActive)
-            #else
-                // In the browse menu's place, which the library toolbar drops on this style.
-                // Refresh is the library toolbar's, in Select's slot: items added here follow the
-                // library's, after the settings button.
-                ToolbarItem(placement: .status) {
-                    Button("Today") { requestScroll(to: today) }
-                }
-            #endif
-        }
-        .task(id: query) {
-            await timeline.open(query: query, fetcher: library.infoFetcher)
-        }
         .background {
             AiringTimelineVisibleDaysLoader(
                 focus: focus,
@@ -162,41 +201,6 @@ struct AiringTimelinePage: View {
                 calendar: query.calendar
             )
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                updateWindow()
-                Task { await timeline.open(query: self.query, fetcher: library.infoFetcher) }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in updateWindow() }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in updateWindow() }
-        #if os(iOS)
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
-                _ in
-                updateWindow()
-            }
-            .onChange(of: timeline.revision) {
-                guard content != nil, let id = episodes.rowID else { return }
-                episodes.retarget(refreshedRow(for: id, in: rows)?.id)
-            }
-        #else
-            .focusedSceneValue(\.refreshAiringTimeline, isActive ? macRefreshAction : nil)
-            // The page stays mounted while the library shows, so its query task does not rerun on
-            // return; this refreshes stale shows as reopening the page would.
-            .onChange(of: isActive) { _, active in
-                guard active else { return }
-                updateWindow()
-                Task { await timeline.open(query: self.query, fetcher: library.infoFetcher) }
-            }
-            .onChange(of: timeline.revision, initial: true) {
-                guard content != nil else { return }
-                if let id = selection.rowID {
-                    selection.rowID = refreshedRow(for: id, in: rows)?.id
-                } else {
-                    selection.rowID = (rows.first { !$0.kind.isAired(at: .now) } ?? rows.first)?.id
-                }
-            }
-        #endif
     }
 
     private var isInspectorPresented: Bool {
@@ -216,10 +220,22 @@ struct AiringTimelinePage: View {
     struct ScrollRequest: Equatable {
         let id = UUID()
         let date: Date
+        var episode: AiringTimelineRow.ID?
+    }
+
+    private func selectDay(_ day: Date) {
+        #if os(macOS)
+            selection.widgetRequest = nil
+        #endif
+        requestScroll(to: day)
     }
 
     private func requestScroll(to day: Date) {
-        scrollRequest = ScrollRequest(date: day)
+        #if os(macOS)
+            selection.scrollRequest = ScrollRequest(date: day)
+        #else
+            scrollRequest = ScrollRequest(date: day)
+        #endif
     }
 
     /// Days on both sides of today, so today is centered as it is once the range arrives.
@@ -238,7 +254,7 @@ struct AiringTimelinePage: View {
 
     private func select(_ row: AiringTimelineRow) {
         #if os(macOS)
-            selection.rowID = row.id
+            selection.select(row.id)
         #else
             episodes.present(row.id)
         #endif
@@ -269,6 +285,29 @@ struct AiringTimelinePage: View {
     @MainActor @Observable
     final class AiringTimelineSelection {
         var rowID: AiringTimelineRow.ID?
+        var scrollRequest: AiringTimelinePage.ScrollRequest?
+        var widgetRequest: WidgetRouteCoordinator.Request?
+
+        /// A click, even on the already selected row, supersedes a widget. Automatic selection
+        /// and retargeting during refresh do not.
+        func select(_ id: AiringTimelineRow.ID) {
+            widgetRequest = nil
+            scrollRequest = nil
+            rowID = id
+        }
+
+        func finishWidgetRequest(
+            _ request: WidgetRouteCoordinator.Request, row: AiringTimelineRow?, fallback: () -> Void
+        ) {
+            guard widgetRequest?.token == request.token else { return }
+            widgetRequest = nil
+            guard let row else {
+                fallback()
+                return
+            }
+            rowID = row.id
+            scrollRequest = .init(date: row.day, episode: row.id)
+        }
     }
 #else
     /// The library's detail host as the iOS page sees it: the presented row, and how to change it.
@@ -293,10 +332,29 @@ struct AiringTimelinePage: View {
 /// The Mac window's subtitle and the iOS toolbar title's second line: how many shows the
 /// timeline holds. It names no days, which the strip and the list already show.
 enum AiringTimelineSummary {
-    /// Reads the timeline store, so call it from a view that may update with it.
-    @MainActor static var text: Text {
-        let rows = (AiringTimelineStore.shared.content?.days ?? []).flatMap(\.rows)
+    /// Reads the timeline store, so call it from a view that may update with it. Nil while
+    /// Broadcast Airtimes is off.
+    @MainActor static var text: Text? {
+        let timeline = AiringTimelineStore.shared
+        guard timeline.isEnabled else { return nil }
+        let rows = (timeline.content?.days ?? []).flatMap(\.rows)
         return Text("\(Set(rows.map(\.seriesID)).count) anime")
+    }
+}
+
+/// The page while Broadcast Airtimes is off: the timeline needs the same lookups.
+fileprivate struct AiringTimelineDisabledView: View {
+    @AppStorage(.broadcastScheduleEnabled) private var broadcastScheduleEnabled = true
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Broadcast Airtimes Are Off", systemImage: "antenna.radiowaves.left.and.right.slash")
+        } description: {
+            Text("Turn on Broadcast Airtimes to see when episodes of your anime air.")
+        } actions: {
+            Button("Turn On") { broadcastScheduleEnabled = true }
+                .buttonStyle(.borderedProminent)
+        }
     }
 }
 

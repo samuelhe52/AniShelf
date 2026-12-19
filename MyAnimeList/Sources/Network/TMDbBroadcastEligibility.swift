@@ -105,6 +105,21 @@ struct TMDbSeriesBroadcastDetails: Equatable, Sendable, Codable {
     let episodeCount: Int?
     let seasonEpisodeCounts: [Int: Int]
 
+    /// Excluded from the disk record so a cache read cannot replay old library text.
+    struct Metadata: Equatable, Sendable {
+        let language: Language
+        let requestedAt: ContinuousClock.Instant
+        let name: String?
+        let overview: String?
+        let homepage: URL?
+        let firstAirDate: Date?
+    }
+    var metadata: Metadata?
+
+    private enum CodingKeys: CodingKey {
+        case schedule, externalIDs, episodeCount, seasonEpisodeCounts
+    }
+
     init(
         schedule: TMDbSeriesBroadcastSchedule,
         externalIDs: TMDbSeriesExternalIDs,
@@ -361,6 +376,7 @@ extension InfoFetcher {
     func tvSeriesBroadcastDetails(
         tmdbID: Int, language: Language = .resolvedAnimeInfoLanguage()
     ) async throws -> TMDbSeriesBroadcastDetails {
+        let requestedAt = ContinuousClock.now
         let data = try await tmdbResponseData(
             path: "/tv/\(tmdbID)",
             queryItems: [
@@ -368,11 +384,16 @@ extension InfoFetcher {
                 URLQueryItem(name: "append_to_response", value: "external_ids")
             ]
         )
-        return try JSONDecoder().decode(TMDbSeriesBroadcastResponse.self, from: data).value
+        return try JSONDecoder().decode(TMDbSeriesBroadcastResponse.self, from: data)
+            .value(seriesID: tmdbID, language: language, requestedAt: requestedAt)
     }
 }
 
 struct TMDbSeriesBroadcastResponse: Decodable {
+    let id: Int?
+    let name: String?
+    let overview: String?
+    let homepage: String?
     let firstAirDate: String?
     let nextEpisodeToAir: TMDbNextEpisodeResponse?
     let lastEpisodeToAir: TMDbNextEpisodeResponse?
@@ -381,6 +402,7 @@ struct TMDbSeriesBroadcastResponse: Decodable {
     let episodeCount: Int?
 
     private enum CodingKeys: String, CodingKey {
+        case id, name, overview, homepage
         case firstAirDate = "first_air_date"
         case nextEpisodeToAir = "next_episode_to_air"
         case lastEpisodeToAir = "last_episode_to_air"
@@ -389,8 +411,12 @@ struct TMDbSeriesBroadcastResponse: Decodable {
         case episodeCount = "number_of_episodes"
     }
 
-    var value: TMDbSeriesBroadcastDetails {
-        TMDbSeriesBroadcastDetails(
+    func value(
+        seriesID: Int, language: Language, requestedAt: ContinuousClock.Instant,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) throws -> TMDbSeriesBroadcastDetails {
+        if let id, id != seriesID { throw URLError(.badServerResponse) }
+        var details = TMDbSeriesBroadcastDetails(
             schedule: TMDbSeriesBroadcastSchedule(
                 firstAirDate: TMDbCalendarDate(providerValue: firstAirDate),
                 nextEpisode: nextEpisodeToAir?.value,
@@ -416,8 +442,20 @@ struct TMDbSeriesBroadcastResponse: Decodable {
                 }
             )
         )
+        let link = homepage?.nilIfEmpty.flatMap { URL(string: $0) }
+        // Match JSONDecoder+TMDb for the library. The schedule keeps its calendar day.
+        let dateStrategy = Date.ParseStrategy(
+            format: "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)",
+            locale: Locale(identifier: "en_US_POSIX"),
+            timeZone: timeZone
+        )
+        details.metadata = .init(
+            language: language, requestedAt: requestedAt, name: name?.nilIfEmpty,
+            overview: overview?.nilIfEmpty, homepage: link?.host == nil ? nil : link,
+            firstAirDate: firstAirDate.flatMap { try? Date($0, strategy: dateStrategy) }
+        )
+        return details
     }
-
 }
 
 struct TMDbNextEpisodeResponse: Decodable {

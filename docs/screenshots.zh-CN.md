@@ -10,24 +10,28 @@
 
 <p align="center">
   <img width="32%" src="../.marketing/screenshots/ios/01-poster-grid-view.jpeg" alt="海报网格视图" />
-  <img width="32%" src="../.marketing/screenshots/ios/02-featured-library-card.jpeg" alt="精选卡片" />
+  <img width="32%" src="../.marketing/screenshots/ios/02-coverflow-gallery.jpeg" alt="CoverFlow 图库" />
   <img width="32%" src="../.marketing/screenshots/ios/03-library-list-view.jpeg" alt="列表视图" />
   <br />
   <img width="32%" src="../.marketing/screenshots/ios/04-anime-detail-overview.jpeg" alt="作品详情" />
   <img width="32%" src="../.marketing/screenshots/ios/05-watch-management-sheet.jpeg" alt="观看管理" />
   <img width="32%" src="../.marketing/screenshots/ios/06-library-stats-overview.jpeg" alt="资料库统计" />
+  <br />
+  <img width="32%" src="../.marketing/screenshots/ios/07-timeline.jpeg" alt="播出时间轴" />
 </p>
 
 ### 深色
 
 <p align="center">
   <img width="32%" src="../.marketing/screenshots/ios/dark/01-poster-grid-view.jpeg" alt="海报网格视图" />
-  <img width="32%" src="../.marketing/screenshots/ios/dark/02-featured-library-card.jpeg" alt="精选卡片" />
+  <img width="32%" src="../.marketing/screenshots/ios/dark/02-coverflow-gallery.jpeg" alt="CoverFlow 图库" />
   <img width="32%" src="../.marketing/screenshots/ios/dark/03-library-list-view.jpeg" alt="列表视图" />
   <br />
   <img width="32%" src="../.marketing/screenshots/ios/dark/04-anime-detail-overview.jpeg" alt="作品详情" />
   <img width="32%" src="../.marketing/screenshots/ios/dark/05-watch-management-sheet.jpeg" alt="观看管理" />
   <img width="32%" src="../.marketing/screenshots/ios/dark/06-library-stats-overview.jpeg" alt="资料库统计" />
+  <br />
+  <img width="32%" src="../.marketing/screenshots/ios/dark/07-timeline.jpeg" alt="播出时间轴" />
 </p>
 
 ## iPhone Duo
@@ -84,6 +88,9 @@
   <br />
   <img width="49%" src="../.marketing/screenshots/ipad/03-watch-management-inspector.jpeg" alt="检查器中的观看管理" />
   <img width="49%" src="../.marketing/screenshots/ipad/04-library-stats-and-settings.jpeg" alt="资料库统计与设置" />
+  <br />
+  <img width="49%" src="../.marketing/screenshots/ipad/05-timeline-inspector.jpeg" alt="时间轴与检查器中的剧集卡片" />
+  <img width="49%" src="../.marketing/screenshots/ipad/06-coverflow-gallery.jpeg" alt="横屏 CoverFlow 图库" />
 </p>
 
 ### 深色
@@ -94,6 +101,9 @@
   <br />
   <img width="49%" src="../.marketing/screenshots/ipad/dark/03-watch-management-inspector.jpeg" alt="检查器中的观看管理" />
   <img width="49%" src="../.marketing/screenshots/ipad/dark/04-library-stats-and-settings.jpeg" alt="资料库统计与设置" />
+  <br />
+  <img width="49%" src="../.marketing/screenshots/ipad/dark/05-timeline-inspector.jpeg" alt="时间轴与检查器中的剧集卡片" />
+  <img width="49%" src="../.marketing/screenshots/ipad/dark/06-coverflow-gallery.jpeg" alt="横屏 CoverFlow 图库" />
 </p>
 
 ## Mac

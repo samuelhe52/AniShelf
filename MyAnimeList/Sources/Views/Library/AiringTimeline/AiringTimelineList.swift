@@ -362,9 +362,15 @@ fileprivate struct AiringTimelineSchedule: View {
                 guard hasContent, !isPlaced else { return }
                 withAnimation(.easeInOut(duration: 0.3)) { isPlaced = true }
             }
-            .onChange(of: scrollRequest) { _, request in
+            // A widget can select an episode before the schedule has its first layout.
+            .onChange(of: !isPlaced && scrollRequest?.episode != nil ? nil : scrollRequest) { _, request in
                 guard isPlaced, let request else { return }
-                if request.date < start {
+                if let episode = request.episode {
+                    if request.date < start { shownFrom = request.date }
+                    followsScroll = false
+                    focus.day = request.date
+                    position.scrollTo(id: AiringTimelineListItem.ID.episode(episode), anchor: .center)
+                } else if request.date < start {
                     showHistory(scrollingTo: request.date)
                 } else {
                     scroll(to: request.date)
@@ -591,8 +597,8 @@ fileprivate struct AiringTimelineListRow: View, @MainActor Equatable {
                     // Reminders change in an async call, which carries no animation.
                     .animation(.smooth(duration: 0.25), value: hasReminder)
                     HStack(spacing: 6) {
-                        if let number = row.episode?.episodeNumber {
-                            Text("Episode \(number)")
+                        if let number = row.airingNumber(for: entry) {
+                            number.listLabel
                         }
                         // One text whose words change, never one that comes or goes (see above).
                         (status.map { Text($0) } ?? Text(verbatim: ""))

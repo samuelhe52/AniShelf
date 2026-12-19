@@ -23,9 +23,15 @@ import SwiftUI
         let scrollInputs: LibraryScrollInputs
         let detailActions: LibraryEntryDetailActions
         let windowWidth: CGFloat
+        let phonePagingWidth: CGFloat?
+        let isLandscapePhone: Bool
+        let isImmersive: Bool
+        let toggleImmersion: (() -> Void)?
         let limitsPosterBias: Bool
         /// The aligned card; the gallery's own position, which the bookmark follows.
         @State private var currentEntryID: LibraryEntryIdentity?
+        @State private var isSwiping = false
+        @State private var selectionFeedback = false
         /// Holds the content where it was when the inspector resizes the Gallery, then eases to 0.
         @State private var inspectorShift: CGFloat = 0
 
@@ -34,54 +40,73 @@ import SwiftUI
             scrollInputs: LibraryScrollInputs,
             displayIDs: [LibraryEntryIdentity],
             detailActions: LibraryEntryDetailActions,
-            windowWidth: CGFloat,
+            windowSize: CGSize,
+            isLandscapePhone: Bool,
+            isImmersive: Bool,
+            toggleImmersion: (() -> Void)?,
             limitsPosterBias: Bool
         ) {
             self.bookmark = bookmark
             self.scrollInputs = scrollInputs
             self.detailActions = detailActions
-            self.windowWidth = windowWidth
+            self.windowWidth = windowSize.width
+            self.phonePagingWidth =
+                UIDevice.current.userInterfaceIdiom == .phone && !limitsPosterBias
+                ? max(windowSize.width, windowSize.height) : nil
+            self.isLandscapePhone = isLandscapePhone
+            self.isImmersive = isImmersive
+            self.toggleImmersion = toggleImmersion
             self.limitsPosterBias = limitsPosterBias
             // Start on the bookmarked card, so the first frame does not show the first one.
             self._currentEntryID = State(initialValue: bookmark.target(in: displayIDs) ?? displayIDs.first)
         }
 
         var body: some View {
-            Group {
-                if !scope.displayItems.isEmpty {
-                    libraryContent
-                } else {
-                    Color.clear
-                        .overlay {
-                            Text(emptyLibraryResource)
-                        }
-                }
+            if !scope.displayItems.isEmpty {
+                libraryContent
+            } else {
+                Color.clear.overlay { Text(emptyLibraryResource) }
             }
         }
 
         private var libraryContent: some View {
             VStack(spacing: 8) {
                 GeometryReader { geometry in
-                    let layout = LibraryGalleryLayoutPolicy().layout(
-                        for: .init(
-                            availableSize: CGSize(width: windowWidth, height: geometry.size.height),
-                            dynamicTypeSize: dynamicTypeSize,
-                            headerHeight: watchDatesEnabled ? watchDatesHeight : 0,
-                            limitsPosterBias: limitsPosterBias
-                        )
-                    )
-                    galleryViewport(layout: layout, size: geometry.size)
-                        .overlay(alignment: .top) {
-                            if layout.showsHeader, let entry = currentEntry {
-                                AnimeEntryDates(entry: entry, maximumWidth: layout.cardSize.width)
-                                    .frame(height: layout.headerHeight, alignment: .top)
-                                    .offset(y: layout.headerTop(in: geometry.size.height))
-                                    // Swipes that start on the dates still scroll the posters.
-                                    .allowsHitTesting(false)
+                    let size = geometry.size
+                    let padding: CGFloat = isImmersive ? 18 : 0
+                    let height = max(0, size.height - padding)
+                    let layout = shelfLayout(width: size.width, height: height)
+                    if phonePagingWidth != nil {
+                        let midY = geometry.frame(in: .global).midY
+                        AnimatedShelf(
+                            targetMidY: midY, targetWideFraction: layout.wideFraction,
+                            midY: midY, height: height, layout: layout, topPadding: padding
+                        ) { layout, height in
+                            // Keep the drawing and hit area as wide as the scroll viewport.
+                            shelf(layout: layout, size: CGSize(width: layout.viewportWidth, height: height))
+                        }
+                        // The spring can still be running when the phone turns back. Finish
+                        // with the window so the next turn starts at the current poster size.
+                        .animation(.easeInOut(duration: 0.3), value: size.height)
+                        // Anchor the resizing shelf to the middle of the space above the caption.
+                        // Its height and the rotating window can update on different frames.
+                        .geometryGroup()
+                        .frame(width: size.width, height: size.height)
+                        .highPriorityGesture(immersionGesture, isEnabled: toggleImmersion != nil)
+                    } else {
+                        shelf(layout: layout, size: size)
+                    }
+                }
+                GalleryCaption(entry: currentEntry, isImmersive: isImmersive)
+                    .accessibilityActions {
+                        if let toggleImmersion {
+                            if isImmersive {
+                                Button("Exit Immersive Mode", action: toggleImmersion)
+                            } else {
+                                Button("Enter Immersive Mode", action: toggleImmersion)
                             }
                         }
-                }
-                GalleryCaption(entry: currentEntry)
+                    }
                     .padding(.horizontal, 16)
             }
             .offset(x: inspectorShift)
@@ -95,6 +120,7 @@ import SwiftUI
                 // the column's edge moves it a few points per frame within 400–520 pt; sliding
                 // after every step of a drag makes the carousel flicker.
                 guard
+                    phonePagingWidth == nil,
                     old.window == new.window,
                     abs(old.gallery - new.gallery) >= Self.inspectorToggleMinimumWidthChange
                 else { return }
@@ -102,6 +128,67 @@ import SwiftUI
                 Task { @MainActor in
                     withAnimation(.smooth(duration: 0.4)) { inspectorShift = 0 }
                 }
+            }
+        }
+
+        private var immersionGesture: some Gesture {
+            MagnifyGesture(minimumScaleDelta: 0.02)
+                .onEnded { value in
+                    if isImmersive ? value.magnification < 0.9 : value.magnification > 1.1 {
+                        toggleImmersion?()
+                    }
+                }
+        }
+
+        private func shelfLayout(width: CGFloat, height: CGFloat) -> LibraryGalleryLayoutPolicy.Layout {
+            LibraryGalleryLayoutPolicy().layout(
+                for: .init(
+                    // During rotation the outer window can resize before the shelf. Never combine
+                    // the landscape width with a portrait height (or vice versa).
+                    availableSize: CGSize(width: phonePagingWidth == nil ? windowWidth : width, height: height),
+                    phonePagingWidth: phonePagingWidth,
+                    dynamicTypeSize: dynamicTypeSize,
+                    headerHeight: watchDatesEnabled ? watchDatesHeight : 0,
+                    limitsPosterBias: limitsPosterBias,
+                    isImmersive: isImmersive
+                )
+            )
+        }
+
+        private func shelf(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
+            galleryViewport(layout: layout, size: size)
+                .overlay(alignment: .top) {
+                    if layout.showsHeader, let entry = currentEntry {
+                        AnimeEntryDates(entry: entry, maximumWidth: layout.cardSize.width)
+                            .frame(height: layout.headerHeight, alignment: .top)
+                            .offset(y: layout.headerTop(in: size.height))
+                            // Swipes that start on the dates still scroll the posters.
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+
+        // Repack the neighbors at each intermediate card size instead of animating them
+        // to or from the 10,000 pt parking offset.
+        @Animatable
+        fileprivate struct AnimatedShelf<Content: View>: View {
+            let targetMidY: CGFloat
+            let targetWideFraction: CGFloat
+            var midY: CGFloat
+            var height: CGFloat
+            var layout: LibraryGalleryLayoutPolicy.Layout
+            var topPadding: CGFloat
+            let content: (LibraryGalleryLayoutPolicy.Layout, CGFloat) -> Content
+
+            var body: some View {
+                // Include the first frame, before the fraction leaves its old endpoint.
+                let rotating = layout.wideFraction != targetWideFraction
+                content(layout, height)
+                    .frame(height: height)
+                    .padding(.top, topPadding)
+                    // Rotation already animates the center. Only immersive mode's bar change jumps.
+                    .offset(y: rotating ? 0 : midY - targetMidY)
+                    .transaction { if rotating || midY != targetMidY { $0.animation = nil } }
             }
         }
 
@@ -135,16 +222,19 @@ import SwiftUI
         }
 
         private func galleryViewport(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
-            galleryScroll(layout: layout, slotHeight: size.height)
-                // A reflow changes the slot stride. Restore the selected ID in the new layout.
+            let scroll = layout.scrollMetrics(in: size.height)
+            return galleryScroll(layout: layout, scroll: scroll)
+                // Keep the phone's scroll coordinates fixed. Scale the drag distance instead
+                // of moving the selected target while UIKit rotates the window.
                 .id(layout.slotWidth)
-                // Keep the scroll geometry fixed as the inspector changes the visible pane.
-                // Otherwise the scroll view can adjust its offset as the margins change,
-                // moving the posters separately from the caption and inspector animation.
-                .frame(width: windowWidth)
-                .frame(width: size.width)
-                // Keep painting under the inspector while it slides in.
-                .clipShape(HorizontallyExtendedRect(overhang: abs(inspectorShift)))
+                // Scale both axes so a lifted poster and its menu preview share
+                // an aspect ratio throughout the system transition.
+                .frame(width: layout.viewportWidth, height: scroll.slotHeight)
+                .scaleEffect(layout.pagingScale)
+                .frame(width: size.width, height: size.height)
+                // Only the inspector needs horizontal clipping. On phones the window clips
+                // the shelf; a second clip can cut through the center card during rotation.
+                .clipShape(HorizontallyExtendedRect(overhang: phonePagingWidth ?? abs(inspectorShift)))
                 .contentShape(.interaction, Rectangle())
                 .overlay(alignment: .trailing) {
                     if interaction.inspectorPresentation != nil {
@@ -160,7 +250,10 @@ import SwiftUI
                 }
         }
 
-        private func galleryScroll(layout: LibraryGalleryLayoutPolicy.Layout, slotHeight: CGFloat) -> some View {
+        private func galleryScroll(
+            layout: LibraryGalleryLayoutPolicy.Layout,
+            scroll: LibraryGalleryLayoutPolicy.ScrollMetrics
+        ) -> some View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(scope.displayItems) { item in
@@ -168,17 +261,20 @@ import SwiftUI
                             item: item,
                             isCentered: currentEntryID == item.id,
                             layout: layout,
-                            viewportWidth: windowWidth,
-                            slotHeight: slotHeight,
+                            scroll: scroll,
+                            limitsArtwork: phonePagingWidth != nil,
                             detailActions: detailActions,
                             onToggleFavorite: toggleFavorite,
-                            onCenter: { center(item.id) }
+                            onCenter: {
+                                selectionFeedback.toggle()
+                                center(item.id)
+                            }
                         )
                     }
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, max(0, (windowWidth - layout.slotWidth) / 2), for: .scrollContent)
+            .contentMargins(.horizontal, max(0, (layout.viewportWidth - layout.slotWidth) / 2), for: .scrollContent)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("library-gallery")
             .animation(.default, value: scope.groupStrategy)
@@ -186,8 +282,10 @@ import SwiftUI
             .animation(.default, value: scope.sortStrategy)
             .animation(.default, value: scope.filters)
             .scrollClipDisabled()
+            .scrollEdgeEffectHidden(isLandscapePhone, for: .vertical)
             .coordinateSpace(name: LibraryGalleryLayoutPolicy.viewportSpace)
-            .scrollPosition(id: $currentEntryID)
+            .scrollPosition(id: galleryPosition)
+            .sensoryFeedback(.selection, trigger: selectionFeedback)
             .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             // Hold the restored card until the user swipes.
             .onAppear {
@@ -201,6 +299,7 @@ import SwiftUI
                 bookmark.record(entryID, order: scope.displayIDs)
                 interaction.focus(entry)
             }
+            .modifier(GalleryInspectorFollow(entryID: currentEntryID, detailActions: detailActions))
             // One handler for both, so a jump that also leaves a category goes to its entry.
             .onChange(of: scrollInputs) { old, new in
                 if new.request != old.request {
@@ -223,8 +322,23 @@ import SwiftUI
                 self.currentEntryID = neighbor
             }
             .onScrollPhaseChange { _, phase in
+                isSwiping = phase == .interacting || phase == .decelerating
                 if phase.isUserScroll { bookmark.userDidScroll() }
             }
+        }
+
+        // Only scroll-view writes count as swipes. Search, restoration and list edits
+        // write currentEntryID directly, even if they interrupt a decelerating swipe.
+        private var galleryPosition: Binding<LibraryEntryIdentity?> {
+            Binding(
+                get: { currentEntryID },
+                set: { id in
+                    if isSwiping, let id, let currentEntryID, id != currentEntryID {
+                        selectionFeedback.toggle()
+                    }
+                    currentEntryID = id
+                }
+            )
         }
 
         private func center(_ id: LibraryEntryIdentity) {
@@ -242,13 +356,77 @@ import SwiftUI
 
     }
 
+    /// Keep focus live, but don't rebuild the inspector for posters passing through the center.
+    struct GalleryInspectorFollow: ViewModifier {
+        @Environment(LibraryBrowseScope.self) private var scope
+        @Environment(LibraryEntryInteractionState.self) private var interaction
+        @State private var isScrolling = false
+        @State private var needsUpdate = false
+
+        let entryID: LibraryEntryIdentity?
+        let detailActions: LibraryEntryDetailActions
+
+        func body(content: Content) -> some View {
+            content
+                .onChange(of: entryID) {
+                    if isScrolling {
+                        needsUpdate = true
+                    } else {
+                        followSelection()
+                    }
+                }
+                .onScrollPhaseChange { _, phase in
+                    isScrolling = phase != .idle
+                    if !isScrolling && needsUpdate {
+                        needsUpdate = false
+                        followSelection()
+                    }
+                }
+        }
+
+        private func followSelection() {
+            guard let entryID,
+                !interaction.isMultiSelecting,
+                interaction.inspectorPresentation != nil,
+                interaction.presentedDetailEntryID != entryID,
+                let entry = scope.displayedEntry(for: entryID)
+            else { return }
+            detailActions.open(entry)
+        }
+    }
+
     fileprivate struct GalleryCaption: View {
-        @AppStorage(.episodeProgressTrackingEnabled) private var tracksEpisodes = false
+        @AppStorage(.episodeProgressTrackingEnabled) private var tracksEpisodes = true
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         let entry: AnimeEntry?
+        let isImmersive: Bool
 
         var body: some View {
+            if isImmersive {
+                HStack(spacing: 5) {
+                    Text(entry?.displayName ?? "").fontWeight(.semibold)
+                    if !metadata.isEmpty {
+                        Text(verbatim: "· " + metadata)
+                            .foregroundStyle(.secondary)
+                            .layoutPriority(1)
+                    }
+                }
+                .font(.subheadline)
+                .lineLimit(1, reservesSpace: true)
+                .accessibilityElement(children: .combine)
+            } else {
+                standardCaption
+                    // Let the reflection clear the returning title.
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.15)),
+                            removal: .opacity
+                        ))
+            }
+        }
+
+        private var standardCaption: some View {
             VStack(spacing: 3) {
                 Text(entry?.displayName ?? "")
                     .font(.headline)

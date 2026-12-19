@@ -40,12 +40,11 @@ struct TVMazeClient: Sendable {
     private let maxRateLimitRetries: Int
     private let performRequest: @Sendable (URLRequest) async throws -> TVMazeHTTPResponse
     private let sleep: @Sendable (UInt64) async throws -> Void
-    /// Runs before each retry so a caller's request budget covers retries too.
-    private let beforeRetry: @Sendable () async throws -> Void
+    private let reserveRequestSlots: @Sendable (Int) async throws -> Void
 
     // MARK: - Initialization
 
-    init(session: URLSession = .shared, beforeRetry: @escaping @Sendable () async throws -> Void = {}) {
+    init(session: URLSession = .shared) {
         self.init(
             baseURL: URL(string: "https://api.tvmaze.com")!,
             performRequest: { request in
@@ -59,7 +58,7 @@ struct TVMazeClient: Sendable {
                     retryAfter: response.value(forHTTPHeaderField: "Retry-After")
                 )
             },
-            beforeRetry: beforeRetry
+            reserveRequestSlots: { slots in try await TVMazeRequestPacer.shared.wait(slots: slots) }
         )
     }
 
@@ -70,13 +69,13 @@ struct TVMazeClient: Sendable {
         sleep: @escaping @Sendable (UInt64) async throws -> Void = { nanoseconds in
             try await Task.sleep(nanoseconds: nanoseconds)
         },
-        beforeRetry: @escaping @Sendable () async throws -> Void = {}
+        reserveRequestSlots: @escaping @Sendable (Int) async throws -> Void = { _ in }
     ) {
         self.baseURL = baseURL
         self.maxRateLimitRetries = max(0, maxRateLimitRetries)
         self.performRequest = performRequest
         self.sleep = sleep
-        self.beforeRetry = beforeRetry
+        self.reserveRequestSlots = reserveRequestSlots
     }
 
     // MARK: - Identifier Discovery
@@ -149,7 +148,9 @@ struct TVMazeClient: Sendable {
         let data = try await requestData(
             path: "/lookup/shows",
             queryItems: [queryItem],
-            returnsNilForNotFound: true
+            returnsNilForNotFound: true,
+            // A successful lookup redirects to the show, which URLSession follows.
+            requestSlots: 2
         )
         guard let data else { return nil }
         return try JSONDecoder().decode(TVMazeShowIDResponse.self, from: data).id
@@ -158,13 +159,15 @@ struct TVMazeClient: Sendable {
     private func requestData(
         path: String,
         queryItems: [URLQueryItem] = [],
-        returnsNilForNotFound: Bool = false
+        returnsNilForNotFound: Bool = false,
+        requestSlots: Int = 1
     ) async throws -> Data? {
         let request = try makeRequest(path: path, queryItems: queryItems)
         var rateLimitRetries = 0
         var canRetryGatewayFailure = true
 
         while true {
+            try await reserveRequestSlots(requestSlots)
             let response = try await performRequest(request)
 
             if response.statusCode == 404, returnsNilForNotFound {
@@ -173,7 +176,6 @@ struct TVMazeClient: Sendable {
 
             if response.statusCode == 429, rateLimitRetries < maxRateLimitRetries {
                 try await sleep(retryDelayNanoseconds(response: response, attempt: rateLimitRetries))
-                try await beforeRetry()
                 rateLimitRetries += 1
                 continue
             }
@@ -181,7 +183,6 @@ struct TVMazeClient: Sendable {
             if canRetryGatewayFailure, [502, 503, 504].contains(response.statusCode) {
                 canRetryGatewayFailure = false
                 try await sleep(500_000_000)
-                try await beforeRetry()
                 continue
             }
 
@@ -219,6 +220,21 @@ struct TVMazeClient: Sendable {
         }
 
         return 500_000_000 * UInt64(1 << attempt)
+    }
+}
+
+/// Shares TVMaze's budget across app clients, at one slot per 500 ms.
+actor TVMazeRequestPacer {
+    static let shared = TVMazeRequestPacer()
+
+    private var nextSlot = ContinuousClock.now
+
+    func wait(slots: Int = 1) async throws {
+        while nextSlot > ContinuousClock.now {
+            try await Task.sleep(until: nextSlot, clock: .continuous)
+        }
+        try Task.checkCancellation()
+        nextSlot = ContinuousClock.now + .milliseconds(500 * slots)
     }
 }
 

@@ -15,6 +15,7 @@ extension InfoFetcher {
     func airingTimelineSeries(
         tmdbID: Int, language: Language, seasons: [Int]
     ) async throws -> (details: TMDbSeriesBroadcastDetails, seasons: [Int: [TMDbNextEpisodeSchedule]]) {
+        let requestedAt = ContinuousClock.now
         let appended = ["external_ids"] + Set(seasons).sorted().map { "season/\($0)" }
         let data = try await tmdbResponseData(
             path: "/tv/\(tmdbID)",
@@ -24,7 +25,8 @@ extension InfoFetcher {
             ]
         )
         let decoder = JSONDecoder()
-        let details = try decoder.decode(TMDbSeriesBroadcastResponse.self, from: data).value
+        let details = try decoder.decode(TMDbSeriesBroadcastResponse.self, from: data)
+            .value(seriesID: tmdbID, language: language, requestedAt: requestedAt)
         let seasons = try decoder.decode(TMDbAppendedSeasonsResponse.self, from: data).seasons
         return (details, seasons)
     }

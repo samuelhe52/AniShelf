@@ -6,11 +6,12 @@
 //
 
 #if os(macOS)
+    import SubjectFrame
+    import SubjectFrameVision
     import CryptoKit
     import Foundation
     import ImageIO
     import Kingfisher
-    import ScreenSaverArtworkAnalysis
     import ScreenSaverKit
     import UniformTypeIdentifiers
 
@@ -40,7 +41,7 @@
         struct Image: Sendable {
             let filename: String
             let pixelSize: ScreenSaverManifest.Entry.PixelSize
-            var backdropRegions: [ScreenSaverManifest.Entry.SalientRegion]?
+            var backdropAnalysis: ArtworkAnalysis?
 
             var path: String { "\(ScreenSaverSnapshotReader.imagesDirectoryName)/\(filename)" }
 
@@ -87,20 +88,21 @@
             }
         }
 
-        nonisolated static func analyzeBackdrop(_ image: Image, in directory: URL) async throws
-            -> [ScreenSaverManifest.Entry.SalientRegion]?
-        {
-            let analysis = Task.detached(priority: .utility) { () -> [ScreenSaverManifest.Entry.SalientRegion]? in
-                guard !Task.isCancelled else { return nil }
-                return BackdropSaliency.regions(in: directory, backdrop: image.path)
+        nonisolated static func analyzeBackdrop(_ image: Image, in directory: URL) async throws -> ArtworkAnalysis? {
+            let task = Task.detached(priority: .utility) { () -> ArtworkAnalysis? in
+                let reader = ScreenSaverSnapshotReader(directory: directory)
+                guard !Task.isCancelled,
+                    let thumbnail = reader.image(at: image.path, maximumPixelSize: ArtworkAnalysis.maximumPixelSize)
+                else { return nil }
+                return try? ArtworkAnalysis.analyze(thumbnail)
             }
-            let regions = await withTaskCancellationHandler {
-                await analysis.value
+            let analysis = await withTaskCancellationHandler {
+                await task.value
             } onCancel: {
-                analysis.cancel()
+                task.cancel()
             }
             try Task.checkCancellation()
-            return regions
+            return analysis
         }
 
         nonisolated private static func encode(
@@ -117,12 +119,12 @@
                 throw ExportError.encodingFailed
             }
             try Task.checkCancellation()
-            let regions = isBackdrop ? BackdropSaliency.regions(in: image) : nil
+            let analysis = isBackdrop ? (try? ArtworkAnalysis.analyze(image)) : nil
             try Task.checkCancellation()
             return EncodedImage(
                 image: Image(
                     filename: filename, pixelSize: .init(width: image.width, height: image.height),
-                    backdropRegions: regions),
+                    backdropAnalysis: analysis),
                 data: buffer as Data
             )
         }

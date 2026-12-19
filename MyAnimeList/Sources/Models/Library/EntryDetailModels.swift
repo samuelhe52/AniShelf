@@ -55,12 +55,18 @@ struct EntryDetailPersonCard: Identifiable {
     let profileImage: TMDbImage?
 }
 
-struct EntryDetailSeasonCard: Identifiable {
+struct EntryDetailSeasonCard: Identifiable, Equatable {
     let id: Int
     let seasonNumber: Int
     let title: String
     let subtitle: String
     let posterImage: TMDbImage?
+    let episodeCount: Int?
+    var episodeListRevision = 0
+
+    func episodesRequestKey(seriesTMDbID: Int, language: Language) -> String {
+        "\(seriesTMDbID)-\(id)-\(language.rawValue)-\(episodeListRevision)"
+    }
 }
 
 struct EntryDetailEpisodeCard: Identifiable, Equatable {

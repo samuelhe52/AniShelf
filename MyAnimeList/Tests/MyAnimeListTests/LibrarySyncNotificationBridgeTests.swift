@@ -17,16 +17,13 @@
     struct LibrarySyncNotificationBridgeTests {
         @Test func remoteNotificationWaitsForAsyncSyncResult() async throws {
             let bridge = LibrarySyncNotificationBridge()
-            defer { bridge.onSyncRequested = nil }
-            var syncContinuation: CheckedContinuation<UIBackgroundFetchResult, Never>?
-            var syncStarted = false
+            let previousHandler = bridge.onSyncRequested
+            defer { bridge.onSyncRequested = previousHandler }
+            let sync = SyncTestSuspension<UIBackgroundFetchResult>(onTimeout: .failed)
             var completionResult: UIBackgroundFetchResult?
 
             bridge.onSyncRequested = {
-                syncStarted = true
-                return await withCheckedContinuation { continuation in
-                    syncContinuation = continuation
-                }
+                await sync.pause("the remote notification sync")
             }
 
             bridge.application(
@@ -37,25 +34,19 @@
                 }
             )
 
-            for _ in 0..<10 where !syncStarted {
-                await Task.yield()
-            }
-
-            #expect(syncStarted)
+            try await waitForSyncTestCondition("the remote notification sync to pause") { sync.isWaiting }
             #expect(completionResult == nil)
 
-            let continuation = try #require(syncContinuation)
-            continuation.resume(returning: .failed)
-
-            for _ in 0..<10 where completionResult == nil {
-                await Task.yield()
-            }
+            sync.resume(returning: .failed)
+            try await waitForSyncTestCondition("the remote notification completion") { completionResult != nil }
 
             #expect(completionResult == .failed)
         }
 
-        @Test func remoteNotificationWithoutSyncHandlerReportsNoData() async {
+        @Test func remoteNotificationWithoutSyncHandlerReportsNoData() async throws {
             let bridge = LibrarySyncNotificationBridge()
+            let previousHandler = bridge.onSyncRequested
+            defer { bridge.onSyncRequested = previousHandler }
             bridge.onSyncRequested = nil
             var completionResult: UIBackgroundFetchResult?
 
@@ -67,9 +58,7 @@
                 }
             )
 
-            for _ in 0..<10 where completionResult == nil {
-                await Task.yield()
-            }
+            try await waitForSyncTestCondition("the remote notification completion") { completionResult != nil }
 
             #expect(completionResult == .noData)
         }
@@ -103,8 +92,7 @@
             let identifier = UIBackgroundTaskIdentifier(rawValue: 42)
             var beginCount = 0
             var endedIdentifiers: [UIBackgroundTaskIdentifier] = []
-            var operationStarted = false
-            var operationContinuation: CheckedContinuation<Void, Never>?
+            let operation = SyncTestSuspension<Void>()
             let controller = LibrarySyncBackgroundExecutionController(
                 beginBackgroundTask: { _, _ in
                     beginCount += 1
@@ -116,23 +104,16 @@
             controller.run(
                 onExpiration: {},
                 operation: {
-                    operationStarted = true
-                    await withCheckedContinuation { continuation in
-                        operationContinuation = continuation
-                    }
+                    await operation.pause("the protected background sync")
                 }
             )
-            while !operationStarted {
-                await Task.yield()
-            }
+            try await waitForSyncTestCondition("the protected background sync to pause") { operation.isWaiting }
 
             #expect(beginCount == 1)
             #expect(endedIdentifiers.isEmpty)
 
-            operationContinuation?.resume()
-            for _ in 0..<10 where endedIdentifiers.isEmpty {
-                await Task.yield()
-            }
+            operation.resume()
+            try await waitForSyncTestCondition("the background task to end") { !endedIdentifiers.isEmpty }
 
             #expect(endedIdentifiers == [identifier])
         }
@@ -187,13 +168,11 @@
                     }
                 }
             )
-            while !operationStarted {
-                await Task.yield()
-            }
+            try await waitForSyncTestCondition("the protected background sync to start") { operationStarted }
 
             expirationHandler?()
-            for _ in 0..<100 where !operationObservedCancellation {
-                try await Task.sleep(nanoseconds: 1_000_000)
+            try await waitForSyncTestCondition("the background sync to observe cancellation") {
+                operationObservedCancellation
             }
 
             #expect(expirationActionCount == 1)

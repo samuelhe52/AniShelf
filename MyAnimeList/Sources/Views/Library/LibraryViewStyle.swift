@@ -45,7 +45,7 @@ enum LibraryGalleryStyle: String, CaseIterable {
 
     var nameResource: LocalizedStringResource {
         switch self {
-        case .carousel: "Carousel"
+        case .carousel: "CoverFlow"
         case .classic: "Classic"
         }
     }

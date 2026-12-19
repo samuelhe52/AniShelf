@@ -8,12 +8,12 @@
 import DataProvider
 import Foundation
 import Observation
+import SwiftData
 import SwiftUI
 import TMDb
 
 typealias EntryDetailInfoLoader =
     @Sendable (AnimeType, Int, Language) async throws -> AnimeEntryDetailDTO
-typealias EntryDetailPersistenceSaver = @MainActor () throws -> Void
 
 @MainActor
 @Observable
@@ -148,17 +148,31 @@ final class EntryDetailViewModel {
 
     private let repository: LibraryRepository
     private let infoFetcher: InfoFetcher
-    private let detailInfoLoader: EntryDetailInfoLoader
-    private let detailPersistenceSaver: EntryDetailPersistenceSaver
+    private let detailInfoLoader: @Sendable (AnimeType, Int, Language) async throws -> EntryDetailResponse
 
     private(set) var isLoading = false
     private(set) var loadError: String?
     private(set) var heroImage: TMDbImage?
     private(set) var logoImage: TMDbImage?
     private(set) var primaryLinkURL: URL?
-    private(set) var displayTitle = ""
+    private var fallbackTitle = ""
+    @ObservationIgnored private weak var seasonEntry: AnimeEntry?
+    @ObservationIgnored private var seasonWasManaged = false
+
+    /// All open seasons follow their shared series, even if only a sibling was refreshed.
+    var displayTitle: String {
+        guard let seasonEntry, !seasonEntry.isDeleted,
+            !seasonWasManaged || seasonEntry.modelContext != nil,
+            let parent = seasonEntry.parentSeriesEntry, !parent.isDeleted,
+            !seasonWasManaged || parent.modelContext != nil
+        else { return fallbackTitle }
+        return parent.name
+    }
+
     private(set) var subtitleText: String?
     private(set) var metadataLineItems: [String] = []
+    /// Used when the landscape shortcut already shows the runtime or episode count.
+    private(set) var metadataWithoutLength: [String] = []
     private(set) var overviewText = String(localized: EntryDetailL10n.noOverviewAvailable)
     private(set) var genreNames: [String] = []
     private(set) var statCards: [EntryDetailStatCard] = []
@@ -183,10 +197,7 @@ final class EntryDetailViewModel {
     /// The request whose stored values are showing; `loadedRequestKey` is set once they are
     /// also current.
     private var preparedRequestKey: String?
-    /// The request last fetched from the network, which also settles whether a logo exists.
-    private var fetchedRequestKey: String?
-    /// The request the current generation loads; only a different request starts a new one.
-    private var loadingRequestKey: String?
+    /// A different request or a manual refresh supersedes the current generation.
     private var loadGeneration = 0
     private var activeLoadCount = 0
 
@@ -197,27 +208,25 @@ final class EntryDetailViewModel {
     init(
         repository: LibraryRepository,
         infoFetcher: InfoFetcher = .init(),
-        detailInfoLoader: EntryDetailInfoLoader? = nil,
-        detailPersistenceSaver: EntryDetailPersistenceSaver? = nil
+        detailInfoLoader: EntryDetailInfoLoader? = nil
     ) {
         self.repository = repository
         self.infoFetcher = infoFetcher
-        self.detailInfoLoader = detailInfoLoader ?? Self.defaultDetailInfoLoader(infoFetcher)
-        self.detailPersistenceSaver =
-            detailPersistenceSaver
-            ?? repository.save
-    }
-
-    private static func defaultDetailInfoLoader(_ infoFetcher: InfoFetcher) -> EntryDetailInfoLoader {
+        if let detailInfoLoader {
+            self.detailInfoLoader = { type, id, language in
+                EntryDetailResponse(detail: try await detailInfoLoader(type, id, language))
+            }
+            return
+        }
         #if DEBUG || LIBRARY_FIXTURES
-            // Fixture entries have no TMDb records (docs-ai 026).
             if LibraryFixture.active != nil {
-                return { _, tmdbID, language in
-                    try LibraryFixture.detail(tmdbID: tmdbID, language: language)
+                self.detailInfoLoader = { _, tmdbID, language in
+                    EntryDetailResponse(detail: try LibraryFixture.detail(tmdbID: tmdbID, language: language))
                 }
+                return
             }
         #endif
-        return { entryType, tmdbID, language in
+        self.detailInfoLoader = { entryType, tmdbID, language in
             try await infoFetcher.detailInfo(entryType: entryType, tmdbID: tmdbID, language: language)
         }
     }
@@ -227,14 +236,21 @@ final class EntryDetailViewModel {
     func prepare(for entry: AnimeEntry, language: Language) {
         let requestKey = Self.requestKey(for: entry, language: language)
         guard preparedRequestKey != requestKey else { return }
+        beginLoadGeneration()
+        isLoading = false
         preparedRequestKey = requestKey
         loadedRequestKey = nil
         appliedDetailContent = nil
 
-        displayTitle = entry.displayName
-        subtitleText = nil
+        seasonEntry = entry.isSeason ? entry : nil
+        seasonWasManaged = seasonEntry?.modelContext != nil
+        // Retain the last readable text until the new language arrives, including on failure.
+        fallbackTitle = entry.detail?.title ?? entry.name
+        subtitleText = entry.detail?.subtitle
         metadataLineItems = []
-        overviewText = entry.displayOverview ?? String(localized: EntryDetailL10n.noOverviewAvailable)
+        metadataWithoutLength = []
+        overviewText =
+            entry.detail?.overview ?? entry.displayOverview ?? String(localized: EntryDetailL10n.noOverviewAvailable)
         genreNames = []
         statCards = []
         productionCompanies = []
@@ -245,7 +261,7 @@ final class EntryDetailViewModel {
         collapseSeriesSeasonsByDefault = false
         characterSectionTitle = EntryDetailL10n.characters
         primaryLinkURL = entry.linkToDetails
-        heroImage = entry.backdropImage ?? entry.posterImage(.posterFull)
+        heroImage = entry.detailBackdropImage ?? entry.posterImage(.posterFull)
         logoImage = nil
         loadError = nil
         if let detail = entry.detail, detail.language == language.rawValue {
@@ -255,28 +271,18 @@ final class EntryDetailViewModel {
         }
     }
 
-    /// Fetches unless the stored detail is current.
-    ///
-    /// A header that shows the title logo passes `includesTitleLogo`, so a stored detail
-    /// predating logos is fetched once.
-    func load(for entry: AnimeEntry, language: Language, includesTitleLogo: Bool = false) async {
+    func load(for entry: AnimeEntry, language: Language) async {
         guard !Task.isCancelled else { return }
-
         let requestKey = Self.requestKey(for: entry, language: language)
-        // A no-op when the session already prepared this entry and language.
         prepare(for: entry, language: language)
-        let needsLogo = includesTitleLogo && logoImage == nil && fetchedRequestKey != requestKey
-        guard loadedRequestKey != requestKey || needsLogo else { return }
+        guard loadedRequestKey != requestKey else { return }
 
-        // Only a different request supersedes an in-flight load. SwiftUI can start a second
-        // load for the same request from a view it then discards, as when the inspector
-        // restores its selection at launch; whichever load finishes uncancelled applies.
-        if loadingRequestKey != requestKey {
-            loadGeneration += 1
-            loadingRequestKey = requestKey
-            activeLoadCount = 0
-        }
+        let context = entry.modelContext
+        let id = entry.id
+        let identity = entry.libraryIdentity
+        let parentID = entry.parentSeriesEntry?.id
         let generation = loadGeneration
+        let started = ContinuousClock.now
         activeLoadCount += 1
         loadError = nil
         isLoading = true
@@ -287,16 +293,30 @@ final class EntryDetailViewModel {
             }
         }
 
-        do {
-            let detailDTO = try await detailInfoLoader(entry.type, entry.tmdbID, language)
-            guard loadGeneration == generation, !Task.isCancelled else { return }
+        func isCurrentTarget() -> Bool {
+            loadGeneration == generation && !Task.isCancelled && entry.modelContext === context
+                && !entry.isDeleted && entry.id == id && entry.libraryIdentity == identity
+                && entry.parentSeriesEntry?.id == parentID
+        }
 
-            let fetchedContent = LibraryMetadataRefreshDetailComparator.content(of: detailDTO)
-            let detail = try replaceAndPersistDetail(
-                for: entry,
-                with: detailDTO,
-                fetchedContent: fetchedContent
-            )
+        do {
+            let response = try await detailInfoLoader(entry.type, entry.tmdbID, language)
+            guard isCurrentTarget(), response.detail.language == language.rawValue
+            else { return }
+
+            let detail: AnimeEntryDetail
+            if let context {
+                let writer = LibraryMetadataRefreshWriter(modelContainer: context.container)
+                detail = try writer.applyDetailLoad(
+                    to: entry, response: response, language: language, save: repository.saveLoadedDetail
+                )
+                repository.recordMetadataWrite(id, at: started)
+                if let parentID { repository.recordMetadataWrite(parentID, at: started) }
+            } else {
+                // Detached preview entries have no store to write to.
+                detail = entry.replaceDetail(from: response.detail)
+            }
+            let fetchedContent = LibraryMetadataRefreshDetailComparator.content(of: detail)
             // Skip reapplying, and its refresh animation, only when this display already
             // shows the response. The stored detail can match because another model saved it.
             if loadedRequestKey != requestKey || appliedDetailContent != fetchedContent {
@@ -304,40 +324,29 @@ final class EntryDetailViewModel {
                 fetchedDetailRevision += 1
             }
             loadedRequestKey = requestKey
-            fetchedRequestKey = requestKey
+        } catch EntryMetadataRefreshError.targetChanged {
+            return
         } catch {
-            guard loadGeneration == generation, !Task.isCancelled, !Self.isCancellation(error) else { return }
+            guard isCurrentTarget(), !Self.isCancellation(error) else { return }
             loadError = error.localizedDescription
         }
     }
 
-    private func replaceAndPersistDetail(
-        for entry: AnimeEntry,
-        with detailDTO: AnimeEntryDetailDTO,
-        fetchedContent: LibraryMetadataRefreshDetailComparator.Content
-    ) throws -> AnimeEntryDetail {
-        // A header can fetch again to look for a missing logo. An unchanged response must
-        // not rewrite the SwiftData graph and invalidate every library row's snapshot.
-        if let detail = entry.detail,
-            LibraryMetadataRefreshDetailComparator.content(of: detail) == fetchedContent
-        {
-            return detail
-        }
-        let previousDetailSnapshot = entry.detail?.snapshotDTO()
-        let detail = entry.replaceDetail(from: detailDTO)
+    private func beginLoadGeneration() {
+        loadGeneration += 1
+        activeLoadCount = 0
+    }
 
-        do {
-            try detailPersistenceSaver()
-            return detail
-        } catch {
-            if let previousDetailSnapshot {
-                detail.apply(dto: previousDetailSnapshot)
-            } else {
-                entry.detail = nil
-                detail.modelContext?.delete(detail)
-            }
-            throw error
-        }
+    func applyManualRefresh(_ detail: AnimeEntryDetail, for entry: AnimeEntry, language: Language) {
+        let requestKey = Self.requestKey(for: entry, language: language)
+        // A late load may still be suspended, even after its task was cancelled.
+        beginLoadGeneration()
+        isLoading = false
+        loadError = nil
+        preparedRequestKey = requestKey
+        loadedRequestKey = requestKey
+        apply(detail: detail, entry: entry, language: language, isManualRefresh: true)
+        fetchedDetailRevision += 1
     }
 
     func refreshDisplayedDetail(for entry: AnimeEntry, language: Language) {
@@ -408,15 +417,17 @@ final class EntryDetailViewModel {
         )
     }
 
-    private func apply(detail: AnimeEntryDetail, entry: AnimeEntry, language: Language) {
+    private func apply(
+        detail: AnimeEntryDetail, entry: AnimeEntry, language: Language, isManualRefresh: Bool = false
+    ) {
         appliedDetailContent = LibraryMetadataRefreshDetailComparator.content(of: detail)
-        displayTitle = detail.title
+        fallbackTitle = detail.title
         subtitleText = detail.subtitle
         overviewText =
             detail.overview ?? entry.displayOverview
             ?? String(localized: EntryDetailL10n.noOverviewAvailable)
         genreNames = Self.localizedGenreNames(detail.genreIDs, language: language)
-        heroImage = entry.backdropImage ?? entry.posterImage(.posterFull)
+        heroImage = entry.detailBackdropImage ?? entry.posterImage(.posterFull)
         logoImage = detail.logoImage
         primaryLinkURL = detail.primaryLinkURL ?? entry.linkToDetails
         characterSectionTitle = EntryDetailL10n.characters
@@ -429,27 +440,20 @@ final class EntryDetailViewModel {
         }
         let primaryProductionCompany = productionCompanies.first
 
-        metadataLineItems =
-            switch entry.type {
-            case .movie:
-                [
-                    detail.airDate?.formatted(date: .abbreviated, time: .omitted),
-                    detail.runtimeMinutes.map(Self.minutesText),
-                    detail.status.map { Self.localizedStatus($0, language: language) }
-                ].compactMap(\.self)
-            case .series:
-                [
-                    detail.airDate?.formatted(date: .abbreviated, time: .omitted),
-                    detail.status.map { Self.localizedStatus($0, language: language) },
-                    detail.seasonCount.map(Self.seasonCountText)
-                ].compactMap(\.self)
-            case .season:
-                [
-                    detail.airDate?.formatted(date: .abbreviated, time: .omitted),
-                    detail.episodeCount.map(Self.episodeCountText),
-                    detail.status.map { Self.localizedStatus($0, language: language) }
-                ].compactMap(\.self)
-            }
+        let date = detail.airDate?.formatted(date: .abbreviated, time: .omitted)
+        let status = detail.status.map { Self.localizedStatus($0, language: language) }
+        switch entry.type {
+        case .series:
+            metadataLineItems = [date, status, detail.seasonCount.map(Self.seasonCountText)].compactMap(\.self)
+            metadataWithoutLength = metadataLineItems
+        case .movie, .season:
+            let length =
+                entry.type == .movie
+                ? detail.runtimeMinutes.map(Self.minutesText)
+                : detail.episodeCount.map(Self.episodeCountText)
+            metadataLineItems = [date, length, status].compactMap(\.self)
+            metadataWithoutLength = [date, status].compactMap(\.self)
+        }
 
         statCards = [
             detail.voteAverage.map {
@@ -494,22 +498,35 @@ final class EntryDetailViewModel {
             )
         }
         staffCards = Self.displayedStaffCards(from: detail.orderedStaff, language: language)
+        // Only an explicit refresh invalidates expanded lists. In particular, an automatic
+        // count correction must not start a second round of episode requests.
+        let previousSeasons = Dictionary(uniqueKeysWithValues: seasonCards.lazy.map { ($0.id, $0) })
         seasonCards = Self.orderedSeasonSummaries(detail.seasons).map {
-            EntryDetailSeasonCard(
+            var card = EntryDetailSeasonCard(
                 id: $0.id,
                 seasonNumber: $0.seasonNumber,
                 title: $0.title,
                 subtitle: Self.seasonLabelText($0.seasonNumber),
-                posterImage: $0.posterImage
+                posterImage: $0.posterImage,
+                episodeCount: $0.episodeCount
             )
+            if let previous = previousSeasons[card.id] {
+                card.episodeListRevision = previous.episodeListRevision
+                if isManualRefresh && card != previous { card.episodeListRevision += 1 }
+            }
+            return card
         }
-        collapseSeriesSeasonsByDefault =
-            entry.type == .series
-            && EntryDetailSeasonExpansionPolicy.shouldCollapseSeriesSeasonsByDefault(
-                episodeCount: detail.episodeCount,
-                seasonCount: detail.seasonCount,
-                seasonCardCount: seasonCards.count
-            )
+        // The default participates in each disclosure's view identity. Keep the user's
+        // expansion state when a refreshed total crosses the large-series threshold.
+        if previousSeasons.isEmpty {
+            collapseSeriesSeasonsByDefault =
+                entry.type == .series
+                && EntryDetailSeasonExpansionPolicy.shouldCollapseSeriesSeasonsByDefault(
+                    episodeCount: detail.episodeCount,
+                    seasonCount: detail.seasonCount,
+                    seasonCardCount: seasonCards.count
+                )
+        }
         episodeCards = detail.orderedEpisodes.map {
             EntryDetailEpisodeCard(
                 id: $0.id,

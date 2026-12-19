@@ -862,8 +862,8 @@ actor AiringReminderManager {
         timingOffsetMinutes: Int
     ) -> String {
         let episodeLabel: String
-        if let seasonNumber, let episodeNumber {
-            episodeLabel = String(format: "S%02dE%02d", seasonNumber, episodeNumber)
+        if let number = AiringEpisodeNumber(season: seasonNumber, episode: episodeNumber) {
+            episodeLabel = number.code
         } else {
             episodeLabel = String(localized: "New episode")
         }

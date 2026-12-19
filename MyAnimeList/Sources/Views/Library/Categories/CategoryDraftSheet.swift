@@ -7,6 +7,58 @@
 
 import SwiftUI
 
+/// Batches that arrive during a ripple share its four ticks, including ticks already played.
+struct CategoryMatchRipple {
+    private var total = 0
+    private var played = 0
+
+    var isActive: Bool { total > 0 }
+
+    mutating func merge(_ matches: Int) {
+        guard matches > 0 else { return }
+        total = min(4, total + matches)
+    }
+
+    mutating func takeTick() -> Bool {
+        guard played < total else {
+            self = Self()
+            return false
+        }
+        played += 1
+        return true
+    }
+}
+
+#if os(iOS)
+    fileprivate struct CategoryMatchFeedback: ViewModifier {
+        let draft: CategoryDraftModel
+        @State private var ripple = CategoryMatchRipple()
+        @State private var tick = false
+
+        func body(content: Content) -> some View {
+            content
+                .sensoryFeedback(.selection, trigger: tick)
+                .onChange(of: draft.checkedMatchCount) { old, new in
+                    ripple.merge(new - old)
+                }
+                .task(id: ripple.isActive) {
+                    guard ripple.isActive else { return }
+                    while !Task.isCancelled, ripple.takeTick() {
+                        tick.toggle()
+                        try? await Task.sleep(for: .milliseconds(90))
+                    }
+                }
+                .onChange(of: draft.state) { _, state in
+                    switch state {
+                    case .checking, .review: break
+                    default: ripple = CategoryMatchRipple()
+                    }
+                }
+                .onDisappear { ripple = CategoryMatchRipple() }
+        }
+    }
+#endif
+
 /// "Describe a Category": the user writes what the category holds, watches the model sort
 /// the library into it, adjusts the result, and applies it.
 ///
@@ -70,6 +122,9 @@ struct CategoryDraftSheet: View {
             .toolbar { toolbar }
         }
         .macSheetFrame(width: 480, height: 560)
+        #if os(iOS)
+            .modifier(CategoryMatchFeedback(draft: draft))
+        #endif
         .alert("Could Not Create the Category", isPresented: $showsApplyFailure) {
             Button("OK", role: .cancel) {}
         } message: {

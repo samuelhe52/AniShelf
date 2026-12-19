@@ -9,13 +9,8 @@ import DataProvider
 import SwiftUI
 
 struct EntryDetailHeroSection: View {
-    let image: TMDbImage?
-    let logoImage: TMDbImage?
-    let displayTitle: String
-    let subtitleText: String?
-    let metadataLineItems: [String]
-    let genreNames: [String]
-    let accentColor: Color
+    let title: EntryDetailTitleBlock
+    let artwork: EntryDetailArtwork
     let pageBackground: Color
     let scrollCoordinateSpaceName: String
     let height: CGFloat
@@ -55,7 +50,7 @@ struct EntryDetailHeroSection: View {
             // The inspector sits on a system material, so the artwork fades to transparent
             // instead of to a color.
             Color.clear
-                .overlay { heroArtwork }
+                .overlay { artwork }
                 // A lighter top scrim than iOS; the toolbar's glass controls need less help.
                 .overlay {
                     LinearGradient(
@@ -75,7 +70,7 @@ struct EntryDetailHeroSection: View {
                 }
         #else
             Color.clear
-                .overlay { heroArtwork }
+                .overlay { artwork }
                 // Top scrim — keeps toolbar buttons legible
                 .overlay {
                     LinearGradient(
@@ -110,55 +105,81 @@ struct EntryDetailHeroSection: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
 
-            VStack(alignment: .center, spacing: 6) {
-                if let logoImage {
-                    KFImageView(image: logoImage, diskCacheExpiration: .longTerm)
-                        .id(logoImage)
-                        .scaledToFit()
-                        .frame(maxWidth: 280)
-                        .frame(height: 78)
-                        .shadow(color: .black.opacity(0.28), radius: 10, y: 6)
-                } else {
-                    Text(displayTitle)
-                        .font(.largeTitle.weight(.bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.78)
-                        .multilineTextAlignment(.center)
-                }
-
-                if let subtitleText {
-                    Text(subtitleText)
-                        .font(.subheadline.weight(.regular))
-                        .foregroundStyle(.white.opacity(0.82))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                }
-
-                if !metadataLineItems.isEmpty {
-                    Text(metadataLineItems.joined(separator: "  ·  "))
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.68))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                }
-
-                if !genreNames.isEmpty {
-                    Text(genreNames.joined(separator: ", "))
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.56))
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: 360)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 36)
-            .frame(maxWidth: .infinity)
+            title
+                .frame(maxWidth: 360)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 36)
+                .frame(maxWidth: .infinity)
         }
     }
+}
 
-    @ViewBuilder
-    private var heroArtwork: some View {
+struct EntryDetailTitleBlock: View {
+    let alignment: HorizontalAlignment
+    let logoImage: TMDbImage?
+    let displayTitle: String
+    let subtitleText: String?
+    let metadataLineItems: [String]
+    let genreNames: [String]
+    let isExpanded: Bool
+
+    var body: some View {
+        let centered = alignment == .center
+        let logoHeight: CGFloat = centered ? 78 : 70
+        VStack(alignment: alignment, spacing: isExpanded ? 10 : 6) {
+            if let logoImage {
+                KFImageView(image: logoImage, diskCacheExpiration: .longTerm)
+                    .id(logoImage)
+                    .accessibilityLabel(displayTitle)
+                    .scaledToFit()
+                    .frame(
+                        maxWidth: isExpanded ? .infinity : (centered ? 280 : 275),
+                        alignment: Alignment(horizontal: alignment, vertical: .center)
+                    )
+                    .frame(
+                        minHeight: isExpanded ? nil : logoHeight, maxHeight: isExpanded ? 144 : logoHeight,
+                        alignment: centered ? .center : .bottom
+                    )
+                    .shadow(color: centered ? .clear : .white.opacity(0.68), radius: 1.5)
+                    .shadow(color: .black.opacity(0.28), radius: 10, y: 6)
+            } else {
+                Text(displayTitle)
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.78)
+            }
+
+            if let subtitleText {
+                Text(subtitleText)
+                    .font(isExpanded ? .title3 : .subheadline.weight(.regular))
+                    .foregroundStyle(.white.opacity(isExpanded ? 0.95 : 0.82))
+                    .lineLimit(2)
+            }
+
+            if !metadataLineItems.isEmpty {
+                Text(metadataLineItems.joined(separator: "  ·  "))
+                    .font(centered ? .footnote : (isExpanded ? Font.body : .subheadline).weight(.medium))
+                    .foregroundStyle(.white.opacity(centered ? 0.68 : (isExpanded ? 0.92 : 0.96)))
+                    .lineLimit(2)
+            }
+
+            if !genreNames.isEmpty {
+                Text(genreNames.joined(separator: ", "))
+                    .font(centered ? .caption : (isExpanded ? .subheadline : .footnote))
+                    .foregroundStyle(.white.opacity(centered ? 0.56 : (isExpanded ? 0.78 : 0.82)))
+                    .lineLimit(1)
+            }
+        }
+        .multilineTextAlignment(alignment == .center ? .center : .leading)
+    }
+}
+
+struct EntryDetailArtwork: View {
+    let image: TMDbImage?
+    let accentColor: Color
+
+    var body: some View {
         if let image {
             // The Mac inspector reuses this view across entries; a new image is a new view.
             KFImageView(image: image, diskCacheExpiration: .longTerm)
@@ -182,6 +203,8 @@ struct EntryDetailHeroSection: View {
 }
 
 struct DetailStatCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var tileHeight: CGFloat = 85
     @Environment(\.popupPanelStyle) private var panelStyle
     let card: EntryDetailStatCard
 
@@ -189,7 +212,27 @@ struct DetailStatCard: View {
 
     var body: some View {
         switch panelStyle {
-        case .glass: tile
+        case .glass:
+            Group {
+                if typeSize.isAccessibilitySize {
+                    LabeledContent {
+                        Text(card.value)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                    } label: {
+                        Label {
+                            Text(String(localized: card.title))
+                        } icon: {
+                            Image(systemName: card.symbolName).foregroundStyle(.blue)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    tile
+                }
+            }
+            .padding(16)
+            .popupGlassPanel(cornerRadius: 24)
         case .grouped: compactTile
         }
     }
@@ -229,13 +272,13 @@ struct DetailStatCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, minHeight: 85, maxHeight: 85, alignment: .topLeading)
-        .padding(16)
-        .popupGlassPanel(cornerRadius: 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: max(85, tileHeight), alignment: .top)
     }
 }
 
 struct EntryDetailQuickActionsRow: View {
+    @State private var favoriteFeedback = false
     @Environment(\.popupPanelStyle) private var panelStyle
     @State private var editingReminder: AiringReminderSubscription?
     @State private var newCategoryPrompt: LibraryCategoryNamePrompt?
@@ -256,6 +299,8 @@ struct EntryDetailQuickActionsRow: View {
     let onShare: () -> Void
     let onToggleFavorite: () -> Void
     let onChangePoster: () -> Void
+    let canRefreshMetadata: Bool
+    let onRefreshMetadata: () -> Void
     let onPresentBroadcastValidation: () -> Void
     let onRetryBroadcast: () -> Void
     let onConvert: () async -> Void
@@ -282,8 +327,12 @@ struct EntryDetailQuickActionsRow: View {
             PopupActionCircleButton(
                 systemImage: isFavorite ? "heart.fill" : "heart",
                 tint: isFavorite ? .pink : .primary,
-                action: onToggleFavorite
+                action: {
+                    favoriteFeedback.toggle()
+                    onToggleFavorite()
+                }
             )
+            .sensoryFeedback(.impact(weight: .light), trigger: favoriteFeedback)
             .macHelp(Text(isFavorite ? "Remove from Favorites" : "Add to Favorites"))
 
             Menu {
@@ -304,6 +353,9 @@ struct EntryDetailQuickActionsRow: View {
                 Button(action: onChangePoster) {
                     Label(EntryDetailL10n.changePoster, systemImage: "photo.on.rectangle")
                 }
+
+                Button("Refresh Metadata", systemImage: "arrow.clockwise", action: onRefreshMetadata)
+                    .disabled(!canRefreshMetadata || conversionInProgress)
 
                 #if !os(macOS)
                     // The Mac tracking card has a Categories row instead.

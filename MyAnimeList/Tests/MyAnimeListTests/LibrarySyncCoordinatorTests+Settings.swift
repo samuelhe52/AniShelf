@@ -32,9 +32,11 @@ extension LibrarySyncCoordinatorTests {
         )
 
         let ordinary = Task { await store.performLibrarySyncResult(trigger: .manualRetry) }
-        while !database.isFetchSuspended { await Task.yield() }
+        try await waitForSyncTestCondition("the mock CloudKit fetch to pause") { database.isFetchSuspended }
         let bootstrap = Task { await store.bootstrapLibraryCloudSyncEnablementOutcome() }
-        while store.libraryCloudSyncStatus.bootstrapState != .running { await Task.yield() }
+        try await waitForSyncTestCondition("bootstrap to start") {
+            store.libraryCloudSyncStatus.bootstrapState == .running
+        }
         #expect(store.preferences.hasUnknownCloudSyncedSettingsValues)
 
         database.resumeSuspendedFetch()
@@ -357,10 +359,7 @@ extension LibrarySyncCoordinatorTests {
         let syncTask = Task {
             await coordinator.syncResult(trigger: .localChange)
         }
-        for _ in 0..<50 where !database.isSaveSuspended {
-            try await Task.sleep(nanoseconds: 1_000_000)
-        }
-        #expect(database.isSaveSuspended)
+        try await waitForSyncTestCondition("the mock CloudKit settings save to pause") { database.isSaveSuspended }
 
         let updatedSettings = LibrarySettingsSyncSnapshot(
             updatedAt: referenceDate(year: 2026, month: 6, day: 6),

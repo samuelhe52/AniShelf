@@ -24,6 +24,7 @@ struct KFImageView: View {
     let cacheOriginalImage: Bool
     /// Loads through `SourceImageCache` instead of the display cache.
     private let isSource: Bool
+    private var cachedPreview: TMDbImage?
     let animation: Animation?
     @Binding var imageLoaded: Bool
     @State private var loadState: LoadState = .loading
@@ -52,6 +53,7 @@ struct KFImageView: View {
             diskCacheExpiration: diskCacheExpiration,
             imageLoaded: imageLoaded
         )
+        cachedPreview = image?.cachedPreviewCandidate
     }
 
     /// Shows a full-size original from `SourceImageCache`, the entry sharing exports read.
@@ -250,9 +252,28 @@ struct KFImageView: View {
             )
         }
 
+        // Existing libraries may have only the old w1280 backdrop. Keep it visible on
+        // a detail cache miss, including when the upgrade cannot finish offline.
+        let manager = KingfisherManager.shared
+        var showingPreview = false
+        if let cachedPreview, let processor,
+            await manager.cache.imageCachedTypeAsync(
+                forKey: url.cacheKey, processorIdentifier: processor.identifier
+            ) == .none,
+            let preview = try? await manager.retrieveImage(
+                with: cachedPreview.url,
+                options: [.processor(cachedPreview.processor), .onlyFromCache, .asyncCacheTypeCheck]
+            )
+        {
+            guard !Task.isCancelled else { return }
+            loadState = .loaded(preview.image)
+            imageLoaded = true
+            showingPreview = true
+        }
+        guard !Task.isCancelled else { return }
+
         do {
-            let result = try await KingfisherManager.shared
-                .retrieveImage(with: resource, options: kfRetrieveOptions)
+            let result = try await manager.retrieveImage(with: resource, options: kfRetrieveOptions)
             if !isSource, diskCacheExpiration.isLongTerm {
                 // A disk read renewed the entry and a download wrote it with this expiry.
                 Self.renewedDiskEntries.insert(Self.diskEntryID(url: url, processor: processor))
@@ -266,6 +287,7 @@ struct KFImageView: View {
             }
         } catch {
             guard !Task.isCancelled, requestID == self.requestID else { return }
+            if showingPreview { return }
             logger.warning("Error loading image: \(error)")
             withAnimation(animation) {
                 loadState = .fallback

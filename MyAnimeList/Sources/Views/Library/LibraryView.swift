@@ -11,7 +11,7 @@ import SwiftUI
 #if !os(macOS)
     /// The iOS and iPadOS library root.
     ///
-    /// Entry detail opens as a sheet or an iPad inspector,
+    /// Entry detail opens as a sheet or an inspector,
     /// and batch actions use the multi-selection mode. The Mac root is `MacLibraryView`.
     struct LibraryView: View {
         // MARK: - Stored Properties
@@ -20,6 +20,10 @@ import SwiftUI
         @Environment(LibraryBrowseScope.self) var scope
         @Environment(\.platformHorizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
+        @State private var widgetRequest: WidgetRouteCoordinator.Request?
+        @Environment(\.isLandscapePhone) private var isLandscapePhone
+        @Environment(\.isCompactHeightPhone) private var isCompactHeightPhone
+        @AppStorage(.libraryGalleryImmersive) private var prefersImmersiveGallery = false
         @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
         @Environment(AppReviewPromptController.self) var appReview
 
@@ -34,6 +38,7 @@ import SwiftUI
         @State private var inspectorDetailWorkspaceState = LibraryInspectorDetailWorkspaceState()
         /// The detail sheet still on screen, including its dismissal animation.
         @State private var detailSheetOnScreenID: UUID?
+        @Namespace private var expansionZoom
         /// The inspector column's presentation, which the system can change on its own across
         /// size-class transitions; `syncInspectorColumn` reconciles it with the detail host.
         @State private var isInspectorColumnPresented = false
@@ -62,7 +67,14 @@ import SwiftUI
         var body: some View {
             ZStack {
                 GeometryReader { geometry in
-                    libraryNavigation(windowWidth: geometry.size.width)
+                    // The phone gallery pages over the same long edge in both orientations.
+                    let insets = UIDevice.current.userInterfaceIdiom == .phone ? geometry.safeAreaInsets : EdgeInsets()
+                    libraryNavigation(
+                        windowSize: CGSize(
+                            width: geometry.size.width + insets.leading + insets.trailing,
+                            height: geometry.size.height + insets.top + insets.bottom
+                        )
+                    )
                 }
                 .opacity(showProfileSettings ? 0 : 1)
                 .allowsHitTesting(!showProfileSettings)
@@ -97,14 +109,22 @@ import SwiftUI
                     openDetails(entry)
                 }
             )
+            .modifier(WidgetRouteHandler(open: openWidgetRoute))
+            .task(id: widgetRequest?.token) { [widgetRequest] in
+                guard let widgetRequest, case .episode(let episode) = widgetRequest.route else { return }
+                await openWidgetEpisode(episode, requestToken: widgetRequest.token)
+            }
             .onChange(of: scope.displayIDs) { pruneSelection() }
             .onChange(of: libraryViewStyle) { old, new in
                 // The timeline's episodes take the detail host: an entry left open from the
                 // library would sit beside a page that does not show it, and an episode card
                 // beside one that does not list it.
-                if new == .airing || interaction.presentedTimelineRowID != nil {
+                if (new == .airing && widgetRequest == nil)
+                    || new != .airing && interaction.presentedTimelineRowID != nil
+                {
                     interaction.dismissDetails()
                 }
+                if new != .airing { widgetRequest = nil }
             }
         }
 
@@ -125,7 +145,7 @@ import SwiftUI
             )
         }
 
-        private func libraryNavigation(windowWidth: CGFloat) -> some View {
+        private func libraryNavigation(windowSize: CGSize) -> some View {
             let detailSession = detailSessionStore.session(
                 for: interaction.presentedDetailEntryID
             )
@@ -133,8 +153,7 @@ import SwiftUI
             // is still animating away. Presenting the inspector during that dismissal makes SwiftUI
             // report a spurious inspector dismissal and leave an empty column (docs-ai 031), so the
             // inspector waits for the sheet to leave.
-            let inspectorPresentation =
-                detailSheetOnScreenID != nil ? nil : interaction.inspectorPresentation
+            let inspectorPresentation = visibleInspectorPresentation
             // Keep native inspector content mounted throughout its outgoing transition.
             let inspectorContentPresentation = interaction.detailHostPresentation.flatMap {
                 $0.host == .inspector ? $0 : nil
@@ -150,7 +169,7 @@ import SwiftUI
             )
 
             return
-                libraryBrowserStack(windowWidth: windowWidth)
+                libraryBrowserStack(windowSize: windowSize)
                 .environment(\.libraryEntryDetailActivation, currentDetailActivation)
                 .inspector(
                     isPresented: Binding(
@@ -174,6 +193,29 @@ import SwiftUI
                 }
                 .sheet(item: activeSheetRoute) { route in
                     sheetContent(for: route, detailSession: detailSession)
+                }
+                .fullScreenCover(
+                    item: expandedDetail,
+                    onDismiss: {
+                        interaction.expandedCoverDidDismiss(migrationBlocked: detailHostMigrationBlocked)
+                    }
+                ) { presentation in
+                    if let detailSession {
+                        NavigationStack {
+                            entryDetail(
+                                session: detailSession, presentation: presentation,
+                                onCollapse: { interaction.collapseDetail() }
+                            )
+                        }
+                        .navigationTransition(.zoom(sourceID: presentation.detailPresentationID, in: expansionZoom))
+                        .background {
+                            ExpansionAppearance {
+                                interaction.expandedCoverDidAppear()
+                                // The panel has its own position. Zoom back to the inspector artwork.
+                                detailSession.scrollPosition = ScrollPosition(edge: .top)
+                            }
+                        }
+                    }
                 }
                 .task(id: retiringPresentationID) {
                     guard let retiringPresentationID else { return }
@@ -200,6 +242,33 @@ import SwiftUI
                 )
         }
 
+        private var expandedDetail: Binding<LibraryEntryDetailHostPresentation?> {
+            Binding(
+                get: {
+                    guard let id = interaction.expandedPresentationID,
+                        let presentation = interaction.detailHostPresentation,
+                        presentation.detailPresentationID == id
+                    else { return nil }
+                    return presentation
+                },
+                set: { if $0 == nil { interaction.collapseDetail() } }
+            )
+        }
+
+        private var visibleInspectorPresentation: LibraryEntryDetailHostPresentation? {
+            guard detailSheetOnScreenID == nil else { return nil }
+            // On Duo the native inspector would try to present a compact sheet
+            // from the controller already presenting the expansion. Hide the column
+            // once covered. Restore it for the reverse zoom, or after dismissal
+            // if folding, without retiring the detail session.
+            if UIDevice.current.userInterfaceIdiom == .phone, interaction.isExpandedCoverOnScreen,
+                interaction.expandedPresentationID != nil || !interaction.canExpandDetail
+            {
+                return nil
+            }
+            return interaction.inspectorPresentation
+        }
+
         /// Reconciles a presentation change the system made to the inspector column.
         ///
         /// Across a size-class change, such as folding or unfolding iPhone Duo, SwiftUI can
@@ -221,8 +290,10 @@ import SwiftUI
                     try? await Task.sleep(for: .milliseconds(400))
                     guard !isInspectorColumnPresented else { return }
                 }
-                let current = detailSheetOnScreenID != nil ? nil : interaction.inspectorPresentation
-                if !systemPresented, let presentation, current?.id == presentation.id {
+                let current = visibleInspectorPresentation
+                if !systemPresented, !interaction.isExpandedCoverOnScreen,
+                    let presentation, current?.id == presentation.id
+                {
                     interaction.detailHostDidDismiss(presentation)
                     return
                 }
@@ -242,7 +313,7 @@ import SwiftUI
                         presentation: presentation,
                         session: detailSession
                     )
-                    .presentationBackground(presentation.host.pageBackground)
+                    .presentationBackground(detailSheetBackground(for: presentation))
                     .onAppear { detailSheetOnScreenID = presentation.id }
                     .onDisappear {
                         if detailSheetOnScreenID == presentation.id {
@@ -253,6 +324,15 @@ import SwiftUI
             case .workflow(let presentation):
                 LibraryEntryWorkflowSheet(store: store, presentation: presentation)
             }
+        }
+
+        // The sheet and navigation stack resize in different phases of rotation.
+        // Keep the exposed part dark until the portrait page fades in.
+        private func detailSheetBackground(for presentation: LibraryEntryDetailHostPresentation) -> Color {
+            if UIDevice.current.userInterfaceIdiom == .phone, case .entry = presentation.item {
+                return .black
+            }
+            return presentation.host.pageBackground
         }
 
         /// Whether the host has something to draw: entry detail needs its session.
@@ -275,8 +355,28 @@ import SwiftUI
                 switch presentation.item {
                 case .entry:
                     if let session {
-                        NavigationStack {
-                            entryDetail(session: session, presentation: presentation)
+                        if presentation.host == .inspector {
+                            NavigationStack {
+                                // The cover appears before UIKit snapshots its zoom source.
+                                // Retire the inspector page once the zoom has covered it.
+                                if interaction.expandedPresentationID == presentation.detailPresentationID,
+                                    interaction.isExpandedCoverOnScreen
+                                {
+                                    presentation.host.pageBackground.ignoresSafeArea()
+                                } else {
+                                    entryDetail(
+                                        session: session, presentation: presentation,
+                                        onExpand: interaction.canExpandDetail
+                                            ? { interaction.expandDetail(presentation.detailPresentationID) }
+                                            : nil
+                                    )
+                                }
+                            }
+                            .matchedTransitionSource(id: presentation.detailPresentationID, in: expansionZoom)
+                        } else {
+                            NavigationStack {
+                                entryDetail(session: session, presentation: presentation)
+                            }
                         }
                     }
                 case .timelineEpisode(let rowID, let pushedEntry):
@@ -313,7 +413,9 @@ import SwiftUI
         private func entryDetail(
             session: EntryDetailSession,
             presentation: LibraryEntryDetailHostPresentation,
-            isPushed: Bool = false
+            isPushed: Bool = false,
+            onExpand: (() -> Void)? = nil,
+            onCollapse: (() -> Void)? = nil
         ) -> some View {
             EntryDetailView(
                 session: session,
@@ -341,14 +443,28 @@ import SwiftUI
                 isCurrentHostPresentation: {
                     interaction.isCurrentDetailHostPresentation($0)
                 },
-                isPushed: isPushed
+                isPushed: isPushed,
+                onExpand: onExpand,
+                onCollapse: onCollapse
             )
         }
 
-        private func libraryBrowserStack(windowWidth: CGFloat) -> some View {
+        private var canToggleImmersion: Bool {
+            libraryViewStyle == .gallery && galleryStyle == .carousel && isLandscapePhone
+                && !browse.isSearching && !interaction.isMultiSelecting && !showProfileSettings
+        }
+
+        private var isImmersive: Bool { canToggleImmersion && prefersImmersiveGallery }
+
+        private var immersionAction: (() -> Void)? {
+            guard canToggleImmersion else { return nil }
+            return { withAnimation(.smooth(duration: 0.35)) { prefersImmersiveGallery.toggle() } }
+        }
+
+        private func libraryBrowserStack(windowSize: CGSize) -> some View {
             NavigationStack {
                 ZStack {
-                    libraryView(windowWidth: windowWidth)
+                    libraryView(windowSize: windowSize)
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if showsCategoryStrip {
@@ -377,10 +493,17 @@ import SwiftUI
                         exitMultiSelection: exitMultiSelection,
                         applyBatchAction: applyBatchAction,
                         deleteSelectedEntries: deleteSelectedEntries,
+                        enterImmersion: immersionAction,
                         openProfileSettings: openProfileSettings,
                         openCategoryManager: openCategoryManager
                     )
                 }
+                .toolbarVisibility(isImmersive ? .hidden : .automatic, for: .navigationBar, .bottomBar)
+                .toolbarBackgroundVisibility(canToggleImmersion ? .hidden : .automatic, for: .navigationBar, .bottomBar)
+                .persistentSystemOverlays(isImmersive ? .hidden : .automatic)
+                // Only an explicit toggle needs a bar animation. During rotation the system
+                // already moves the bars with the window.
+                .animation(.smooth(duration: 0.35), value: prefersImmersiveGallery)
                 .environment(interaction)
                 .environment(interaction.actions)
                 .navigationTitle("")
@@ -402,6 +525,23 @@ import SwiftUI
                 .allowsHitTesting(!showProfileSettings)
                 .accessibilityHidden(showProfileSettings)
             }
+            // The navigation content moves down immediately when the bars return.
+            // Keep the exit button in window coordinates as it disappears.
+            .overlay(alignment: .topTrailing) {
+                if isImmersive, let toggleImmersion = immersionAction {
+                    Button(
+                        "Exit Immersive Mode", systemImage: "arrow.down.right.and.arrow.up.left",
+                        action: toggleImmersion
+                    )
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .padding([.top, .trailing], 12)
+                    .transition(.scale.combined(with: .opacity).animation(.easeOut(duration: 0.15)))
+                }
+            }
         }
 
         private var showsCategoryStrip: Bool {
@@ -414,7 +554,7 @@ import SwiftUI
         // MARK: - Content
 
         @ViewBuilder
-        private func libraryView(windowWidth: CGFloat) -> some View {
+        private func libraryView(windowSize: CGSize) -> some View {
             let displayItems = scope.displayItems
             let layoutIDs = scope.displayIDs
             let detailActions = LibraryEntryDetailActions(
@@ -436,7 +576,10 @@ import SwiftUI
                             scrollInputs: scrollInputs,
                             displayIDs: layoutIDs,
                             detailActions: detailActions,
-                            windowWidth: windowWidth,
+                            windowSize: windowSize,
+                            isLandscapePhone: isLandscapePhone,
+                            isImmersive: isImmersive,
+                            toggleImmersion: immersionAction,
                             limitsPosterBias: horizontalSizeClass == .regular && verticalSizeClass == .regular
                         )
                         // The landscape shelf needs the full height.
@@ -484,7 +627,10 @@ import SwiftUI
                             rowID: interaction.presentedTimelineRowID,
                             highlightsRow: horizontalSizeClass == .regular,
                             isInspectorPresented: interaction.inspectorPresentation != nil,
-                            present: presentTimelineEpisode,
+                            present: { rowID in
+                                widgetRequest = nil
+                                presentTimelineEpisode(rowID)
+                            },
                             retarget: { interaction.retargetTimelineEpisode(to: $0) }
                         )
                     )
@@ -523,7 +669,7 @@ import SwiftUI
         private var detailHostPolicy: LibraryEntryDetailHostPolicy {
             LibraryEntryDetailHostPolicy(
                 horizontalSizeClass: horizontalSizeClass,
-                adaptsInspectorNatively: adaptsInspectorNatively
+                adaptsInspectorNatively: adaptsInspectorNatively, isCompactHeightPhone: isCompactHeightPhone
             )
         }
 
@@ -550,7 +696,44 @@ import SwiftUI
                 || interaction.actions.workflowPresentation != nil
         }
 
+        private func openWidgetRoute(_ request: WidgetRouteCoordinator.Request) {
+            browse.isSearching = false
+            showProfileSettings = false
+            showCategoryManager = false
+            exitMultiSelection()
+            interaction.dismissPresentationsForWidgetRoute()
+            switch request.route {
+            case .timeline, .episode:
+                widgetRequest = request
+                libraryViewStyleBinding.wrappedValue = .airing
+            case .library, .entry:
+                widgetRequest = nil
+                if libraryViewStyle == .airing { libraryViewStyleBinding.wrappedValue = .list }
+                if case .entry(let id) = request.route,
+                    let entry = store.library.first(where: { $0.libraryIdentity.rawID == id })
+                {
+                    presentEntryDetails(entry)
+                }
+            }
+        }
+
+        private func openWidgetEpisode(_ episode: WidgetRoute.Episode, requestToken: UUID) async {
+            guard !Task.isCancelled, widgetRequest?.token == requestToken else { return }
+            let row = await episode.resolve(in: store)
+            guard !Task.isCancelled, widgetRequest?.token == requestToken, libraryViewStyle == .airing else { return }
+            if let row {
+                presentTimelineEpisode(row.id)
+            } else if let entry = store.repository.existingEntry(identityRawID: episode.entryID) {
+                presentEntryDetails(entry)
+            }
+        }
+
         func openDetails(_ entry: AnimeEntry) {
+            widgetRequest = nil
+            presentEntryDetails(entry)
+        }
+
+        private func presentEntryDetails(_ entry: AnimeEntry) {
             prepareAndConfigureDetailHost(for: entry)
             interaction.openDetails(for: entry)
         }
@@ -562,6 +745,7 @@ import SwiftUI
 
         /// The episode card's Open: the entry's detail pushes onto the card.
         private func pushTimelineEntry(_ entry: AnimeEntry) {
+            widgetRequest = nil
             LibraryDetailHostCoordination.prepareDetailSession(
                 for: entry,
                 detailSessionStore: detailSessionStore,
@@ -571,6 +755,7 @@ import SwiftUI
         }
 
         func editDetails(_ entry: AnimeEntry) {
+            widgetRequest = nil
             prepareAndConfigureDetailHost(for: entry)
             interaction.setEditingEntry(entry)
         }
@@ -588,7 +773,7 @@ import SwiftUI
             LibraryDetailHostCoordination.updateDetailHost(
                 interaction: interaction,
                 detailSessionStore: detailSessionStore,
-                desiredHost: detailHostPolicy.host,
+                policy: detailHostPolicy,
                 migrationBlocked: detailHostMigrationBlocked,
                 rootPresentationActive: isRootPresentationActive
             )

@@ -31,11 +31,167 @@ struct LibraryMetadataRefreshApplyResult: Sendable {
     var skippedCount: Int
 }
 
-struct LibraryMetadataRefreshWriter: Sendable {
-    private let modelContainer: ModelContainer
+enum EntryMetadataRefreshError: Error {
+    case targetChanged
+}
 
-    init(modelContainer: ModelContainer) {
-        self.modelContainer = modelContainer
+struct LibraryMetadataRefreshWriter: Sendable {
+    let modelContainer: ModelContainer
+
+    /// Keep the final identity check and save synchronous with respect to other windows.
+    /// A separate context leaves pending user edits out of this transaction.
+    @MainActor
+    func applyEntryRefresh(
+        entryID: PersistentIdentifier, identity: LibraryEntryIdentity,
+        fetched: (EntryMetadata, AnimeEntryDetailDTO), parent: (EntryMetadata, AnimeEntryDetailDTO)?,
+        save: @MainActor (ModelContext) throws -> Void
+    ) throws -> (changed: Bool, parentID: PersistentIdentifier?) {
+        let context = ModelContext(modelContainer)
+        context.autosaveEnabled = false
+        guard let target = try entry(for: entryID, in: context), target.onDisplay,
+            target.libraryIdentity == identity,
+            LibraryEntryIdentity(entryType: fetched.0.type, tmdbID: fetched.0.tmdbID) == identity
+        else { throw EntryMetadataRefreshError.targetChanged }
+
+        if let seriesID = identity.parentSeriesID {
+            guard let (info, detail) = parent, info.type == .series, info.tmdbID == seriesID else {
+                throw EntryMetadataRefreshError.targetChanged
+            }
+            let series: AnimeEntry
+            if let linked = target.parentSeriesEntry, linked.type == .series, linked.tmdbID == seriesID {
+                series = linked
+            } else if let existing = try existingEntry(tmdbID: seriesID, in: context) {
+                series = existing
+                target.parentSeriesEntry = series
+            } else {
+                series = AnimeEntry(fromInfo: info)
+                series.setDisplayState(false)
+                context.insert(series)
+                target.parentSeriesEntry = series
+            }
+            series.applyRefresh(info: info, detail: detail, replaceGraphIn: context)
+        }
+        target.applyRefresh(info: fetched.0, detail: fetched.1, replaceGraphIn: context)
+        let changed = context.hasChanges
+        if changed {
+            try saveReplacingDetails(of: target, in: context, save: save)
+            mergeIntoRegisteredEntry(target, info: fetched.0)
+            if let series = target.parentSeriesEntry, let parent {
+                mergeIntoRegisteredEntry(series, info: parent.0)
+            }
+        }
+        return (changed, target.parentSeriesEntry?.id)
+    }
+
+    /// Detail loads do not fetch translation dictionaries or poster choices. Start from
+    /// each stored row so those fields survive, including edits made during the request.
+    @MainActor
+    func applyDetailLoad(
+        to displayed: AnimeEntry, response: EntryDetailResponse, language: Language,
+        save: @MainActor (ModelContext) throws -> Void
+    ) throws -> AnimeEntryDetail {
+        let context = ModelContext(modelContainer)
+        context.autosaveEnabled = false
+        guard displayed.modelContext === modelContainer.mainContext,
+            let target = try entry(for: displayed.id, in: context), target.onDisplay,
+            target.libraryIdentity == displayed.libraryIdentity,
+            target.parentSeriesEntry?.id == displayed.parentSeriesEntry?.id
+        else { throw EntryMetadataRefreshError.targetChanged }
+
+        var detail = response.detail
+        var info = target.entryMetadata
+        let parent = target.parentSeriesEntry
+        if let parent {
+            guard parent.type == .series, parent.tmdbID == target.type.parentSeriesID else {
+                throw EntryMetadataRefreshError.targetChanged
+            }
+            var series = parent.entryMetadata
+            series.applyDetailFields(
+                name: detail.title, overview: response.parentOverview, date: response.parentAirDate,
+                link: detail.primaryLinkURL, language: language
+            )
+            detail.title = series.name
+            if !parent.matchesRefreshMetadata(series) {
+                parent.replaceMetadata(from: series, preservingCustomPoster: true)
+            }
+            if let existing = parent.detail, existing.language == detail.language {
+                if existing.title != series.name { existing.title = series.name }
+                if response.parentOverview?.nilIfEmpty != nil, existing.overview != series.overview {
+                    existing.overview = series.overview
+                }
+                if let date = response.parentAirDate, existing.airDate != date { existing.airDate = date }
+                if let link = detail.primaryLinkURL, existing.primaryLinkURL != link { existing.primaryLinkURL = link }
+            }
+        }
+        info.applyDetailFields(
+            name: target.isSeason ? detail.subtitle : detail.title, overview: detail.overview,
+            date: detail.airDate, link: detail.primaryLinkURL, language: language
+        )
+        if target.isSeason {
+            detail.subtitle = info.name
+        } else {
+            detail.title = info.name
+        }
+        if detail.overview?.nilIfEmpty != nil { detail.overview = info.overview }
+        target.applyRefresh(info: info, detail: detail, replaceGraphIn: context)
+        if context.hasChanges { try saveReplacingDetails(of: target, in: context, save: save) }
+
+        // The first detail relationship can still be nil on the main context when
+        // save returns. Adopt the saved root before the session reads it for counts.
+        mergeSavedEntry(target, info: info, into: displayed)
+        if let parent, let displayedParent = displayed.parentSeriesEntry {
+            mergeSavedEntry(parent, info: parent.entryMetadata, into: displayedParent)
+        }
+        guard let saved = displayed.detail else { throw EntryMetadataRefreshError.targetChanged }
+        return saved
+    }
+
+    /// Assigning a replacement updates the old root's inverse. Unlink it while
+    /// it still exists, before the isolated save deletes it. No suspension or
+    /// main-context save may occur between unlinking and adopting the new root.
+    @MainActor
+    private func saveReplacingDetails(
+        of target: AnimeEntry, in context: ModelContext, save: @MainActor (ModelContext) throws -> Void
+    ) throws {
+        let main = modelContainer.mainContext
+        var detached: [(AnimeEntry, AnimeEntryDetail)] = []
+        for row in [target, target.parentSeriesEntry].compactMap({ $0 }) {
+            guard let edited: AnimeEntry = main.registeredModel(for: row.id), !edited.isDeleted,
+                let previous = edited.detail, row.detail?.persistentModelID != previous.persistentModelID
+            else { continue }
+            detached.append((edited, previous))
+            edited.detail = nil
+        }
+        do {
+            try save(context)
+        } catch {
+            for (entry, previous) in detached { entry.detail = previous }
+            throw error
+        }
+    }
+
+    /// SwiftData may not have merged the relationships when the refresh notice is sent.
+    /// Reuse the saved objects; replacing the detail here would insert it twice.
+    @MainActor
+    private func mergeIntoRegisteredEntry(_ saved: AnimeEntry, info: EntryMetadata) {
+        let main = modelContainer.mainContext
+        guard let edited: AnimeEntry = main.registeredModel(for: saved.id), !edited.isDeleted
+        else { return }
+        mergeSavedEntry(saved, info: info, into: edited)
+    }
+
+    @MainActor
+    private func mergeSavedEntry(_ saved: AnimeEntry, info: EntryMetadata, into edited: AnimeEntry) {
+        let main = modelContainer.mainContext
+        if !edited.matchesRefreshMetadata(info) {
+            edited.replaceMetadata(from: info, preservingCustomPoster: true)
+        }
+        if let detail = saved.detail, edited.detail?.persistentModelID != detail.persistentModelID {
+            edited.detail = main.model(for: detail.persistentModelID) as? AnimeEntryDetail
+        }
+        if edited.parentSeriesEntry?.id != saved.parentSeriesEntry?.id {
+            edited.parentSeriesEntry = saved.parentSeriesEntry.flatMap { main.model(for: $0.id) as? AnimeEntry }
+        }
     }
 
     func apply(
@@ -75,31 +231,9 @@ struct LibraryMetadataRefreshWriter: Sendable {
                 guard let entry = try entry(for: update.entryID, in: modelContext) else { continue }
                 entriesByID[update.entryID] = entry
 
-                let metadataChanged = !entry.matchesRefreshMetadata(update.info)
-                let detailChanged = !LibraryMetadataRefreshDetailComparator.matches(
-                    existing: entry.detail,
-                    fetched: update.detail
-                )
-                let shouldClearParent =
-                    update.info.type.parentSeriesID == nil
-                    && entry.parentSeriesEntry != nil
-
-                guard metadataChanged || detailChanged || shouldClearParent else {
+                guard entry.applyRefresh(info: update.info, detail: update.detail) else {
                     skippedIDs.insert(update.entryID)
                     continue
-                }
-
-                if metadataChanged {
-                    entry.replaceMetadata(
-                        from: update.info,
-                        preservingCustomPoster: update.preservingCustomPoster
-                    )
-                }
-                if detailChanged {
-                    entry.replaceDetail(from: update.detail)
-                }
-                if shouldClearParent {
-                    entry.parentSeriesEntry = nil
                 }
                 hasChanges = true
                 writtenIDs.insert(update.entryID)
@@ -166,7 +300,7 @@ struct LibraryMetadataRefreshWriter: Sendable {
         }
     }
 
-    private func entry(
+    func entry(
         for id: PersistentIdentifier,
         in modelContext: ModelContext
     ) throws -> AnimeEntry? {
@@ -197,6 +331,33 @@ struct LibraryMetadataRefreshWriter: Sendable {
 }
 
 extension AnimeEntry {
+    @discardableResult
+    fileprivate func applyRefresh(
+        info: EntryMetadata, detail: AnimeEntryDetailDTO, replaceGraphIn context: ModelContext? = nil
+    ) -> Bool {
+        let metadataChanged = !matchesRefreshMetadata(info)
+        let detailChanged = !LibraryMetadataRefreshDetailComparator.matches(existing: self.detail, fetched: detail)
+        let clearParent = info.type.parentSeriesID == nil && parentSeriesEntry != nil
+        if metadataChanged {
+            // A poster chosen while TMDb was loading belongs to the user, not the response.
+            replaceMetadata(from: info, preservingCustomPoster: true)
+        }
+        if detailChanged {
+            if let context, let previous = self.detail {
+                // An open detail can retain faults for children that an in-place rewrite deletes.
+                // Swap the root so the UI reads all five collections from the same save.
+                let replacement = AnimeEntryDetail(from: detail)
+                context.insert(replacement)
+                self.detail = replacement
+                context.delete(previous)
+            } else {
+                replaceDetail(from: detail)
+            }
+        }
+        if clearParent { parentSeriesEntry = nil }
+        return metadataChanged || detailChanged || clearParent
+    }
+
     fileprivate func matchesRefreshMetadata(_ info: EntryMetadata) -> Bool {
         var persistedMetadata = entryMetadata
         var fetchedMetadata = info
@@ -205,5 +366,28 @@ extension AnimeEntry {
         persistedMetadata.logoPath = nil
         fetchedMetadata.logoPath = nil
         return persistedMetadata == fetchedMetadata
+    }
+}
+
+extension EntryMetadata {
+    mutating func applyDetailFields(
+        name: String?, overview: String?, date: Date?, link: URL?, language: Language
+    ) {
+        // A localized endpoint can return the original text. Only prefer a saved
+        // translation when we can identify that fallback, or the response is empty.
+        func localized(_ value: String?, translations: [String: String]) -> String? {
+            let known = translations[language.rawValueWithRegion]?.nilIfEmpty
+            guard let value = value?.nilIfEmpty else { return known }
+            if let known, let original = originalLanguageCode.flatMap(Language.init(rawValue:)),
+                original != language, translations[original.rawValueWithRegion] == value
+            {
+                return known
+            }
+            return value
+        }
+        if let name = localized(name, translations: nameTranslations) { self.name = name }
+        if let overview = localized(overview, translations: overviewTranslations) { self.overview = overview }
+        if let date { onAirDate = date }
+        if let link { linkToDetails = link }
     }
 }

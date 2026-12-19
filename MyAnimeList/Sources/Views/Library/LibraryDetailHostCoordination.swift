@@ -13,7 +13,8 @@ import SwiftUI
 // the window selection instead (`MacLibraryInspector`).
 #if !os(macOS)
     struct LibraryDetailHostCoordination: ViewModifier {
-        @Environment(\.self) private var environment
+        @Environment(\.isCompactHeightPhone) private var isCompactHeightPhone
+        @Environment(\.hasVerticalToolbar) private var systemAdaptsInspector
         let store: LibraryStore
         let interaction: LibraryEntryInteractionState
         let detailSessionStore: EntryDetailSessionStore
@@ -33,7 +34,7 @@ import SwiftUI
                     updateDetailHost()
                     restorePresentedDetailIfNeeded()
                 }
-                .onChange(of: horizontalSizeClass) {
+                .onChange(of: detailHostPolicy) {
                     updateDetailHost()
                 }
                 .onChange(of: systemAdaptsInspector, initial: true) { _, adapts in
@@ -69,20 +70,21 @@ import SwiftUI
         static func updateDetailHost(
             interaction: LibraryEntryInteractionState,
             detailSessionStore: EntryDetailSessionStore,
-            desiredHost: LibraryEntryDetailHost,
+            policy: LibraryEntryDetailHostPolicy,
             migrationBlocked: Bool,
             rootPresentationActive: Bool
         ) {
-            if !rootPresentationActive,
+            if !rootPresentationActive || interaction.expandedPresentationID != nil,
                 let presentation = interaction.detailHostPresentation,
-                presentation.host != desiredHost || !presentation.isHostPresented
+                presentation.host != policy.host || !presentation.isHostPresented
+                    || (interaction.expandedPresentationID != nil && !policy.allowsExpansion)
             {
                 detailSessionStore.session(for: interaction.presentedDetailEntryID)?
                     .dismissActiveSheetForHostChange()
             }
 
             interaction.requestDetailHost(
-                desiredHost,
+                policy.host, allowsExpansion: policy.allowsExpansion,
                 migrationBlocked: migrationBlocked,
                 rootPresentationActive: rootPresentationActive
             )
@@ -106,20 +108,9 @@ import SwiftUI
         private var detailHostPolicy: LibraryEntryDetailHostPolicy {
             LibraryEntryDetailHostPolicy(
                 horizontalSizeClass: horizontalSizeClass,
-                adaptsInspectorNatively: adaptsInspectorNatively || systemAdaptsInspector
+                adaptsInspectorNatively: adaptsInspectorNatively || systemAdaptsInspector,
+                isCompactHeightPhone: isCompactHeightPhone
             )
-        }
-
-        /// Whether the system currently places a vertical bar, as on iPhone Duo.
-        ///
-        /// iPhone Duo folds between compact and regular widths with a vertical bar in compact
-        /// poses, and the native inspector carries detail across those changes itself. The first
-        /// vertical bar a scene sees is kept in `adaptsInspectorNatively`.
-        private var systemAdaptsInspector: Bool {
-            if #available(iOS 27.1, *) {
-                return environment.toolbarVerticalEdge != nil
-            }
-            return false
         }
 
         private var detailHostMigrationBlocked: Bool {
@@ -138,7 +129,7 @@ import SwiftUI
             Self.updateDetailHost(
                 interaction: interaction,
                 detailSessionStore: detailSessionStore,
-                desiredHost: detailHostPolicy.host,
+                policy: detailHostPolicy,
                 migrationBlocked: detailHostMigrationBlocked,
                 rootPresentationActive: isRootPresentationActive
             )

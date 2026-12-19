@@ -1,44 +1,55 @@
 ---
 name: write-ai-doc
-description: Create and maintain curated docs-ai/ records for substantial features and non-trivial, decision-shaping fixes (numbered entries with 000-plan.md before implementation and 001-action.md after). Do not use for reviews, audits, routine investigations, working notes, or status reports unless the maintainer explicitly asks for a docs-ai/ record.
+description: Create and maintain curated docs-ai/ records for substantial features and non-trivial, decision-shaping fixes (numbered entries with 000-plan.md before implementation and 001-action.md after). Do not use for reviews, audits, routine investigations, working notes, or status reports unless the maintainer explicitly asks for a docs-ai/ record. Use this workflow only in projects that have already adopted docs-ai/, never create docs-ai/ unprompted.
 ---
 
 # Write AI Doc
 
-`docs-ai/` is the project's curated product/design record, not a working-note log. A numbered folder is reserved for a substantial feature or a non-trivial, decision-shaping fix, each holding an RFC-like plan and an action log. Future humans and agents use it to answer "why is it built this way?" — so entries must be selected deliberately and stay accurate against the code. Read `docs-ai/README.md` for the index and `docs-ai/workflow.md` for the project's own rules; where they disagree, `workflow.md` wins.
+`docs-ai/` is the project's curated product and design history. Future humans and agents use it to understand why the project is built this way. Read `docs-ai/README.md` for the index and `docs-ai/workflow.md` for project-specific rules. The project workflow takes precedence.
 
-Adapted from the `write-ai-doc` skill in [onevcat/Prowl](https://github.com/onevcat/Prowl/blob/main/.claude/skills/write-ai-doc/SKILL.md).
+Adapted from [onevcat/Prowl](https://github.com/onevcat/Prowl/blob/main/.claude/skills/write-ai-doc/SKILL.md).
 
 ## When to write one
 
-Create a new entry only when the work is either:
+Create a numbered entry when either condition holds.
 
-- a substantial feature with an enduring product or architecture decision (for example, a new UI surface, subsystem, or persistence change);
-- a non-trivial fix whose root cause, design decision, or resulting behavior must guide future implementation.
+- A substantial feature introduces an enduring product or architecture decision.
+- A non-trivial fix reveals a root cause, design choice or behavior that should guide future implementation.
 
-Do **not** create an entry merely because the work is detailed, takes time, or produces useful findings. Skip reviews, code or post-release audits, routine research/investigations and debugging, status reports, test runs, pure formatting or dependency bumps, and docs-only changes. A user may explicitly request a record for an otherwise non-qualifying task. When in doubt, do not write one.
+Skip reviews, audits, routine investigations, debugging, test runs, status reports, formatting, dependency bumps and docs-only changes unless explicitly requested. Time spent and interesting findings alone do not qualify. When in doubt, skip.
+
+## What to keep
+
+Write for the next agent changing this behavior. What would it have to rediscover by running an experiment, investigating a failure or asking the maintainer? Preserve that. Link existing explanations.
+
+- Explain what constraint drove the decision, what could break if reversed, and any trade-off accepted. Mention rejected alternatives only when seriously considered and still informative. Never invent a rationale. Label inferences and say when the reason is unknown.
+- Make the decision understandable without opening the source. Explain mechanisms that establish cause and effect. Use searchable symbols to locate surprising behavior. Skip file inventories and implementation walkthroughs.
+- Keep numbers that distinguish approaches, establish a fix or define a meaningful constraint. Omit incidental tuning and layout values.
+- Skip routine pass reports. Keep regression cases, failures that shaped the fix and test names that locate non-obvious coverage. Qualify each claim where it appears. Report only checks you ran.
+
+**One decision**
+
+> Limiting concurrent decoding failed to limit cache growth because the image library retained decoded images across batches. Exports now reuse cached images without adding entries. Across 64 disk hits, added cache cost fell from about 207 MB to zero. Device memory pressure remains unverified.
+
+**Several independent decisions**
+
+| Choice | Reason |
+| --- | --- |
+| Show the time before the title in the inline widget. | The system truncates the end of the line, so a long title could hide the time. |
+| Show a calendar date for episodes airing seven or more days from now. | A weekday alone made an episode eight days away look due tomorrow. |
 
 ## Workflow
 
-### 1. New entry — plan first, before coding
+- **New entry.** Increment the highest three-digit directory number. Create `docs-ai/NNN-<kebab-slug>/000-plan.md` before coding. After implementation, write `001-action.md` and set the plan status to `Implemented ([action](001-action.md))`. For work in slices, write an amendment per slice and one action log when the last slice lands or the entry is superseded.
+- **Amend an existing entry.** For a related fix or extension, add the next numbered file starting at `002-<topic>.md`. Append a dated link under Amendments in the plan. The plan is the sole complete index. Link individual amendments elsewhere when they save rediscovery.
+- **Update earlier records.** Correct outdated descriptions in place and mention the correction in the amendment. Preserve the original rationale beside a reversal and mark it `Superseded by [00N](00N-topic.md)`. Mark closed issues `Resolved in [00N](00N-topic.md)`.
+- **Redesign.** When work replaces the overall approach, create a new entry. Cross-link the plans and mark the old one `Superseded by [NNN-new-slug](../NNN-new-slug/000-plan.md)`.
 
-1. Pick the next number: `ls docs-ai/ | sort` and take highest `NNN` + 1 (three digits).
-2. Create `docs-ai/NNN-<kebab-slug>/000-plan.md` from the template below, `Status: Planned`. Write it as part of planning — background, goals, approach, alternatives — not as an afterthought.
-3. Implement the work.
-4. Write `001-action.md`: what actually happened, chronological, with PR/commit refs, the resulting key files, and deviations from the plan. Flip plan status to `Implemented`. When a commit is authorized, commit the docs with the change.
-
-### 2. Follow-up on an existing entry (in-frame fix or extension)
-
-1. Add the next-numbered file in the folder, e.g. `002-<topic>.md` (template below).
-2. At the end of `000-plan.md`'s **Amendments** section append: `- Updated YYYY-MM-DD: <one line> — see [002-<topic>.md](002-<topic>.md)`.
-3. If the follow-up invalidates part of the plan or action text, correct that text in place (keep it truthful) and note the correction in the amendment.
-4. Multi-slice entries (a plan with a slice table): each slice adds its own `00N-<slice>.md` amendment, starting at `002`; write `001-action.md` once, when the last slice lands (or the entry is superseded), summarizing the slices.
-
-### 3. Large pivot / redesign
-
-If the change replaces the entry's approach rather than patching it, open a NEW numbered entry, cross-link both directions, and mark the old plan `Status: Superseded by [NNN-new-slug](../NNN-new-slug/000-plan.md)`.
+Include docs with the change when a commit is authorized.
 
 ## Templates
+
+Omit empty sections and example rows. In action logs and amendments, include material unresolved issues, deliberately deferred work, release prerequisites and migration hazards under Open issues.
 
 ### 000-plan.md
 
@@ -47,62 +58,92 @@ If the change replaces the entry's approach rather than patching it, open a NEW 
 
 | | |
 | --- | --- |
-| **Status** | Planned \| Implemented \| Superseded by <link> |
+| **Status** | Planned |
 | **Anchor date** | YYYY-MM-DD |
-| **Related** | [NNN-other](../NNN-other/000-plan.md), `docs/...` |
+| **Related** | [NNN-other](../NNN-other/000-plan.md) |
 
 ## Background
-The product problem/pain and its context; for a fix, the observed symptom.
+
+The problem or observed failure and why it matters.
 
 ## Goals
-Bullets. Add a **Non-goals** subsection when scope exclusion is a real decision.
+
+What must change. Include non-goals when the exclusion is deliberate.
 
 ## Design / Approach
-The intended approach; name the key types/files it touches.
+
+Specify behavior, ownership, data flow and boundaries. Merge with Decisions
+when the reasoning is clearer beside the design.
 
 ## Alternatives & decisions
-Options considered and why the chosen one won. Record decisions, not just designs.
+
+Which choices mattered and why.
+
+## Validation and acceptance criteria
+
+What must hold and how to check it.
 
 ## Amendments
-(append `- Updated YYYY-MM-DD: ... — see [00N-topic.md](00N-topic.md)` lines here)
+
+- Updated YYYY-MM-DD: <one-line change> — see [002-topic.md](002-topic.md)
 ```
 
 ### 001-action.md
+
+Compare the result with the plan. Record material deviations and their causes. Summarize across slices without recapping each amendment.
 
 ```markdown
 # NNN — <Title>: Action Log
 
 ## Timeline
+
 | Date | Change | Ref |
 | --- | --- | --- |
+| YYYY-MM-DD | <milestone> | <PR or commit if available> |
 
 ## Outcome & current state (as of YYYY-MM-DD)
-What exists in code now; key files/types with repo-relative paths.
+
+What shipped and where to find it, especially when responsibility spans
+subsystems. Include removals that affect users, compatibility, stored data
+or future design choices.
 
 ## Deviations from plan
-Where reality diverged from 000-plan.md, or "None known."
 
-## Open questions
-Unverified claims, oddities worth revisiting, or "None."
+## Evidence
+
+Observations that establish the outcome.
+
+## Open issues
 ```
 
 ### Amendment (002+)
+
+Short amendments can give context and decision in a paragraph or two without section headings.
 
 ```markdown
 # NNN.00M — <Topic>
 
 ## Context
-Why this follow-up happened.
 
-## Change
-What was done. | ## Refs: commits | ## Current state (optional)
+The problem or requirement that prompted the change.
+
+## Decision
+
+What changed and why.
+
+## Evidence
+
+## Open issues
+
+## Refs
+
+Separate implementation commits, useful source anchors or related decisions.
 ```
 
 ## Writing rules
 
-- English, factual, RFC-ish; prefer tables over prose for timelines. Long enough to be useful, short enough to be read.
-- Every repo-relative file path you write must exist (verify before writing). Facts you can't verify belong under **Open questions**, not in prose.
-- Reference commits by short hash in backticks, files as inline code. Cross-link sibling entries with relative links.
-- `docs-ai/` is not a task journal. Numbered files record what was decided and done at the time: record later changes as a new amendment instead of rewriting them, but correct text that has become wrong (see Follow-up, step 3). **Non-numbered** files inside an entry folder are living documents — update them in place when the process/contract they describe changes, and link them instead of duplicating their content.
-- After adding or renaming an entry, add/refresh its row in `docs-ai/README.md`'s index.
-- Do not state build/test results you didn't produce.
+- Write concise, factual English. Prefer tables for timelines and independent decisions.
+- Format filenames and symbols as inline code. Verify repo-relative paths and label proposed or removed paths explicitly. Use relative links between records.
+- Put short commit hashes in Timeline or Refs.
+- Numbered records preserve decision history. Record later changes through amendments. Update unnumbered living documents in place and link to them where needed.
+- Keep each `docs-ai/README.md` row current with the entry's status, plan link and action log link when available.

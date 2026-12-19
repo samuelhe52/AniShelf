@@ -21,6 +21,7 @@ import SwiftUI
         @Environment(LibraryEntryInteractionState.self) private var interaction
         @Environment(LibraryEntryActionState.self) private var actions
         @State private var visibleEntries = LibraryVisibleEntryTracker()
+        @State private var selectionFeedback = false
         let detailActions: LibraryEntryDetailActions
         let displayItems: [LibraryEntryDisplayItem]
         let bookmark: LibraryScrollBookmark
@@ -65,6 +66,7 @@ import SwiftUI
                 // The reflow moves cards between rows; keep the entry the user was on.
                 .onChange(of: isInspectorPresented) { bookmark.freeze() }
                 .accessibilityIdentifier("library-grid")
+                .sensoryFeedback(.selection, trigger: selectionFeedback)
                 .preferredNavigationBarScrollEdgeEffect()
                 .animation(.spring, value: scope.groupStrategy)
                 .animation(.spring, value: scope.sortReversed)
@@ -119,6 +121,7 @@ import SwiftUI
 
         private func toggleSelection(for id: LibraryEntryIdentity) {
             interaction.toggleSelection(for: id)
+            selectionFeedback.toggle()
         }
 
         private func openDetails(for entry: AnimeEntry) {

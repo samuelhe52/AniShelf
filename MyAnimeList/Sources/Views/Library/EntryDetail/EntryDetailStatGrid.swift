@@ -14,6 +14,7 @@ import SwiftUI
 /// array position.
 struct EntryDetailStatGrid: View {
     @Environment(\.popupPanelStyle) private var panelStyle
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showingProductionCompanies = false
 
     let availableCards: [EntryDetailStatCard]
@@ -69,7 +70,7 @@ struct EntryDetailStatGrid: View {
     private var columns: [GridItem] {
         Array(
             repeating: GridItem(.flexible(), spacing: 12, alignment: .top),
-            count: min(max(cards.count, 1), 3)
+            count: typeSize.isAccessibilitySize ? 1 : min(max(cards.count, 1), 3)
         )
     }
 

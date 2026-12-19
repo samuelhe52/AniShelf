@@ -26,7 +26,7 @@
                     scoringEnabled: scoringEnabled,
                     applyBatchAction: applyBatchAction,
                     deleteEntries: deleteEntries,
-                    isPresented: $isInspectorShown
+                    isPresented: inspectorBinding
                 )
                 .macLibraryPageShown(!showsTimeline)
                 if showsTimeline || hasOpenedAiringTimeline {
@@ -89,7 +89,7 @@
                 clearSelection: { selection.select([]) },
                 openCategoryManager: openCategoryManager,
                 refreshAllMetadata: { showRefreshAllMetadataAlert = true },
-                isRefreshingAllMetadata: store.isRefreshingAllMetadata,
+                isRefreshingAllMetadata: store.isRefreshingMetadata,
                 targetEntry: isLibraryShown
                     ? selection.single.flatMap { store.repository.existingEntry(identity: $0) } : nil,
                 openDetails: openDetails,
@@ -172,7 +172,9 @@
 
         /// Records that the user changed the Find text, after which restored text no longer applies.
         func findTextDidChange(_ text: String) {
-            if text != lastAppliedFindText { findAcceptsRestoration = false }
+            // Restoring Find is not typing: a cold widget launch may already show the timeline.
+            guard !findAcceptsRestoration || text != lastAppliedFindText else { return }
+            findAcceptsRestoration = false
             // Find searches the library, so typing on the timeline shows the library.
             if !text.isEmpty, scope.showsAiringTimeline { scope.showsAiringTimeline = false }
         }
@@ -180,7 +182,7 @@
         /// Restores this window's Find text and selection, falling back to the last-inspected
         /// entry for a window that has never saved a selection.
         func restoreWindowState(storedFindText: String, storedSelection: String?) {
-            if find.text.isEmpty, !storedFindText.isEmpty {
+            if findAcceptsRestoration, find.text.isEmpty, !storedFindText.isEmpty {
                 find.text = storedFindText
             }
             lastAppliedFindText = find.text
@@ -325,7 +327,7 @@
             let selectedCount = selection.ids.count
             content.navigationSubtitle(
                 showsAiringTimeline
-                    ? AiringTimelineSummary.text
+                    ? AiringTimelineSummary.text ?? Text(verbatim: "")
                     : selectedCount > 1 ? Text("\(selectedCount) Selected") : Text("\(visibleCount) Anime")
             )
         }

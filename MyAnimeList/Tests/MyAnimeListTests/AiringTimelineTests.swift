@@ -7,6 +7,7 @@
 
 import DataProvider
 import Foundation
+import SwiftData
 import Testing
 
 @testable import MyAnimeList
@@ -214,6 +215,67 @@ struct AiringTimelineTests {
         #expect(content([-1: 1, 20: 1]).openingDays(calendar: calendar) == day(-1)...day(20))
         // A full screen of rows ends the range.
         #expect(content([2: 5, 5: 5, 12: 1]).openingDays(calendar: calendar) == day(-1)...day(8))
+    }
+
+    @Test @MainActor func onlyLiveTimelineResponsesUpdateLibraryAndDetailsLeavesCacheAlone() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = AiringTimelineCache(directory: directory)
+        let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
+        store.language = .chinese
+        let client = localizedBroadcastClient()
+        let fetcher = InfoFetcher(apiKey: "test", httpClient: client, configuration: .default)
+        store.infoFetcher = fetcher
+        let (parent, season) = try makeBroadcastSeason(in: store.repository)
+        try store.refreshLibrary()
+        let query = store.airingTimelineQuery(entries: store.airingTimelineEntries)
+        let session = EntryDetailSession(
+            entry: season, repository: store.repository,
+            broadcastEligibilityChecker: .init(infoFetcher: fetcher, language: .chinese))
+        session.model.prepare(for: season, language: .chinese)
+        let timeline = AiringTimelineStore(cache: cache, isEnabled: true)
+        timeline.metadataLibrary = { store }
+        await timeline.open(query: query, fetcher: fetcher)
+        #expect(parent.name == "新标题")
+        #expect(parent.detail?.overview == "全剧简介")
+        #expect(!parent.onDisplay)
+        #expect(session.model.displayTitle == "新标题")
+        #expect(session.model.overviewText == "本季简介")
+        #expect(session.model.statCards.first { $0.kind == .episodes }?.value == "12")
+        #expect(season.detail?.overview == "本季简介")
+        let requests = await client.requests
+        #expect(requests.count == 1)
+        #expect(requests.first?.url.queryValue(named: "append_to_response") == "external_ids,season/2")
+        // The disk write is asynchronous. A new Timeline should reuse it, without
+        // replaying the series title or the old count over a later library edit.
+        for _ in 0..<200 {
+            if await cache.records(seriesIDs: [42])[42] != nil { break }
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        let records = await cache.records(seriesIDs: [42])
+        let warm = try #require(records[42])
+        #expect(warm.details.metadata == nil)
+        parent.name = "Later title"
+        season.detail?.episodeCount = 14
+        try store.repository.save()
+        let reopened = AiringTimelineStore(cache: cache, isEnabled: true)
+        reopened.metadataLibrary = { store }
+        await reopened.open(query: query, fetcher: fetcher)
+        #expect(await client.requests.count == 1)
+        #expect(parent.name == "Later title")
+        #expect(season.detail?.episodeCount == 14)
+
+        await session.refreshEpisodeCountsIfEligible(language: .chinese)
+        #expect(await client.requests.count == 2)
+        #expect(parent.name == "新标题")
+        #expect(season.detail?.episodeCount == 12)
+        let afterDetails = await cache.records(seriesIDs: [42])
+        #expect(afterDetails[42] == warm)
+
+        let revision = store.backgroundWriteRevision
+        await reopened.refresh(seriesID: 42)
+        #expect(await client.requests.count == 3)
+        #expect(store.backgroundWriteRevision == revision)
     }
 
     @Test func onlyRecordsWithUpcomingDatesGoStaleWithinAWeek() {

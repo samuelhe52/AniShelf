@@ -9,13 +9,12 @@ import SwiftUI
 
 /// The expanded airing reminder.
 ///
-/// The text column is exactly as tall as the poster: the title starts at the poster's top edge,
-/// the progress bar ends at its bottom edge, and the air time sits between them. Every card
-/// keeps this shape; only the progress text changes with the saved data.
+/// The text column can grow past the poster when a long title and status both wrap.
 struct AiringNotificationCardView: View {
     let title: String
     let fallbackBody: String
     let snapshot: AiringReminderCardSnapshot?
+    let number: AiringEpisodeNumber?
     let airtime: Date?
     let now: Date
     let poster: UIImage?
@@ -36,7 +35,7 @@ struct AiringNotificationCardView: View {
                     PosterTile(poster: poster)
                         .frame(width: posterWidth, height: posterHeight)
                     VStack(alignment: .leading, spacing: 0) {
-                        Header(title: title, status: status(at: airtime), strings: strings)
+                        Header(title: title, status: status(at: airtime))
                         Spacer(minLength: 4)
                         Text(airtime, format: .dateTime.hour().minute())
                             .font(.title2.weight(.semibold))
@@ -48,7 +47,7 @@ struct AiringNotificationCardView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: posterHeight)
+                    .frame(minHeight: posterHeight)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 2) {
@@ -68,16 +67,21 @@ struct AiringNotificationCardView: View {
         .environment(\.locale, locale)
     }
 
-    private func status(at airtime: Date) -> LocalizedStringKey {
-        if now < airtime { return "New episode airs soon" }
-        if now < airtime.addingTimeInterval(30 * 60) { return "New episode is airing now" }
-        return "New episode aired"
+    private func status(at airtime: Date) -> Text {
+        if let number {
+            let label = number.compactLabel(bundle: strings)
+            if now < airtime { return Text("\(label) airs soon", bundle: strings) }
+            if now < airtime.addingTimeInterval(30 * 60) { return Text("\(label) is airing now", bundle: strings) }
+            return Text("\(label) aired", bundle: strings)
+        }
+        if now < airtime { return Text("New episode airs soon", bundle: strings) }
+        if now < airtime.addingTimeInterval(30 * 60) { return Text("New episode is airing now", bundle: strings) }
+        return Text("New episode aired", bundle: strings)
     }
 
     private struct Header: View {
         let title: String
-        let status: LocalizedStringKey
-        let strings: Bundle
+        let status: Text
 
         var body: some View {
             VStack(alignment: .leading, spacing: 1) {
@@ -85,10 +89,10 @@ struct AiringNotificationCardView: View {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
-                Text(status, bundle: strings)
+                status
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -143,7 +147,7 @@ struct AiringNotificationCardView: View {
                     }
                 }
             case .total(let episodeCount):
-                Text("\(episodeCount) episodes", bundle: strings)
+                Text("\(episodeCount) episodes total", bundle: strings)
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

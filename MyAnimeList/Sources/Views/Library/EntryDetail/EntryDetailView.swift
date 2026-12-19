@@ -21,10 +21,10 @@ struct EntryDetailView: View {
         Language.followsSystemPreference()
     @AppStorage(.defaultPosterLanguage) private var posterLanguage: PosterLanguagePreference = .originalLanguage
     @AppStorage(.libraryScoringEnabled) private var scoringEnabled = true
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
     @AppStorage(.broadcastScheduleEnabled) private var broadcastScheduleEnabled = true
     @AppStorage(.showProductionCompanyInsteadOfRuntime)
-    private var showProductionCompanyInsteadOfRuntime = false
+    private var showProductionCompanyInsteadOfRuntime = true
     #if os(macOS)
         @AppStorage(.macEntryDetailHeaderStyle) private var macHeaderStyle: MacEntryDetailHeaderStyle = .compact
         @Environment(\.macInspectorPosterFlight) private var posterFlight
@@ -40,10 +40,25 @@ struct EntryDetailView: View {
     /// Pushed onto another page, such as a timeline episode card: the system Back button leaves,
     /// and `onClose` goes back.
     private let isPushed: Bool
+    private let onExpand: (() -> Void)?
+    private let onCollapse: (() -> Void)?
+    private var isExpanded: Bool { onCollapse != nil }
 
     @State private var conversionTask: Task<Void, Never>?
     @State private var conversionTaskID: UUID?
     @State private var isConfirmingDiscard = false
+    #if os(iOS)
+        @Environment(\.isCompactHeightPhone) private var isCompactHeightPhone
+        private var usesImmersiveLayout: Bool { isCompactHeightPhone || isExpanded }
+        @Environment(\.dynamicTypeSize) private var typeSize
+        @State private var expandedLayout: ExpandedDetailLayout?
+        @State private var portraitVisible = true
+        @State private var peeking = false
+        // A sheet covers the library window's HUD.
+        @State private var refreshToast = ToastCenter()
+    #else
+        private var refreshToast: ToastCenter { .global }
+    #endif
 
     private var currentLanguage: Language { followsSystemLanguage ? .current : preferredLanguage }
     /// The hero shows the title logo and centers the quick actions below it.
@@ -51,7 +66,7 @@ struct EntryDetailView: View {
         #if os(macOS)
             macHeaderStyle == .cinematic
         #else
-            true
+            !usesImmersiveLayout
         #endif
     }
     private var hasEpisodesSection: Bool {
@@ -77,7 +92,9 @@ struct EntryDetailView: View {
         onEditingRequestHandled: ((UUID) -> Void)? = nil,
         hostPresentationID: UUID? = nil,
         isCurrentHostPresentation: ((UUID) -> Bool)? = nil,
-        isPushed: Bool = false
+        isPushed: Bool = false,
+        onExpand: (() -> Void)? = nil,
+        onCollapse: (() -> Void)? = nil
     ) {
         self.session = session
         self.detailHost = detailHost
@@ -87,19 +104,27 @@ struct EntryDetailView: View {
         self.hostPresentationID = hostPresentationID
         self.isCurrentHostPresentation = isCurrentHostPresentation
         self.isPushed = isPushed
+        self.onExpand = onExpand
+        self.onCollapse = onCollapse
     }
 
     var body: some View {
         if session.canRenderEntry {
             pageWithPrompts
+                #if os(iOS)
+                    .modifier(GlobalToastsModifier(center: refreshToast, messageOffset: detailHost == .sheet ? 76 : 20))
+                #endif
                 .environment(session)
-                .task(id: "\(session.instanceID)-\(currentLanguage.rawValue)-\(showsHero)") {
-                    await session.loadDetails(
-                        language: currentLanguage,
-                        includesTitleLogo: showsHero
-                    ) {
+                .task(id: "\(session.instanceID)-\(currentLanguage.rawValue)") {
+                    await session.loadDetails(language: currentLanguage) {
                         await store?.restoreMissingParentSeries(for: session.entry)
                     }
+                }
+                .onChange(of: store?.lastEntryRefresh) { _, refresh in
+                    guard let refresh, refresh.language == currentLanguage, session.canRenderEntry,
+                        refresh.entryID == session.entry.id || refresh.parentID == session.entry.id
+                    else { return }
+                    session.applyManualRefresh(language: currentLanguage)
                 }
                 .onChange(of: session.entry.supportsEpisodeNotes) { hadOwner, hasOwner in
                     // Adopt the restored parent's episode state as the Discard baseline.
@@ -123,29 +148,40 @@ struct EntryDetailView: View {
     private var page: some View {
         ZStack {
             ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    // The scroll layout can evaluate this closure even after its parent
-                    // has stopped presenting the session.
-                    if session.canRenderEntry {
-                        #if os(macOS)
-                            macInspectorContent(proxy)
-                        #else
-                            iOSPageContent(proxy)
-                                .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
-                        #endif
+                scrollContent(proxy)
+                    #if os(iOS)
+                        .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
+                        .onChange(of: usesImmersiveLayout, initial: true) { _, usesPanel in
+                            if usesPanel {
+                                portraitVisible = false
+                            } else if !portraitVisible {
+                                session.scrollPosition = ScrollPosition(edge: .top)
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    portraitVisible = true
+                                }
+                            }
+                        }
+                    #endif
+                    .task(id: editingRequestID) {
+                        let requestID = editingRequestID
+                        guard let requestID else { return }
+                        guard await revealEditingSection(using: proxy) else { return }
+                        onEditingRequestHandled?(requestID)
+                    }
+            }
+            #if os(iOS)
+                .background {
+                    // Keep the backdrop behind the incoming page only during
+                    // its fade. In portrait the hero scrolls with its own image.
+                    if !isExpanded, isCompactHeightPhone || !portraitVisible, session.canRenderEntry {
+                        Color.clear
+                        .overlay { artwork }
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     }
                 }
-                .supportedSwipeActionsContainer()
-                .scrollPosition($session.scrollPosition)
-                .coordinateSpace(name: scrollCoordinateSpaceName)
-                .preferredNavigationBarScrollEdgeEffect()
-                .task(id: editingRequestID) {
-                    let requestID = editingRequestID
-                    guard let requestID else { return }
-                    guard await revealEditingSection(using: proxy) else { return }
-                    onEditingRequestHandled?(requestID)
-                }
-            }
+            #endif
             // A fetched detail fills in place; switching entries is not animated here.
             .animation(fetchedDetailAnimation, value: session.model.fetchedDetailRevision)
             #if os(macOS)
@@ -167,17 +203,19 @@ struct EntryDetailView: View {
         #if !os(macOS)
             // On the Mac the inspector's root view owns Hide Inspector.
             .animation(.default) { page in
-                page.toolbar { toolbarContent }
+                page.toolbar {
+                    if !peeking { toolbarContent }
+                }
             }
             // Leaving with unsaved changes asks, through the X; Back would keep them silently.
-            .navigationBarBackButtonHidden(isPushed && hasUnsavedUserInfoChanges)
+            .navigationBarBackButtonHidden(isPushed && (hasUnsavedUserInfoChanges || peeking))
         #endif
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(hasUnsavedUserInfoChanges)
+        .interactiveDismissDisabled(!isExpanded && hasUnsavedUserInfoChanges)
         #if os(iOS)
             // A blocked swipe asks the same question as the X button.
             .onSheetDismissAttempt {
-                if hasUnsavedUserInfoChanges { isConfirmingDiscard = true }
+                if !isExpanded && hasUnsavedUserInfoChanges { isConfirmingDiscard = true }
             }
         #endif
     }
@@ -314,6 +352,14 @@ struct EntryDetailView: View {
         .smooth(duration: 0.25)
     }
 
+    private var editingSectionAnchor: UnitPoint {
+        #if os(iOS)
+            usesImmersiveLayout ? .top : .center
+        #else
+            .center
+        #endif
+    }
+
     private let editingSectionRevealDelay: Duration = .milliseconds(150)
 
     @discardableResult
@@ -330,7 +376,7 @@ struct EntryDetailView: View {
         withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) {
             proxy.scrollTo(
                 EntryDetailScrollTarget.editingSection,
-                anchor: .center
+                anchor: editingSectionAnchor
             )
         }
         return true
@@ -348,7 +394,7 @@ struct EntryDetailView: View {
             isFavorite: session.entry.favorite,
             isCentered: showsHero,
             showsConvertAction: session.entry.type != .movie,
-            conversionInProgress: session.conversion.inProgress,
+            conversionInProgress: session.conversion.inProgress || store?.refreshingEntryID != nil,
             convertMenuTitle: { convertMenuTitle },
             dropActionTitle: dropActionTitle,
             dropActionSystemImage: dropActionSystemImage,
@@ -366,6 +412,12 @@ struct EntryDetailView: View {
             onShare: { updatePresentation { $0.activeSheet = .sharing } },
             onToggleFavorite: toggleFavorite,
             onChangePoster: { updatePresentation { $0.activeSheet = .changePoster } },
+            canRefreshMetadata: store?.canRefreshMetadata(for: session.entry) == true,
+            onRefreshMetadata: {
+                guard let store, !session.conversion.inProgress else { return }
+                let entry = session.entry
+                Task { await store.refreshMetadata(for: entry, toast: refreshToast) }
+            },
             onPresentBroadcastValidation: presentBroadcastValidation,
             onRetryBroadcast: session.broadcast.retryAutomaticResolution,
             onConvert: {
@@ -411,26 +463,135 @@ struct EntryDetailView: View {
 
     // MARK: - Shared Hero
 
-    private var heroSection: some View {
-        EntryDetailHeroSection(
+    private var artwork: EntryDetailArtwork {
+        EntryDetailArtwork(
             image: session.model.heroImage
-                ?? session.entry.backdropImage
+                ?? session.entry.detailBackdropImage
                 ?? session.entry.posterImage(.posterFull),
+            accentColor: session.entry.favorite ? .orange : .blue
+        )
+    }
+
+    private func titleBlock(alignment: HorizontalAlignment, showsLengthInPanel: Bool = false) -> EntryDetailTitleBlock {
+        EntryDetailTitleBlock(
+            alignment: alignment,
             logoImage: session.model.logoImage,
             displayTitle: session.model.displayTitle,
             subtitleText: session.model.subtitleText,
-            metadataLineItems: session.model.metadataLineItems,
+            metadataLineItems: showsLengthInPanel
+                ? session.model.metadataWithoutLength : session.model.metadataLineItems,
             genreNames: session.model.genreNames,
-            accentColor: session.entry.favorite ? .orange : .blue,
+            isExpanded: isExpanded
+        )
+    }
+
+    private var heroSection: some View {
+        EntryDetailHeroSection(
+            title: titleBlock(alignment: .center),
+            artwork: artwork,
             pageBackground: detailHost.pageBackground,
             scrollCoordinateSpaceName: scrollCoordinateSpaceName,
             height: heroHeight
         )
     }
 
+    @ViewBuilder
+    private func scrollContent(_ proxy: ScrollViewProxy) -> some View {
+        #if os(macOS)
+            standardPage(proxy)
+        #else
+            if usesImmersiveLayout {
+                if session.canRenderEntry {
+                    ZStack {
+                        immersivePage(proxy)
+                    }
+                    .background {
+                        if isExpanded {
+                            if let expandedLayout, expandedLayout != .landscape(bookDivision: nil) {
+                                EntryDetailBackdrop(artwork: artwork)
+                            }
+                            // Measure the window, independent of keyboard and toolbar insets.
+                            Color.clear
+                                .onGeometryChange(for: ExpandedDetailLayout.self) { geometry in
+                                    ExpandedDetailLayout(geometry: geometry)
+                                } action: { layout in
+                                    if let previous = expandedLayout, layout.changesPosture(from: previous) {
+                                        withAnimation(.smooth(duration: 0.42)) { expandedLayout = layout }
+                                    } else {
+                                        expandedLayout = layout
+                                    }
+                                }
+                                .ignoresSafeArea(.keyboard)
+                        }
+                    }
+                    .onDisappear { peeking = false }
+                    .transition(.identity)
+                }
+            } else {
+                standardPage(proxy)
+                    .background(detailHost.pageBackground)
+                    .opacity(portraitVisible ? 1 : 0)
+                    .transition(.identity)
+            }
+        #endif
+    }
+
+    private func standardPage(_ proxy: ScrollViewProxy) -> some View {
+        ScrollView(showsIndicators: false) {
+            // The scroll layout can evaluate this closure even after its parent
+            // has stopped presenting the session.
+            if session.canRenderEntry {
+                #if os(macOS)
+                    macInspectorContent(proxy)
+                #else
+                    iOSPageContent(proxy)
+                #endif
+            }
+        }
+        .supportedSwipeActionsContainer()
+        .scrollPosition($session.scrollPosition)
+        .coordinateSpace(name: scrollCoordinateSpaceName)
+        .preferredNavigationBarScrollEdgeEffect()
+    }
+
     // MARK: - iOS Page
 
     #if !os(macOS)
+        static let maximumContentWidth: CGFloat = 1_000
+
+        @ViewBuilder
+        private func immersivePage(_ proxy: ScrollViewProxy) -> some View {
+            let summary = LandscapeSummary(entry: session.entry, tracksEpisodes: episodeProgressTrackingEnabled)
+            let layout = isExpanded ? expandedLayout : nil
+            switch layout ?? .landscape(bookDivision: nil) {
+            case .portrait(let wideEnough, let tabletopDivision):
+                let columns = wideEnough && !typeSize.isAccessibilitySize
+                EntryDetailPortraitPage(
+                    peeking: $peeking, artwork: artwork,
+                    title: titleBlock(
+                        alignment: .leading, showsLengthInPanel: tabletopDivision != nil && summary != nil),
+                    actions: quickActionsRow, columns: columns, tabletopDivision: tabletopDivision, summary: summary,
+                    controls: detailControls(proxy, inColumn: columns),
+                    reference: referenceSections
+                )
+            case .landscape(let bookDivision):
+                EntryDetailLandscapePage(
+                    peeking: $peeking,
+                    metrics: isExpanded ? .expanded : .compact,
+                    bookDivision: bookDivision,
+                    hasLeadingControl: !isExpanded && (isPushed || hasUnsavedUserInfoChanges),
+                    artwork: artwork,
+                    title: titleBlock(alignment: .leading, showsLengthInPanel: bookDivision == nil && summary != nil),
+                    synopsis: isExpanded && bookDivision == nil
+                        ? session.entry.detail?.overview ?? session.entry.displayOverview : nil,
+                    actions: quickActionsRow,
+                    summary: summary,
+                    details: detailsContent(proxy),
+                    onPullDown: onCollapse ?? requestClose
+                )
+            }
+        }
+
         /// The iOS page: a hero with the title and quick actions, then the detail cards.
         private func iOSPageContent(_ proxy: ScrollViewProxy) -> some View {
             VStack(spacing: 0) {
@@ -445,7 +606,7 @@ struct EntryDetailView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 1_000)
+                .frame(maxWidth: Self.maximumContentWidth)
                 .frame(maxWidth: .infinity)
             }
         }
@@ -500,6 +661,12 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private func detailsContent(_ proxy: ScrollViewProxy) -> some View {
+        detailControls(proxy)
+        referenceSections
+    }
+
+    @ViewBuilder
+    private func detailControls(_ proxy: ScrollViewProxy, inColumn: Bool = false) -> some View {
         if !session.model.statCards.isEmpty {
             EntryDetailStatGrid(
                 availableCards: session.model.statCards,
@@ -515,8 +682,15 @@ struct EntryDetailView: View {
             )
         }
 
-        editingSection
+        #if os(iOS)
+            editingSection(inColumn ? $session.isEditingInColumn : $session.isEditingDetails)
+        #else
+            editingSection($session.isEditingDetails)
+        #endif
+    }
 
+    @ViewBuilder
+    private var referenceSections: some View {
         sectionCard(EntryDetailL10n.overview, systemImage: "text.alignleft") {
             Text(session.model.overviewText)
                 .font(.body)
@@ -524,6 +698,7 @@ struct EntryDetailView: View {
                 .lineSpacing(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .id(EntryDetailScrollTarget.overview)
 
         if !session.model.characterCards.isEmpty {
             PopupDisclosureCard(
@@ -628,7 +803,7 @@ struct EntryDetailView: View {
     }
 
     @ViewBuilder
-    private var editingSection: some View {
+    private func editingSection(_ isEditing: Binding<Bool>) -> some View {
         EntryDetailTrackingSection(
             entry: session.entry,
             originalNotes: session.originalUserInfo.notes,
@@ -637,7 +812,7 @@ struct EntryDetailView: View {
             episodeProgressTrackingEnabled: episodeProgressTrackingEnabled,
             onWatchStatusSelected: requestWatchStatusChange,
             onEpisodeProgressCompletionSuggested: handleEpisodeProgressCompletionSuggestion,
-            isEditingDetails: $session.isEditingDetails
+            isEditingDetails: isEditing
         )
         .id(EntryDetailScrollTarget.editingSection)
     }
@@ -672,19 +847,29 @@ struct EntryDetailView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        // There is nothing to cancel until something changes.
-        if hasUnsavedUserInfoChanges {
-            ToolbarItem(placement: .cancellationAction) {
-                EntryDetailCancelButton(isConfirmingDiscard: $isConfirmingDiscard) {
-                    discardUserEdits()
-                    closePresentation()
+        if let onCollapse {
+            ToolbarItem(placement: .sheetTrailing) {
+                Button("Collapse", systemImage: "arrow.down.right.and.arrow.up.left", action: onCollapse)
+            }
+        } else {
+            if hasUnsavedUserInfoChanges {
+                ToolbarItem(placement: .cancellationAction) {
+                    EntryDetailCancelButton(isConfirmingDiscard: $isConfirmingDiscard) {
+                        discardUserEdits()
+                        closePresentation()
+                    }
                 }
             }
-        }
-        // Pushed, Back stands in for the checkmark until there is something to save.
-        if !isPushed || hasUnsavedUserInfoChanges {
-            ToolbarItem(placement: .sheetTrailing) {
-                EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+            if let onExpand {
+                ToolbarItem(placement: .sheetTrailing) {
+                    Button("Expand", systemImage: "arrow.up.left.and.arrow.down.right", action: onExpand)
+                }
+            }
+            // Pushed, Back stands in for the checkmark until there is something to save.
+            if !isPushed || hasUnsavedUserInfoChanges {
+                ToolbarItem(placement: .sheetTrailing) {
+                    EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+                }
             }
         }
     }
@@ -799,6 +984,14 @@ struct EntryDetailView: View {
         )
     }
 
+    private func requestClose() {
+        if hasUnsavedUserInfoChanges {
+            isConfirmingDiscard = true
+        } else {
+            closePresentation()
+        }
+    }
+
     private func saveAndDismissIfNeeded() {
         if hasUnsavedUserInfoChanges {
             saveUserEdits()
@@ -837,7 +1030,7 @@ struct EntryDetailView: View {
     private func resolveRewatchPrompt(isRewatching: Bool) {
         if isRewatching {
             withAnimation(.default) {
-                _ = session.entry.startRewatch()
+                session.startRewatch()
             }
         }
         updatePresentation {
@@ -978,7 +1171,7 @@ struct EntryDetailView: View {
     private func startConversionTask(
         _ operation: @escaping @MainActor () async -> Void
     ) {
-        guard conversionTask == nil else { return }
+        guard conversionTask == nil, store?.refreshingEntryID == nil else { return }
 
         let taskID = UUID()
         conversionTaskID = taskID
@@ -997,7 +1190,9 @@ struct EntryDetailView: View {
     }
 
     private func closePresentation() {
-        if let onClose {
+        if let onCollapse {
+            onCollapse()
+        } else if let onClose {
             onClose(session.entryIdentity)
         } else {
             dismiss()
@@ -1009,8 +1204,9 @@ struct EntryDetailView: View {
     }
 }
 
-/// The sheet's X, shown only with unsaved edits. It asks before discarding them; a blocked
-/// swipe presents the same dialog.
+/// The sheet's X, shown only with unsaved edits.
+///
+/// Tapping it or attempting a swipe dismissal asks before discarding changes.
 fileprivate struct EntryDetailCancelButton: View {
     @Binding var isConfirmingDiscard: Bool
     let discard: () -> Void

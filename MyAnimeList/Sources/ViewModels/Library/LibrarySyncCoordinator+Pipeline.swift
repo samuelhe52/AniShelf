@@ -193,6 +193,32 @@ extension LibrarySyncCoordinator {
         forcedDomainsByIdentity: [LibraryEntryIdentity: Set<LibraryCloudSyncConflictDomain>] = [:],
         isUserRetry: Bool = false
     ) async throws -> SyncResult {
+        do {
+            try await applyAndExport(
+                pass: pass, state: state, store: store, importBatch: importBatch,
+                forcedDomainsByIdentity: forcedDomainsByIdentity, isUserRetry: isUserRetry
+            )
+        } catch {
+            // A later sync failure can leave earlier import chunks committed.
+            await publishWidgetsAfterSync(store)
+            // A cancellation while publishing (an expired background task, a cancelled
+            // bootstrap) has already reset the pass; don't record it as this failure.
+            try pass.checkCancellation()
+            throw error
+        }
+        // Give the protected sync budget to token commit and local export first.
+        await publishWidgetsAfterSync(store)
+        return .success
+    }
+
+    private func applyAndExport(
+        pass: SyncPass,
+        state: SyncPipelineState,
+        store: LibraryStore,
+        importBatch: CloudLibrarySyncImportBatch,
+        forcedDomainsByIdentity: [LibraryEntryIdentity: Set<LibraryCloudSyncConflictDomain>],
+        isUserRetry: Bool
+    ) async throws {
         _ = try await pass.run(.hydrationApply, state: state, store: store) {
             try await applyImportedChanges(
                 importBatch,
@@ -280,7 +306,6 @@ extension LibrarySyncCoordinator {
             reconciledCloudSyncedSettingsUpdatedAt: reconciledCloudSyncedSettingsUpdatedAt,
             at: dateProvider()
         )
-        return .success
     }
 
     func recordPipelineFailure(

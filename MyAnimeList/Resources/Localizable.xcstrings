@@ -1383,6 +1383,22 @@
         }
       }
     },
+    "Add widgets for upcoming episodes, watch progress, and picks from your library on iPhone, iPad, and Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone、iPad、Macにウィジェットを追加して、放送予定のエピソード、視聴状況、ライブラリのおすすめを確認できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在iPhone、iPad和Mac上添加小组件，查看即将播出的剧集、观看进度和收藏推荐。"
+          }
+        }
+      }
+    },
     "Added TV anime / movie filtering." : {
       "localizations" : {
         "ja" : {
@@ -1960,6 +1976,22 @@
         }
       }
     },
+    "All Categories" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのカテゴリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有分类"
+          }
+        }
+      }
+    },
     "All Library Entries" : {
       "localizations" : {
         "ja" : {
@@ -1992,6 +2024,22 @@
         }
       }
     },
+    "All Statuses" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのステータス"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有状态"
+          }
+        }
+      }
+    },
     "Allowed showing or hiding start/end dates for individual entries in entry detail sheet." : {
       "localizations" : {
         "ja" : {
@@ -2020,6 +2068,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已加入资料库。"
+          }
+        }
+      }
+    },
+    "Always Show in Full Color" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常にフルカラーで表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终全彩显示"
           }
         }
       }
@@ -2101,6 +2165,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AniShelf资料库"
+          }
+        }
+      }
+    },
+    "AniShelf Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelfの画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AniShelf页面"
           }
         }
       }
@@ -2234,6 +2314,7 @@
       }
     },
     "AniShelf did not check this model. It must support structured output, or every request fails. Some models are slower, cost more, or answer less accurately. Use Test to check it." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -3051,6 +3132,22 @@
         }
       }
     },
+    "Bring your library to your Home Screen and explore it in new ways." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリをホーム画面に表示して、新しい方法で楽しめます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将收藏库带到主屏幕，以全新方式浏览。"
+          }
+        }
+      }
+    },
     "Broadcast" : {
       "localizations" : {
         "ja" : {
@@ -3079,6 +3176,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播出时间"
+          }
+        }
+      }
+    },
+    "Broadcast Airtimes Are Off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放送時刻はオフです"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播出时间已关闭"
           }
         }
       }
@@ -3238,23 +3351,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "卡片数量"
-          }
-        }
-      }
-    },
-    "Carousel" : {
-      "comment" : "Gallery style: posters turn toward the centered one.",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カルーセル"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轮播"
           }
         }
       }
@@ -3999,6 +4095,38 @@
         }
       }
     },
+    "Collapse" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縮小"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起"
+          }
+        }
+      }
+    },
+    "Collapse Details" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細を折りたたむ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起详情"
+          }
+        }
+      }
+    },
     "Collections" : {
       "localizations" : {
         "ja" : {
@@ -4500,6 +4628,22 @@
         }
       }
     },
+    "Could not refresh metadata." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メタデータを更新できませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法刷新元数据"
+          }
+        }
+      }
+    },
     "Could not restore metadata for %@: %@" : {
       "localizations" : {
         "ja" : {
@@ -4677,6 +4821,7 @@
       }
     },
     "Cover Fusion" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4693,6 +4838,7 @@
       }
     },
     "Cover Wall" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -4704,6 +4850,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "海报墙"
+          }
+        }
+      }
+    },
+    "CoverFlow" : {
+      "comment" : "Gallery style: posters turn toward the centered one.",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoverFlow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoverFlow"
           }
         }
       }
@@ -5863,6 +6026,22 @@
         }
       }
     },
+    "Enjoy improved artwork framing, haptics, and metadata updates." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アートワークの構図、触覚フィードバック、メタデータの更新を改善しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改进了图片构图、触感反馈和元数据更新。"
+          }
+        }
+      }
+    },
     "Enter Batch Add?" : {
       "localizations" : {
         "ja" : {
@@ -5875,6 +6054,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要进入批量添加吗？"
+          }
+        }
+      }
+    },
+    "Enter Immersive Mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没入モードに入る"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进入沉浸模式"
           }
         }
       }
@@ -5944,6 +6139,7 @@
       }
     },
     "Entries with Dates" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6003,6 +6199,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "动画类型"
+          }
+        }
+      }
+    },
+    "EntryDetail.details" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "详情"
           }
         }
       }
@@ -6222,6 +6440,134 @@
         }
       }
     },
+    "Every 12 Hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12時間ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每12小时"
+          }
+        }
+      }
+    },
+    "Every 15 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每15分钟"
+          }
+        }
+      }
+    },
+    "Every 3 Hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3時間ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每3小时"
+          }
+        }
+      }
+    },
+    "Every 30 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每30分钟"
+          }
+        }
+      }
+    },
+    "Every 5 Minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5分ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每5分钟"
+          }
+        }
+      }
+    },
+    "Every 6 Hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6時間ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每6小时"
+          }
+        }
+      }
+    },
+    "Every Day" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毎日"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天"
+          }
+        }
+      }
+    },
+    "Every Hour" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1時間ごと"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每小时"
+          }
+        }
+      }
+    },
     "Every reminder on this device will be removed." : {
       "localizations" : {
         "ja" : {
@@ -6270,6 +6616,22 @@
         }
       }
     },
+    "Exit Immersive Mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没入モードを終了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出沉浸模式"
+          }
+        }
+      }
+    },
     "Expand" : {
       "localizations" : {
         "ja" : {
@@ -6302,6 +6664,22 @@
         }
       }
     },
+    "Expand Details" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細を展開"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开详情"
+          }
+        }
+      }
+    },
     "Expand Staff by Default" : {
       "localizations" : {
         "ja" : {
@@ -6318,6 +6696,22 @@
         }
       }
     },
+    "Expand entry details on iPad and iPhone Duo for more room to browse and edit." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPadとiPhone Duoで作品の詳細を拡大し、広い画面で閲覧や編集ができます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在iPad和iPhone Duo上展开条目详情，获得更宽敞的浏览与编辑空间。"
+          }
+        }
+      }
+    },
     "Expected" : {
       "localizations" : {
         "ja" : {
@@ -6330,6 +6724,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "预计"
+          }
+        }
+      }
+    },
+    "Explore CoverFlow and entry details in an immersive landscape layout on iPhone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneの横向き表示で、没入感のあるCoverFlowと作品の詳細を楽しめます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在iPhone横屏时，以沉浸式布局浏览CoverFlow和条目详情。"
           }
         }
       }
@@ -6588,6 +6998,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收藏"
+          }
+        }
+      }
+    },
+    "Favorites Only" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りのみ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅限收藏"
           }
         }
       }
@@ -7169,6 +7595,7 @@
       }
     },
     "Flip Wall" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -7311,6 +7738,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Frieren\nmovie:4935\nseries:24835\nseason:24835:1"
+          }
+        }
+      }
+    },
+    "From Your Shelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリから"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自收藏库"
           }
         }
       }
@@ -9014,6 +9457,22 @@
         }
       }
     },
+    "Metadata refreshed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メタデータを更新しました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已刷新元数据"
+          }
+        }
+      }
+    },
     "Metadata was already up to date." : {
       "localizations" : {
         "ja" : {
@@ -9427,6 +9886,7 @@
       }
     },
     "Never" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -9689,6 +10149,7 @@
       }
     },
     "No Limit" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -9897,6 +10358,7 @@
       }
     },
     "No playable entries with the selected date. Older snapshots need to be republished in AniShelf." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -10521,6 +10983,22 @@
         }
       }
     },
+    "Open Timeline" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムラインを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开时间轴"
+          }
+        }
+      }
+    },
     "Open Wallpaper Settings" : {
       "localizations" : {
         "ja" : {
@@ -10632,6 +11110,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开片库条目"
+          }
+        }
+      }
+    },
+    "Opens the tracking controls." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the tracking controls."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴管理を開きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开追踪面板。"
           }
         }
       }
@@ -10799,6 +11299,7 @@
       }
     },
     "Overview Lines" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11088,6 +11589,7 @@
       }
     },
     "Poster Focus" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11752,6 +12254,7 @@
       }
     },
     "Refresh Now" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -11779,6 +12282,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刷新所有动画信息？"
+          }
+        }
+      }
+    },
+    "Refresh metadata for a single entry from its details page." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細ページから個別の作品のメタデータを更新できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从详情页面刷新单个条目的元数据。"
           }
         }
       }
@@ -12780,6 +13299,22 @@
         }
       }
     },
+    "Rotation" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り替え間隔"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换频率"
+          }
+        }
+      }
+    },
     "Rounded Corners" : {
       "localizations" : {
         "ja" : {
@@ -13052,6 +13587,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "评分: %@"
+          }
+        }
+      }
+    },
+    "Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "页面"
           }
         }
       }
@@ -13357,6 +13908,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "季"
+          }
+        }
+      }
+    },
+    "See season and episode numbers together in Timeline, Up Next, and airing reminders." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムライン、次の放送ウィジェット、放送リマインダーでシーズンとエピソードの番号を一緒に確認できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在时间线、即将播出小组件和播出提醒中同时查看季数与集数。"
           }
         }
       }
@@ -13729,6 +14296,22 @@
         }
       }
     },
+    "Show Memories" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "思い出を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示回忆"
+          }
+        }
+      }
+    },
     "Show Poster Progress Bar" : {
       "localizations" : {
         "ja" : {
@@ -13779,6 +14362,7 @@
       }
     },
     "Show in Finder" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -14079,6 +14663,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "源图分辨率"
+          }
+        }
+      }
+    },
+    "Special %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Special %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特別編・第%lld話"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特别篇·第%lld集"
           }
         }
       }
@@ -15951,6 +16557,22 @@
         }
       }
     },
+    "Three Picks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3作品"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三部作品"
+          }
+        }
+      }
+    },
     "Time Unverified" : {
       "localizations" : {
         "ja" : {
@@ -16207,6 +16829,22 @@
         }
       }
     },
+    "Turn On" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにする"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启"
+          }
+        }
+      }
+    },
     "Turn off iCloud Sync before restoring a backup. You can turn it on again after restore." : {
       "localizations" : {
         "ja" : {
@@ -16235,6 +16873,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在系统设置中打开Apple Intelligence"
+          }
+        }
+      }
+    },
+    "Turn on Broadcast Airtimes to see when episodes of your anime air." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「放送時刻」をオンにすると、アニメの放送時刻が表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启“播出时间”后，即可查看动画的播出时间。"
           }
         }
       }
@@ -16396,6 +17050,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前找不到此支持选项。"
+          }
+        }
+      }
+    },
+    "Unavailable Category" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用できないカテゴリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类不可用"
           }
         }
       }
