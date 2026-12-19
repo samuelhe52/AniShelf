@@ -42,7 +42,12 @@ import SwiftUI
                 Color.clear
                     .frame(width: layout.slotWidth, height: slotHeight)
                     .overlay {
-                        if isCentered || nearCenter { artwork }
+                        if isCentered || nearCenter {
+                            // Apply the paging correction to the projected artwork as a unit.
+                            artwork
+                                .geometryGroup()
+                                .scaleEffect(x: 1 / layout.pagingScale, y: 1)
+                        }
                     }
                     .onGeometryChange(for: Bool.self) { proxy in
                         abs(Self.distance(of: proxy, layout: layout)) < layout.artworkRadius
@@ -77,8 +82,6 @@ import SwiftUI
                     .offset(x: pose.offset)
                     .opacity(pose.opacity)
             }
-            // Undo the scroll view's horizontal scale for artwork and its projected offset.
-            .scaleEffect(x: 1 / layout.pagingScale, y: 1)
             .offset(y: layout.posterOffset(in: slotHeight))
         }
 

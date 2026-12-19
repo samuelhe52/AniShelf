@@ -43,6 +43,7 @@ On the iPhone 18 Pro simulator, frame-by-frame recordings covered portrait to la
 
 ## Open issues
 
+- The original checks missed overlapping posters when turning back quickly. See [008](008-repeated-rotation.md) for the timing and simulator reproduction.
 - The scale transform changes hit-testing geometry. Side-poster taps after rotation were checked in the simulator, with no device check recorded.
 - The `artworkRadius` values assume the fade distances in `pose(at:)`. Changing those distances means rechecking the radii, or artwork will pop in.
 - iPad, Mac and Duo are meant to be unchanged because `phonePagingWidth` is `nil` there. Only the iPad has the thread's word for this, and no runtime check is recorded.

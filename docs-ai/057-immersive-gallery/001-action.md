@@ -18,16 +18,21 @@ action and two-finger gesture share one toggle. The key stays out of
   for both sizes.
 - Keeping the scroll view alive alone still produced a jump. The navigation
   bars changed the viewport’s origin and height in one layout pass.
-  `AnimatedShelf` compensates for the new origin from the first frame and
-  interpolates the remaining height after the caption. (Rotation later made `AnimatedShelf` interpolate the whole `Layout`; see [050.007](../050-gallery-cover-carousel/007-phone-rotation.md).) Letting SwiftUI animate
-  the compensation again briefly clipped the row. At each step the policy
+  `AnimatedShelf` originally compensated for the new origin and interpolated
+  the remaining height after the caption. [050.007](../050-gallery-cover-carousel/007-phone-rotation.md)
+  extended interpolation to the whole `Layout`. [050.008](../050-gallery-cover-carousel/008-repeated-rotation.md)
+  tracks the midpoint instead and animates the bars only on an explicit
+  toggle. Rotation already moves the bars with the window. Letting SwiftUI
+  animate the compensation again briefly clipped the row. At each step the policy
   packs the projected edges and fades neighbors four and five before
   [parking hidden cards](../050-gallery-cover-carousel/002-visualeffect-transforms.md)
   outside the hit region. Ordinary swipes still use render-only transforms.
 
-Only the poster viewport ignores horizontal safe areas on landscape phones.
+The poster viewport originally ignored horizontal safe areas on landscape phones.
 Clipping it to the safe width cut through the third neighbors and left blank
-strips on both sides. The caption and exit control stay inset. The expanded
+strips on both sides. [050.008](../050-gallery-cover-carousel/008-repeated-rotation.md)
+keeps the shelf inset and extends drawing and hit testing to the edges.
+The caption and exit control stay inset. The expanded
 poster has 18 pt of top clearance, interpolated with the viewport.
 
 On exit the glass button used to drop by the navigation inset (78 pt on the

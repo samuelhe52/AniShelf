@@ -77,21 +77,26 @@ import SwiftUI
                     let height = max(0, size.height - padding)
                     let layout = shelfLayout(width: size.width, height: height)
                     if phonePagingWidth != nil {
-                        let top = geometry.frame(in: .global).minY
+                        let midY = geometry.frame(in: .global).midY
                         AnimatedShelf(
-                            targetTop: top, top: top, height: height, layout: layout,
-                            topPadding: padding
+                            targetMidY: midY, targetWideFraction: layout.wideFraction,
+                            midY: midY, height: height, layout: layout, topPadding: padding
                         ) { layout, height in
-                            shelf(layout: layout, size: CGSize(width: size.width, height: height))
+                            // Keep the drawing and hit area as wide as the scroll viewport.
+                            shelf(layout: layout, size: CGSize(width: layout.viewportWidth, height: height))
                         }
-                        .animation(.smooth(duration: 0.35), value: size.height)
+                        // The spring can still be running when the phone turns back. Finish
+                        // with the window so the next turn starts at the current poster size.
+                        .animation(.easeInOut(duration: 0.3), value: size.height)
+                        // Anchor the resizing shelf to the middle of the space above the caption.
+                        // Its height and the rotating window can update on different frames.
+                        .geometryGroup()
+                        .frame(width: size.width, height: size.height)
                         .highPriorityGesture(immersionGesture, isEnabled: toggleImmersion != nil)
                     } else {
                         shelf(layout: layout, size: size)
                     }
                 }
-                // Let the tilted posters reach both edges. The caption and controls stay inset.
-                .ignoresSafeArea(.container, edges: isLandscapePhone ? .horizontal : [])
                 GalleryCaption(entry: currentEntry, isImmersive: isImmersive)
                     .accessibilityActions {
                         if let toggleImmersion {
@@ -167,21 +172,23 @@ import SwiftUI
         // to or from the 10,000 pt parking offset.
         @Animatable
         fileprivate struct AnimatedShelf<Content: View>: View {
-            let targetTop: CGFloat
-            var top: CGFloat
+            let targetMidY: CGFloat
+            let targetWideFraction: CGFloat
+            var midY: CGFloat
             var height: CGFloat
             var layout: LibraryGalleryLayoutPolicy.Layout
             var topPadding: CGFloat
             let content: (LibraryGalleryLayoutPolicy.Layout, CGFloat) -> Content
 
             var body: some View {
-                let rotating = layout.wideFraction > 0 && layout.wideFraction < 1
+                // Include the first frame, before the fraction leaves its old endpoint.
+                let rotating = layout.wideFraction != targetWideFraction
                 content(layout, height)
                     .frame(height: height)
                     .padding(.top, topPadding)
-                    // Rotation already animates the origin. Only immersive mode's bar change jumps.
-                    .offset(y: rotating ? 0 : top - targetTop)
-                    .transaction { if rotating || top != targetTop { $0.animation = nil } }
+                    // Rotation already animates the center. Only immersive mode's bar change jumps.
+                    .offset(y: rotating ? 0 : midY - targetMidY)
+                    .transaction { if rotating || midY != targetMidY { $0.animation = nil } }
             }
         }
 

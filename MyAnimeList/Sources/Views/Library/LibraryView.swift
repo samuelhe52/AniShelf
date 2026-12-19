@@ -421,7 +421,9 @@ import SwiftUI
                 .toolbarVisibility(isImmersive ? .hidden : .automatic, for: .navigationBar, .bottomBar)
                 .toolbarBackgroundVisibility(canToggleImmersion ? .hidden : .automatic, for: .navigationBar, .bottomBar)
                 .persistentSystemOverlays(isImmersive ? .hidden : .automatic)
-                .animation(.smooth(duration: 0.35), value: isImmersive)
+                // Only an explicit toggle needs a bar animation. During rotation the system
+                // already moves the bars with the window.
+                .animation(.smooth(duration: 0.35), value: prefersImmersiveGallery)
                 .environment(interaction)
                 .environment(interaction.actions)
                 .navigationTitle("")

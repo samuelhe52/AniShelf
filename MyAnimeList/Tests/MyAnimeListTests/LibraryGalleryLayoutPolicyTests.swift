@@ -40,8 +40,9 @@ struct LibraryGalleryLayoutPolicyTests {
     @Test func phoneRotationKeepsScrollTargetsWhileNeighborsFadeIn() {
         let portrait = policy.layout(
             for: .init(availableSize: CGSize(width: 402, height: 591), phonePagingWidth: 874))
+        // Landscape insets narrow the shelf, but the scroll targets still span the long edge.
         let landscape = policy.layout(
-            for: .init(availableSize: CGSize(width: 874, height: 197), phonePagingWidth: 874))
+            for: .init(availableSize: CGSize(width: 750, height: 197), phonePagingWidth: 874))
 
         #expect(portrait.viewportWidth == landscape.viewportWidth)
         #expect(portrait.slotWidth == landscape.slotWidth)
