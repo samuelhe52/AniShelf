@@ -21,8 +21,18 @@
         ///     vertical bar. Detail then stays in the inspector, which SwiftUI presents as a sheet at
         ///     compact width, instead of migrating to the app's sheet (docs-ai 031). iPad window
         ///     resizing does not reliably re-present a native inspector, so it keeps the migration.
-        init(horizontalSizeClass: PlatformHorizontalSizeClass?, adaptsInspectorNatively: Bool = false) {
-            host = horizontalSizeClass == .regular || adaptsInspectorNatively ? .inspector : .sheet
+        ///   - prefersFullScreenPresentation: Whether a large-screen window should present entry
+        ///     detail full-screen instead of in the inspector.
+        init(
+            horizontalSizeClass: PlatformHorizontalSizeClass?,
+            adaptsInspectorNatively: Bool = false,
+            prefersFullScreenPresentation: Bool = false
+        ) {
+            if horizontalSizeClass == .regular, prefersFullScreenPresentation {
+                host = .fullScreen
+            } else {
+                host = horizontalSizeClass == .regular || adaptsInspectorNatively ? .inspector : .sheet
+            }
             activation = horizontalSizeClass == .regular ? .singleTap : .userPreference
         }
     }
@@ -197,6 +207,13 @@
 
         var inspectorPresentation: LibraryEntryDetailHostPresentation? {
             guard detailHostPresentation?.host == .inspector,
+                detailHostPresentation?.isHostPresented == true
+            else { return nil }
+            return detailHostPresentation
+        }
+
+        var fullScreenPresentation: LibraryEntryDetailHostPresentation? {
+            guard detailHostPresentation?.host == .fullScreen,
                 detailHostPresentation?.isHostPresented == true
             else { return nil }
             return detailHostPresentation

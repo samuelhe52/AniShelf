@@ -24,6 +24,8 @@ import SwiftUI
         @Environment(\.self) private var environment
         @AppStorage(.libraryGalleryImmersive) private var prefersImmersiveGallery = false
         @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
+        @AppStorage(.entryDetailFullScreenPresentation)
+        private var prefersFullScreenDetail = false
         @Environment(AppReviewPromptController.self) var appReview
 
         @State var interaction = LibraryEntryInteractionState()
@@ -92,6 +94,7 @@ import SwiftUI
                 interaction: interaction,
                 detailSessionStore: detailSessionStore,
                 horizontalSizeClass: horizontalSizeClass,
+                prefersFullScreenPresentation: prefersFullScreenDetailHost,
                 isSearching: browse.isSearching,
                 isShowingProfileSettings: showProfileSettings,
                 isShowingTimeline: libraryViewStyle == .airing,
@@ -166,6 +169,15 @@ import SwiftUI
                     interaction.sheetRouteDidDismiss(presentedSheetRoute)
                 }
             )
+            let fullScreenDetailPresentation = Binding<LibraryEntryDetailHostPresentation?>(
+                get: { interaction.fullScreenPresentation },
+                set: { presentation in
+                    guard presentation == nil, let current = interaction.fullScreenPresentation else {
+                        return
+                    }
+                    interaction.detailHostDidDismiss(current)
+                }
+            )
 
             return
                 libraryBrowserStack(windowSize: windowSize)
@@ -192,6 +204,14 @@ import SwiftUI
                 }
                 .sheet(item: activeSheetRoute) { route in
                     sheetContent(for: route, detailSession: detailSession)
+                }
+                .fullScreenCover(item: fullScreenDetailPresentation) { presentation in
+                    let session = detailSessionStore.session(for: presentation.entryIdentity)
+                    if canHost(presentation, session: session) {
+                        detailHostContent(presentation: presentation, session: session)
+                            .presentationBackground(presentation.host.pageBackground)
+                            .interactiveDismissDisabled()
+                    }
                 }
                 .task(id: retiringPresentationID) {
                     guard let retiringPresentationID else { return }
@@ -359,7 +379,8 @@ import SwiftUI
                 isCurrentHostPresentation: {
                     interaction.isCurrentDetailHostPresentation($0)
                 },
-                isPushed: isPushed
+                isPushed: isPushed,
+                fullScreenPresentationAvailable: supportsLargeScreenDetailPresentation
             )
         }
 
@@ -589,8 +610,34 @@ import SwiftUI
         private var detailHostPolicy: LibraryEntryDetailHostPolicy {
             LibraryEntryDetailHostPolicy(
                 horizontalSizeClass: horizontalSizeClass,
+                adaptsInspectorNatively: adaptsInspectorNatively,
+                prefersFullScreenPresentation: prefersFullScreenDetailHost
+            )
+        }
+
+        /// Large-screen windows keep the choice; compact windows use the classic presentation.
+        private var prefersFullScreenDetailHost: Bool {
+            prefersFullScreenDetail && supportsLargeScreenDetailPresentation
+        }
+
+        /// The iPad and iPhone Duo's inner display can offer the inspector/full-screen modes.
+        ///
+        /// Duo's cover and App Split View are compact and keep the classic presentation.
+        private var supportsLargeScreenDetailPresentation: Bool {
+            LibraryEntryDetailFullScreenEligibility.supportsLargeScreenPresentation(
+                isPad: UIDevice.current.userInterfaceIdiom == .pad,
+                horizontalSizeClass: horizontalSizeClass,
+                verticalSizeClass: verticalSizeClass,
+                hasVerticalToolbarEdge: hasVerticalToolbarEdge,
                 adaptsInspectorNatively: adaptsInspectorNatively
             )
+        }
+
+        private var hasVerticalToolbarEdge: Bool {
+            if #available(iOS 27.1, *) {
+                return environment.toolbarVerticalEdge != nil
+            }
+            return false
         }
 
         private var currentDetailActivation: LibraryEntryDetailActivation {
@@ -601,7 +648,8 @@ import SwiftUI
             if adaptsInspectorNatively {
                 return detailHostPolicy.activation
             }
-            return committedHost == .inspector ? .singleTap : .userPreference
+            return committedHost == .inspector || committedHost == .fullScreen
+                ? .singleTap : .userPreference
         }
 
         private var detailHostMigrationBlocked: Bool {
@@ -659,7 +707,15 @@ import SwiftUI
         }
 
         private func presentTimelineEpisode(_ rowID: AiringTimelineRow.ID) {
-            configureDetailHost()
+            let timelineHost: LibraryEntryDetailHost =
+                horizontalSizeClass == .regular || adaptsInspectorNatively ? .inspector : .sheet
+            LibraryDetailHostCoordination.updateDetailHost(
+                interaction: interaction,
+                detailSessionStore: detailSessionStore,
+                desiredHost: timelineHost,
+                migrationBlocked: detailHostMigrationBlocked,
+                rootPresentationActive: isRootPresentationActive
+            )
             interaction.presentTimelineEpisode(rowID)
         }
 

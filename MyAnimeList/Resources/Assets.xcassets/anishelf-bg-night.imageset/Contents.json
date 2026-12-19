@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "anishelf-bg-night-1920x1080.jpg",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
