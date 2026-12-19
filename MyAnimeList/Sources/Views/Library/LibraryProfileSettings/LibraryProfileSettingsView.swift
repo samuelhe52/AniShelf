@@ -24,7 +24,7 @@ struct LibraryProfileSettingsView: View {
     @AppStorage(.useCurrentLocaleForAnimeInfoLanguage) private var followsSystemLanguage: Bool =
         Language.followsSystemPreference()
     @AppStorage(.defaultPosterLanguage) private var posterLanguage: PosterLanguagePreference = .originalLanguage
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
 
     @State private var showCacheAlert = false
     @State private var showClearAllAlert = false

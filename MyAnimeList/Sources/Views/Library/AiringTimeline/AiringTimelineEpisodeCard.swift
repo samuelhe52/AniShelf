@@ -9,7 +9,7 @@ import DataProvider
 import SwiftUI
 
 struct AiringTimelineEpisodeCard: View {
-    @AppStorage(.episodeProgressTrackingEnabled) private var tracksProgress = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var tracksProgress = true
     let row: AiringTimelineRow
     let entry: AnimeEntry
     let wide: Bool

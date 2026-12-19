@@ -11,7 +11,7 @@ import SwiftUI
 
 struct AnimeEntryListRow: View {
     @AppStorage(.libraryOpenDetailWithSingleTap) private var openDetailWithSingleTap = false
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
     @Environment(\.libraryEntryDetailActivation) private var detailActivation
 
     var entry: AnimeEntry

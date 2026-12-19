@@ -21,10 +21,10 @@ struct EntryDetailView: View {
         Language.followsSystemPreference()
     @AppStorage(.defaultPosterLanguage) private var posterLanguage: PosterLanguagePreference = .originalLanguage
     @AppStorage(.libraryScoringEnabled) private var scoringEnabled = true
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
     @AppStorage(.broadcastScheduleEnabled) private var broadcastScheduleEnabled = true
     @AppStorage(.showProductionCompanyInsteadOfRuntime)
-    private var showProductionCompanyInsteadOfRuntime = false
+    private var showProductionCompanyInsteadOfRuntime = true
     #if os(macOS)
         @AppStorage(.macEntryDetailHeaderStyle) private var macHeaderStyle: MacEntryDetailHeaderStyle = .compact
         @Environment(\.macInspectorPosterFlight) private var posterFlight

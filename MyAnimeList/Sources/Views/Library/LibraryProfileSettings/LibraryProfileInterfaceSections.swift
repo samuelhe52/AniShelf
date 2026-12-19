@@ -18,7 +18,7 @@ struct LibraryProfileInterfaceSettingsSection: View {
     @AppStorage(.libraryGalleryWatchDatesEnabled) private var galleryWatchDatesEnabled = false
     @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
     @AppStorage(.showProductionCompanyInsteadOfRuntime)
-    private var showProductionCompanyInsteadOfRuntime = false
+    private var showProductionCompanyInsteadOfRuntime = true
     #if os(macOS)
         @AppStorage(.macEntryDetailHeaderStyle)
         private var macEntryDetailHeaderStyle: MacEntryDetailHeaderStyle = .compact
@@ -169,7 +169,7 @@ struct LibraryProfileTMDbConnectionSection: View {
 struct LibraryProfileTrackingSettingsSection: View {
     @Environment(LibraryStore.self) private var store
     @AppStorage(.libraryScoringEnabled) private var scoringEnabled = true
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
     @AppStorage(.libraryPosterProgressBarOverlayEnabled)
     private var posterProgressBarOverlayEnabled = true
 

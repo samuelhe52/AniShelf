@@ -396,7 +396,7 @@ import SwiftUI
     }
 
     fileprivate struct GalleryCaption: View {
-        @AppStorage(.episodeProgressTrackingEnabled) private var tracksEpisodes = false
+        @AppStorage(.episodeProgressTrackingEnabled) private var tracksEpisodes = true
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         let entry: AnimeEntry?

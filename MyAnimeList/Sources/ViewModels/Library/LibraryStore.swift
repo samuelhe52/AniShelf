@@ -167,7 +167,7 @@ class LibraryStore {
         }
     }
 
-    private(set) var tracksEpisodeProgress = false
+    private(set) var tracksEpisodeProgress: Bool
 
     /// Whether the library already holds an entry, regardless of the active category or filters.
     func containsEntry(_ identity: LibraryEntryIdentity) -> Bool {
@@ -208,6 +208,7 @@ class LibraryStore {
         self.infoFetcher = .init()
         self.library = []
         self.libraryCloudSyncStatus = snapshot.cloudSyncStatus
+        self.tracksEpisodeProgress = snapshot.tracksEpisodeProgress
         self.airingReminderPruningEnabled = airingReminderPruningEnabled
         self.shouldResumeInterruptedCloudSyncBootstrap =
             snapshot.cloudSyncStatus.isEnabled && snapshot.cloudSyncStatus.bootstrapState == .running

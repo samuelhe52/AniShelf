@@ -25,7 +25,7 @@ extension UserDefaults {
     }
 
     var isEpisodeProgressTrackingEnabled: Bool {
-        bool(forKey: .episodeProgressTrackingEnabled, defaultValue: false)
+        bool(forKey: .episodeProgressTrackingEnabled, defaultValue: true)
     }
 
     var isBroadcastScheduleEnabled: Bool {

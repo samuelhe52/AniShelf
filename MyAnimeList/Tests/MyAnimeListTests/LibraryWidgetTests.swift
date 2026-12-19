@@ -419,8 +419,7 @@ struct LibraryWidgetTests {
         series.watchStatus = .watching
         series.applyEpisodeProgressSnapshot(seasonNumber: 3, watchedThroughEpisode: 4, updatedAt: .now)
 
-        defaults.set(true, forKey: .episodeProgressTrackingEnabled)
-        store.reloadPersistedPreferences()
+        #expect(store.tracksEpisodeProgress)
         let (enabled, _) = LibraryWidgetPublisher.continueWatching(
             from: [series], tracksProgress: store.tracksEpisodeProgress
         )

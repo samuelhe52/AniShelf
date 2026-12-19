@@ -197,7 +197,7 @@ struct LibraryScoreBadge: View {
 }
 
 struct LibraryEpisodeProgressBadge: View {
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
     @Environment(\.colorScheme) private var colorScheme
 
     let label: String?
@@ -296,7 +296,7 @@ struct LibraryPosterEpisodeProgressBar: View {
         }
     }
 
-    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = false
+    @AppStorage(.episodeProgressTrackingEnabled) private var episodeProgressTrackingEnabled = true
     @AppStorage(.libraryPosterProgressBarOverlayEnabled)
     private var posterProgressBarOverlayEnabled = true
 

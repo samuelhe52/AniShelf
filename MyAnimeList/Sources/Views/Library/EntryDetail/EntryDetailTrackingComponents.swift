@@ -315,6 +315,7 @@ struct EntryDetailTrackingSection: View {
                         PopupNestedDisclosureSection(
                             EntryDetailL10n.tracking,
                             systemImage: "checklist",
+                            collapsedValue: entry.watchStatus.localizedStringResource,
                             isExpanded: $isEditingDetails
                         ) {
                             EntryDetailTrackingEditor(
@@ -334,6 +335,7 @@ struct EntryDetailTrackingSection: View {
                     PopupDisclosureCard(
                         EntryDetailL10n.tracking,
                         systemImage: "checklist",
+                        collapsedValue: entry.watchStatus.localizedStringResource,
                         isExpanded: $isEditingDetails
                     ) {
                         EntryDetailTrackingEditor(

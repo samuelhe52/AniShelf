@@ -135,17 +135,20 @@ struct PopupDisclosureCard<Content: View>: View {
     @Environment(\.popupPanelStyle) private var panelStyle
     let title: LocalizedStringResource
     var systemImage: String? = nil
+    let collapsedValue: LocalizedStringResource?
     @Binding var isExpanded: Bool
     @ViewBuilder let content: Content
 
     init(
         _ title: LocalizedStringResource,
         systemImage: String? = nil,
+        collapsedValue: LocalizedStringResource? = nil,
         isExpanded: Binding<Bool>,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.systemImage = systemImage
+        self.collapsedValue = collapsedValue
         self._isExpanded = isExpanded
         self.content = content()
     }
@@ -166,6 +169,11 @@ struct PopupDisclosureCard<Content: View>: View {
                     Text(title)
                         .font(panelStyle.titleFont)
                     Spacer(minLength: 12)
+                    if !isExpanded, let collapsedValue {
+                        Text(collapsedValue)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(.secondary)
@@ -205,17 +213,20 @@ struct PopupNestedDisclosureSection<Content: View>: View {
     @Environment(\.popupPanelStyle) private var panelStyle
     let title: LocalizedStringResource
     var systemImage: String? = nil
+    let collapsedValue: LocalizedStringResource?
     @Binding var isExpanded: Bool
     @ViewBuilder let content: Content
 
     init(
         _ title: LocalizedStringResource,
         systemImage: String? = nil,
+        collapsedValue: LocalizedStringResource? = nil,
         isExpanded: Binding<Bool>,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.systemImage = systemImage
+        self.collapsedValue = collapsedValue
         self._isExpanded = isExpanded
         self.content = content()
     }
@@ -236,6 +247,11 @@ struct PopupNestedDisclosureSection<Content: View>: View {
                     Text(title)
                         .font(panelStyle.titleFont)
                     Spacer(minLength: 12)
+                    if !isExpanded, let collapsedValue {
+                        Text(collapsedValue)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(.secondary)
