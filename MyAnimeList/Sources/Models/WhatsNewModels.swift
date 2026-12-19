@@ -486,6 +486,27 @@ enum WhatsNewRegistry {
                 )
             ]
         ),
+        "1.109.0": .init(
+            version: "1.109.0",
+            summary: "Bring your library to your Home Screen and explore it in new ways.",
+            highlights: [
+                "Add widgets for upcoming episodes, watch progress, and picks from your library on iPhone, iPad, and Mac.",
+                "Explore CoverFlow and entry details in an immersive landscape layout on iPhone.",
+                "Expand entry details on iPad and iPhone Duo for more room to browse and edit.",
+                "Refresh metadata for a single entry from its details page.",
+                "See season and episode numbers together in Timeline, Up Next, and airing reminders.",
+                "Enjoy improved artwork framing, haptics, and metadata updates."
+            ],
+            primaryAction: nil,
+            secondaryActions: [
+                .init(
+                    id: "project-github",
+                    title: "AniShelf on GitHub",
+                    systemImage: "arrow.up.right.square",
+                    kind: .openURL(projectURL)
+                )
+            ]
+        ),
         "1.108.0": .init(
             version: "1.108.0",
             summary:

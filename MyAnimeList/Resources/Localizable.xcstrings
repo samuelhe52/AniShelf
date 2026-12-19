@@ -1383,6 +1383,22 @@
         }
       }
     },
+    "Add widgets for upcoming episodes, watch progress, and picks from your library on iPhone, iPad, and Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone、iPad、Macにウィジェットを追加して、放送予定のエピソード、視聴状況、ライブラリのおすすめを確認できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在iPhone、iPad和Mac上添加小组件，查看即将播出的剧集、观看进度和收藏推荐。"
+          }
+        }
+      }
+    },
     "Added TV anime / movie filtering." : {
       "localizations" : {
         "ja" : {
@@ -3112,6 +3128,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已加书签"
+          }
+        }
+      }
+    },
+    "Bring your library to your Home Screen and explore it in new ways." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリをホーム画面に表示して、新しい方法で楽しめます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将收藏库带到主屏幕，以全新方式浏览。"
           }
         }
       }
@@ -5994,6 +6026,22 @@
         }
       }
     },
+    "Enjoy improved artwork framing, haptics, and metadata updates." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アートワークの構図、触覚フィードバック、メタデータの更新を改善しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改进了图片构图、触感反馈和元数据更新。"
+          }
+        }
+      }
+    },
     "Enter Batch Add?" : {
       "localizations" : {
         "ja" : {
@@ -6648,6 +6696,22 @@
         }
       }
     },
+    "Expand entry details on iPad and iPhone Duo for more room to browse and edit." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPadとiPhone Duoで作品の詳細を拡大し、広い画面で閲覧や編集ができます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在iPad和iPhone Duo上展开条目详情，获得更宽敞的浏览与编辑空间。"
+          }
+        }
+      }
+    },
     "Expected" : {
       "localizations" : {
         "ja" : {
@@ -6660,6 +6724,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "预计"
+          }
+        }
+      }
+    },
+    "Explore CoverFlow and entry details in an immersive landscape layout on iPhone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneの横向き表示で、没入感のあるCoverFlowと作品の詳細を楽しめます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在iPhone横屏时，以沉浸式布局浏览CoverFlow和条目详情。"
           }
         }
       }
@@ -12206,6 +12286,22 @@
         }
       }
     },
+    "Refresh metadata for a single entry from its details page." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細ページから個別の作品のメタデータを更新できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从详情页面刷新单个条目的元数据。"
+          }
+        }
+      }
+    },
     "Refreshed %lld entries and fetched %lld images." : {
       "localizations" : {
         "en" : {
@@ -13812,6 +13908,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "季"
+          }
+        }
+      }
+    },
+    "See season and episode numbers together in Timeline, Up Next, and airing reminders." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムライン、次の放送ウィジェット、放送リマインダーでシーズンとエピソードの番号を一緒に確認できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在时间线、即将播出小组件和播出提醒中同时查看季数与集数。"
           }
         }
       }
