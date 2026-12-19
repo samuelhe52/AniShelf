@@ -14,8 +14,11 @@
         @Environment(\.hasVerticalToolbar) private var hasVerticalBar
         @State private var offset = PanelOffset()
         @State private var toolbarBottom: CGFloat = 0
-        let peeking: GestureState<Bool>
+        @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.32)))
+        private var artworkPull: CGFloat = 0
+        @Binding var peeking: Bool
         let metrics: LandscapePanelMetrics
+        let bookDivision: CGRect?
         let hasLeadingControl: Bool
         let artwork: EntryDetailArtwork
         let title: EntryDetailTitleBlock
@@ -26,36 +29,53 @@
         let onPullDown: () -> Void
 
         var body: some View {
-            let isPeeking = peeking.wrappedValue
             let expanded = metrics == .expanded
-            let peek = ArtworkPeek(peeking: peeking)
-            HStack(alignment: .bottom, spacing: 16) {
+            let isBook = bookDivision != nil
+            let peek = ArtworkPeek(peeking: $peeking)
+            HStack(alignment: .bottom, spacing: isBook ? 0 : 16) {
                 VStack(alignment: .leading, spacing: expanded ? 20 : 12) {
                     LandscapeIdentity(offset: offset, title: title, synopsis: synopsis)
                         .allowsHitTesting(false)
                     actions.frame(height: metrics.barHeight)
                 }
                 .padding(.top, expanded ? 0 : (hasLeadingControl ? toolbarBottom : 30))
+                .padding(.leading, isBook ? 28 : 0)
+                .padding(.trailing, (bookDivision?.width ?? 0) / 2)
                 .padding(.bottom, metrics.panelInset + metrics.bottomInset)
                 .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottomLeading)
+                .frame(width: bookDivision?.midX)
                 .ignoresSafeArea(.container, edges: expanded ? .bottom : [.top, .bottom])
                 .ignoresSafeArea(.keyboard)
                 .animation(.smooth, value: hasLeadingControl)
+                .opacity(peeking ? 0 : 1)
+                .accessibilityHidden(peeking)
 
-                // Keep the scroll view below the navigation bar so the sheet's
-                // pan recognizer cannot take a drag starting on the grabber.
-                EntryDetailLandscapePanel(
-                    offset: offset, metrics: metrics, peek: peek, summary: summary,
-                    details: details, onPullDown: onPullDown
-                )
-                .containerRelativeFrame(.horizontal) { [hasVerticalBar] width, _ in
-                    min(width / 2, expanded && hasVerticalBar ? 398 : maximumPanelWidth)
+                if let division = bookDivision {
+                    EntryDetailBookFeed(division: division, details: details)
+                        .transition(.opacity)
+                } else {
+                    // Keep the scroll view below the navigation bar so the sheet's
+                    // pan recognizer cannot take a drag starting on the grabber.
+                    EntryDetailLandscapePanel(
+                        offset: offset, metrics: metrics, peek: peek, summary: summary,
+                        details: details, onPullDown: onPullDown
+                    )
+                    .containerRelativeFrame(.horizontal) { [hasVerticalBar] width, _ in
+                        min(width / 2, expanded && hasVerticalBar ? 398 : maximumPanelWidth)
+                    }
+                    .padding(.bottom, metrics.panelInset)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .opacity(peeking ? 0 : 1)
+                    .accessibilityHidden(peeking)
+                    .transition(.opacity)
                 }
-                .padding(.bottom, metrics.panelInset)
-                .ignoresSafeArea(.container, edges: .bottom)
             }
-            .scenePadding(expanded ? .horizontal : [])
-            .padding(.horizontal, hasVerticalBar ? 12 : (expanded ? 24 : 0))
+            .scenePadding(expanded && !isBook ? .horizontal : [])
+            .padding(.horizontal, isBook ? 0 : (hasVerticalBar ? 12 : (expanded ? 24 : 0)))
+            .onChange(of: isBook) {
+                // The panel starts at the bar when it returns after a fold.
+                if isBook { offset = PanelOffset() }
+            }
             .onGeometryChange(for: CGFloat.self) { row in
                 expanded ? 0 : row.frame(in: .global).minY
             } action: {
@@ -68,45 +88,108 @@
                     startRadiusFraction: 0.08, endRadiusFraction: 0.5
                 )
                 .overlay { BackdropDim(offset: offset) }
+                .opacity(peeking ? 0 : 1)
                 .contentShape(.rect)
                 .gesture(peek)
+                .simultaneousGesture(
+                    DragGesture().updating($artworkPull) { drag, pull, _ in
+                        // Match the initial resistance of the panel's scroll view.
+                        pull = max(0, drag.translation.height) / 2
+                    },
+                    isEnabled: expanded && !peeking
+                )
                 .ignoresSafeArea()
             }
-            .opacity(isPeeking ? 0 : 1)
-            .accessibilityHidden(isPeeking)
             .background {
                 if expanded {
-                    Color.clear.overlay { artwork }.ignoresSafeArea()
-                        .accessibilityHidden(true)
+                    LandscapeArtwork(artwork: artwork, bookDivision: bookDivision, offset: offset, pull: $artworkPull)
                 }
             }
-            .animation(.smooth(duration: 0.18), value: isPeeking)
+            .animation(.smooth(duration: 0.18), value: peeking)
         }
     }
 
-    struct DetailPullDown: Gesture {
-        let action: () -> Void
+    /// Center the same artwork on the leading page or the full display as the hinge opens.
+    fileprivate struct LandscapeArtwork: View {
+        let artwork: EntryDetailArtwork
+        let bookDivision: CGRect?
+        let offset: PanelOffset
+        let pull: GestureState<CGFloat>
 
-        var body: some Gesture {
-            DragGesture(minimumDistance: 32, coordinateSpace: .global)
-                .onEnded { drag in
-                    if drag.translation.height > max(32, abs(drag.translation.width)) {
-                        action()
+        var body: some View {
+            GeometryReader { geometry in
+                let leading = geometry.safeAreaInsets.leading
+                let width = leading + geometry.size.width + geometry.safeAreaInsets.trailing
+                let hinge = bookDivision.map { leading + $0.midX }
+                // A drag above the resting bar belongs to the transparent part
+                // of its scroll view. The rest of the poster receives the drag directly.
+                let distance = max(pull.wrappedValue, offset.overscroll)
+                Color.clear
+                    .overlay { artwork }
+                    .clipped()
+                    .scaleEffect(1 + distance / (max(1, geometry.size.height) + 4 * distance))
+                    .modifier(BookReveal(width: width, hinge: hinge))
+                    .ignoresSafeArea()
+            }
+            .ignoresSafeArea(.keyboard)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// Keep the fade at its full width until it has passed the edge of the display.
+    fileprivate nonisolated struct BookReveal: ViewModifier, Animatable {
+        private let width: CGFloat
+        private let halfFade: CGFloat = 88
+        private var edge: CGFloat
+
+        init(width: CGFloat, hinge: CGFloat?) {
+            self.width = width
+            edge = hinge ?? width + halfFade
+        }
+
+        var animatableData: CGFloat {
+            get { edge }
+            set { edge = newValue }
+        }
+
+        func body(content: Content) -> some View {
+            // Center the image on the leading page, then let it catch up to the
+            // mask before the trailing edge of the image would become visible.
+            let end = edge + halfFade
+            let shift = min(0, max((edge - width) / 2, end - width))
+            content
+                .offset(x: shift)
+                .mask(alignment: .leading) {
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(
+                            colors: [.black, .black.opacity(0.86), .black.opacity(0.42), .black.opacity(0.08), .clear],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                        .frame(width: 2 * halfFade)
                     }
+                    .frame(width: end)
                 }
         }
     }
 
-    struct ArtworkPeek: Gesture {
-        let peeking: GestureState<Bool>
+    /// A single hold recognizes a peek without preempting a scroll that starts on the artwork.
+    struct ArtworkPeek: UIGestureRecognizerRepresentable {
+        @Binding var peeking: Bool
 
-        // The second gesture keeps the hold alive until release or cancellation.
-        var body: some Gesture {
-            LongPressGesture(minimumDuration: 0.4)
-                .sequenced(before: DragGesture(minimumDistance: 0))
-                .updating(peeking) { phase, peeking, _ in
-                    if case .second(true, _) = phase { peeking = true }
-                }
+        func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+            let press = UILongPressGestureRecognizer()
+            press.minimumPressDuration = 0.4
+            return press
+        }
+
+        func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+            switch press.state {
+            case .began: peeking = true
+            case .ended, .cancelled, .failed: peeking = false
+            default: break
+            }
         }
     }
 

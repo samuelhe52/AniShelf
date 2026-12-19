@@ -51,9 +51,9 @@ struct EntryDetailView: View {
         @Environment(\.isCompactHeightPhone) private var isCompactHeightPhone
         private var usesImmersiveLayout: Bool { isCompactHeightPhone || isExpanded }
         @Environment(\.dynamicTypeSize) private var typeSize
-        @State private var expandedLayout = ExpandedDetailLayout.landscape
+        @State private var expandedLayout: ExpandedDetailLayout?
         @State private var portraitVisible = true
-        @GestureState private var peeking = false
+        @State private var peeking = false
         // A sheet covers the library window's HUD.
         @State private var refreshToast = ToastCenter()
     #else
@@ -502,20 +502,30 @@ struct EntryDetailView: View {
         #else
             if usesImmersiveLayout {
                 if session.canRenderEntry {
-                    immersivePage(proxy)
-                        .background {
-                            if isExpanded {
-                                // Measure the window, independent of keyboard and toolbar insets.
-                                Color.clear
-                                    .onGeometryChange(for: ExpandedDetailLayout.self) { geometry in
-                                        ExpandedDetailLayout(geometry: geometry)
-                                    } action: {
-                                        expandedLayout = $0
-                                    }
-                                    .ignoresSafeArea(.keyboard)
+                    ZStack {
+                        immersivePage(proxy)
+                    }
+                    .background {
+                        if isExpanded {
+                            if let expandedLayout, expandedLayout != .landscape(bookDivision: nil) {
+                                EntryDetailBackdrop(artwork: artwork)
                             }
+                            // Measure the window, independent of keyboard and toolbar insets.
+                            Color.clear
+                                .onGeometryChange(for: ExpandedDetailLayout.self) { geometry in
+                                    ExpandedDetailLayout(geometry: geometry)
+                                } action: { layout in
+                                    if let previous = expandedLayout, layout.changesPosture(from: previous) {
+                                        withAnimation(.smooth(duration: 0.42)) { expandedLayout = layout }
+                                    } else {
+                                        expandedLayout = layout
+                                    }
+                                }
+                                .ignoresSafeArea(.keyboard)
                         }
-                        .transition(.identity)
+                    }
+                    .onDisappear { peeking = false }
+                    .transition(.identity)
                 }
             } else {
                 standardPage(proxy)
@@ -552,31 +562,28 @@ struct EntryDetailView: View {
         @ViewBuilder
         private func immersivePage(_ proxy: ScrollViewProxy) -> some View {
             let summary = LandscapeSummary(entry: session.entry, tracksEpisodes: episodeProgressTrackingEnabled)
-            switch isExpanded ? expandedLayout : .landscape {
-            case .portrait(let wideEnough):
+            let layout = isExpanded ? expandedLayout : nil
+            switch layout ?? .landscape(bookDivision: nil) {
+            case .portrait(let wideEnough, let tabletopDivision):
                 let columns = wideEnough && !typeSize.isAccessibilitySize
                 EntryDetailPortraitPage(
-                    peeking: $peeking, artwork: artwork, title: titleBlock(alignment: .leading),
-                    actions: quickActionsRow, columns: columns,
-                    controls: detailControls(proxy, inColumn: columns),
-                    reference: referenceSections, onPullDown: onCollapse ?? requestClose
-                )
-            case .folded(let division):
-                EntryDetailFoldedPage(
-                    division: division, peeking: $peeking, artwork: artwork,
+                    peeking: $peeking, artwork: artwork,
                     title: titleBlock(
-                        alignment: .leading, showsLengthInPanel: division.width > division.height && summary != nil
-                    ),
-                    actions: quickActionsRow, summary: summary, details: detailsContent(proxy)
+                        alignment: .leading, showsLengthInPanel: tabletopDivision != nil && summary != nil),
+                    actions: quickActionsRow, columns: columns, tabletopDivision: tabletopDivision, summary: summary,
+                    controls: detailControls(proxy, inColumn: columns),
+                    reference: referenceSections
                 )
-            case .landscape:
+            case .landscape(let bookDivision):
                 EntryDetailLandscapePage(
                     peeking: $peeking,
                     metrics: isExpanded ? .expanded : .compact,
+                    bookDivision: bookDivision,
                     hasLeadingControl: !isExpanded && (isPushed || hasUnsavedUserInfoChanges),
                     artwork: artwork,
-                    title: titleBlock(alignment: .leading, showsLengthInPanel: summary != nil),
-                    synopsis: isExpanded ? session.entry.detail?.overview ?? session.entry.displayOverview : nil,
+                    title: titleBlock(alignment: .leading, showsLengthInPanel: bookDivision == nil && summary != nil),
+                    synopsis: isExpanded && bookDivision == nil
+                        ? session.entry.detail?.overview ?? session.entry.displayOverview : nil,
                     actions: quickActionsRow,
                     summary: summary,
                     details: detailsContent(proxy),

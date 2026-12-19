@@ -6,7 +6,7 @@ The open inner display uses the [expanded inspector](../061-ipad-expanded-detail
 
 ## Where to split the page
 
-On the simulator a side toolbar took 84 pt on one side. Dividing the remaining width in half missed the hinge by 42 pt. `ExpandedDetailLayout` reads the active `.division` reserved region in local coordinates. The artwork ends at the midpoint. Controls and text stay clear of the entire region. A flat screen has no active division. Window orientation includes the safe area and excludes keyboard changes, so focusing a note cannot turn a tall page into landscape.
+On the simulator a side toolbar took 84 pt on one side. Dividing the remaining width in half missed the hinge by 42 pt. `ExpandedDetailLayout` reads the active `.division` reserved region in local coordinates. The artwork now [blends across the midpoint](002-inner-display-transitions.md). Controls and text stay clear of the entire region. A flat screen has no active division. Window orientation includes the safe area and excludes keyboard changes, so focusing a note cannot turn a tall page into landscape.
 
 In book posture, actions stay with the artwork and the other side scrolls independently. In tabletop, controls and details go below the fold. The software keyboard can cover almost that entire area. When less than 200 pt remains, the same scroll view occupies the upper pane in place of the artwork. Keeping the editor mounted lets it retain focus. See `expandedDetailUsesTheWindowAndItsLocalDivision` for both side-bar positions.
 

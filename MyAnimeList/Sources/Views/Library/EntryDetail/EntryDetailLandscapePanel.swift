@@ -21,6 +21,11 @@
             max(0, height - bottomInset - barHeight + Self.grabberHeight)
         }
 
+        // The transparent space above the resting bar belongs to the poster in full screen.
+        func acceptsPullDown(at y: CGFloat, travel: CGFloat) -> Bool {
+            self == .compact || (travel...(travel + barHeight)).contains(y)
+        }
+
         // The software keyboard can leave less travel than the usual fade.
         // At full expansion the editor must remain visible and interactive.
         static func reveal(at distance: CGFloat, travel: CGFloat) -> CGFloat {
@@ -49,16 +54,18 @@
         var progress: CGFloat {
             geometry.travel > 0 ? max(0, 1 - geometry.top / geometry.travel) : 0
         }
+
+        var overscroll: CGFloat { max(0, geometry.top - geometry.travel) }
     }
 
-    struct EntryDetailLandscapePanel<Peek: Gesture, Details: View>: View {
+    struct EntryDetailLandscapePanel<Details: View>: View {
         @Environment(EntryDetailSession.self) private var session
         @Environment(\.entryDetailReveal) private var reveal
         @State private var position = ScrollPosition()
         @State private var atBar = true
         let offset: PanelOffset
         let metrics: LandscapePanelMetrics
-        let peek: Peek
+        let peek: ArtworkPeek
         let summary: LandscapeSummary?
         let details: Details
         let onPullDown: () -> Void
@@ -122,7 +129,7 @@
             }
             // A pull starting further up can collapse the panel, but only a
             // separate pull from the bar may attempt to dismiss the entry.
-            .simultaneousGesture(DetailPullDown(action: onPullDown), isEnabled: atBar)
+            .simultaneousGesture(pullDown, isEnabled: atBar)
             .onScrollGeometryChange(for: PanelGeometry.self) { [metrics] geometry in
                 let travel = metrics.travel(in: geometry.containerSize.height)
                 let y = geometry.contentOffset.y + geometry.contentInsets.top
@@ -167,6 +174,16 @@
             }
             .clipShape(.rect(cornerRadius: metrics == .expanded ? 30 : 0))
             .background { PanelGlass(offset: offset, metrics: metrics) }
+        }
+
+        private var pullDown: some Gesture {
+            DragGesture(minimumDistance: 32)
+                .onEnded { drag in
+                    guard drag.translation.height > max(32, abs(drag.translation.width)) else { return }
+                    if metrics.acceptsPullDown(at: drag.startLocation.y, travel: offset.geometry.travel) {
+                        onPullDown()
+                    }
+                }
         }
 
         private func openSummary(_ summary: LandscapeSummary) {
@@ -253,7 +270,7 @@
             let geometry = offset.geometry
             // The glass reaches the bottom before the cards fade in.
             let folded = max(0, 1 - geometry.reveal * 2)
-            let pull = max(0, geometry.top - geometry.travel)
+            let pull = offset.overscroll
             let radius = metrics == .expanded ? 30 : metrics.barHeight / 2 * folded
             Color.clear
                 .glassEffect(

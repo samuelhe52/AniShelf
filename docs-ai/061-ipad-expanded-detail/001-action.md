@@ -2,7 +2,7 @@
 
 ## Outcome on 2026-12-20
 
-Expand zooms from the selected library entry. Collapse and a downward pull at the top return to the same inspector. Only the inspector saves or discards edits. The session survives rotation and the round trip. Expansion ends when the entry changes or the window needs the compact sheet.
+Expand zooms from the selected library entry. Collapse and a downward pull from the resting landscape bar return to the same inspector. [Pulling the portrait artwork](002-portrait-artwork.md) stretches it within the page. Only the inspector saves or discards edits. The session survives rotation and the round trip. Expansion ends when the entry changes or the window needs the compact sheet.
 
 The cover and inspector share an `EntryDetailSession`. Removing the inspector page on the cover’s SwiftUI `onAppear` left the zoom with a blank source. The inspector’s own `onDisappear` can be absent. `ExpansionAppearance` waits for UIKit’s `viewDidAppear` before retiring that page, leaving one presenter for sheets and prompts. On the way out, host migration waits for the cover’s dismissal callback. A pending sheet or prompt also delays migration. See `compactMigrationWaitsForExpandedCoverAndDoesNotReexpand`.
 

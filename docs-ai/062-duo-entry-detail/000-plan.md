@@ -21,3 +21,7 @@ At compact width, exit the expansion and let the existing inspector adapt. The c
 ## Validation
 
 Exercise both orientations on the open inner display, a partial fold and the cover. Check separation at the fold, scrolling, keyboard placement, shortcut destinations and a pending edit across a fold and unfold. Check a launch on the inner display and a cover-first launch. Keep the ordinary iPhone simulator out of this validation until iPad and Duo are complete.
+
+## Amendments
+
+- **2026-12-20** — [Blending the artwork and unfolding](002-inner-display-transitions.md) covers the image edge, the two inner-display transitions and scrolled content.
