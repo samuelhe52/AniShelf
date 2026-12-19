@@ -4063,6 +4063,22 @@
         }
       }
     },
+    "Collapse" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縮小"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起"
+          }
+        }
+      }
+    },
     "Collapse Details" : {
       "localizations" : {
         "ja" : {

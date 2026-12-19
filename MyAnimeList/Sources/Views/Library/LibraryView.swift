@@ -11,7 +11,7 @@ import SwiftUI
 #if !os(macOS)
     /// The iOS and iPadOS library root.
     ///
-    /// Entry detail opens as a sheet or an iPad inspector,
+    /// Entry detail opens as a sheet or an inspector,
     /// and batch actions use the multi-selection mode. The Mac root is `MacLibraryView`.
     struct LibraryView: View {
         // MARK: - Stored Properties
@@ -22,6 +22,7 @@ import SwiftUI
         @Environment(\.verticalSizeClass) private var verticalSizeClass
         @State private var widgetRequest: WidgetRouteCoordinator.Request?
         @Environment(\.isLandscapePhone) private var isLandscapePhone
+        @Environment(\.isCompactHeightPhone) private var isCompactHeightPhone
         @AppStorage(.libraryGalleryImmersive) private var prefersImmersiveGallery = false
         @AppStorage(.libraryGalleryStyle) private var galleryStyle: LibraryGalleryStyle = .carousel
         @Environment(AppReviewPromptController.self) var appReview
@@ -37,6 +38,7 @@ import SwiftUI
         @State private var inspectorDetailWorkspaceState = LibraryInspectorDetailWorkspaceState()
         /// The detail sheet still on screen, including its dismissal animation.
         @State private var detailSheetOnScreenID: UUID?
+        @Namespace private var expansionZoom
         /// The inspector column's presentation, which the system can change on its own across
         /// size-class transitions; `syncInspectorColumn` reconciles it with the detail host.
         @State private var isInspectorColumnPresented = false
@@ -144,8 +146,7 @@ import SwiftUI
             // is still animating away. Presenting the inspector during that dismissal makes SwiftUI
             // report a spurious inspector dismissal and leave an empty column (docs-ai 031), so the
             // inspector waits for the sheet to leave.
-            let inspectorPresentation =
-                detailSheetOnScreenID != nil ? nil : interaction.inspectorPresentation
+            let inspectorPresentation = visibleInspectorPresentation
             // Keep native inspector content mounted throughout its outgoing transition.
             let inspectorContentPresentation = interaction.detailHostPresentation.flatMap {
                 $0.host == .inspector ? $0 : nil
@@ -186,6 +187,29 @@ import SwiftUI
                 .sheet(item: activeSheetRoute) { route in
                     sheetContent(for: route, detailSession: detailSession)
                 }
+                .fullScreenCover(
+                    item: expandedDetail,
+                    onDismiss: {
+                        interaction.expandedCoverDidDismiss(migrationBlocked: detailHostMigrationBlocked)
+                    }
+                ) { presentation in
+                    if let detailSession {
+                        NavigationStack {
+                            entryDetail(
+                                session: detailSession, presentation: presentation,
+                                onCollapse: { interaction.collapseDetail() }
+                            )
+                        }
+                        .navigationTransition(.zoom(sourceID: presentation.detailPresentationID, in: expansionZoom))
+                        .background {
+                            ExpansionAppearance {
+                                interaction.expandedCoverDidAppear()
+                                // The panel has its own position. Zoom back to the inspector artwork.
+                                detailSession.scrollPosition = ScrollPosition(edge: .top)
+                            }
+                        }
+                    }
+                }
                 .task(id: retiringPresentationID) {
                     guard let retiringPresentationID else { return }
                     // Normal migration finishes on native disappearance. Bound the wait in case
@@ -211,6 +235,33 @@ import SwiftUI
                 )
         }
 
+        private var expandedDetail: Binding<LibraryEntryDetailHostPresentation?> {
+            Binding(
+                get: {
+                    guard let id = interaction.expandedPresentationID,
+                        let presentation = interaction.detailHostPresentation,
+                        presentation.detailPresentationID == id
+                    else { return nil }
+                    return presentation
+                },
+                set: { if $0 == nil { interaction.collapseDetail() } }
+            )
+        }
+
+        private var visibleInspectorPresentation: LibraryEntryDetailHostPresentation? {
+            guard detailSheetOnScreenID == nil else { return nil }
+            // On Duo the native inspector would try to present a compact sheet
+            // from the controller already presenting the expansion. Hide the column
+            // once covered. Restore it for the reverse zoom, or after dismissal
+            // if folding, without retiring the detail session.
+            if UIDevice.current.userInterfaceIdiom == .phone, interaction.isExpandedCoverOnScreen,
+                interaction.expandedPresentationID != nil || !interaction.canExpandDetail
+            {
+                return nil
+            }
+            return interaction.inspectorPresentation
+        }
+
         /// Reconciles a presentation change the system made to the inspector column.
         ///
         /// Across a size-class change, such as folding or unfolding iPhone Duo, SwiftUI can
@@ -232,8 +283,10 @@ import SwiftUI
                     try? await Task.sleep(for: .milliseconds(400))
                     guard !isInspectorColumnPresented else { return }
                 }
-                let current = detailSheetOnScreenID != nil ? nil : interaction.inspectorPresentation
-                if !systemPresented, let presentation, current?.id == presentation.id {
+                let current = visibleInspectorPresentation
+                if !systemPresented, !interaction.isExpandedCoverOnScreen,
+                    let presentation, current?.id == presentation.id
+                {
                     interaction.detailHostDidDismiss(presentation)
                     return
                 }
@@ -295,8 +348,28 @@ import SwiftUI
                 switch presentation.item {
                 case .entry:
                     if let session {
-                        NavigationStack {
-                            entryDetail(session: session, presentation: presentation)
+                        if presentation.host == .inspector {
+                            NavigationStack {
+                                // The cover appears before UIKit snapshots its zoom source.
+                                // Retire the inspector page once the zoom has covered it.
+                                if interaction.expandedPresentationID == presentation.detailPresentationID,
+                                    interaction.isExpandedCoverOnScreen
+                                {
+                                    presentation.host.pageBackground.ignoresSafeArea()
+                                } else {
+                                    entryDetail(
+                                        session: session, presentation: presentation,
+                                        onExpand: interaction.canExpandDetail
+                                            ? { interaction.expandDetail(presentation.detailPresentationID) }
+                                            : nil
+                                    )
+                                }
+                            }
+                            .matchedTransitionSource(id: presentation.detailPresentationID, in: expansionZoom)
+                        } else {
+                            NavigationStack {
+                                entryDetail(session: session, presentation: presentation)
+                            }
                         }
                     }
                 case .timelineEpisode(let rowID, let pushedEntry):
@@ -333,7 +406,9 @@ import SwiftUI
         private func entryDetail(
             session: EntryDetailSession,
             presentation: LibraryEntryDetailHostPresentation,
-            isPushed: Bool = false
+            isPushed: Bool = false,
+            onExpand: (() -> Void)? = nil,
+            onCollapse: (() -> Void)? = nil
         ) -> some View {
             EntryDetailView(
                 session: session,
@@ -361,7 +436,9 @@ import SwiftUI
                 isCurrentHostPresentation: {
                     interaction.isCurrentDetailHostPresentation($0)
                 },
-                isPushed: isPushed
+                isPushed: isPushed,
+                onExpand: onExpand,
+                onCollapse: onCollapse
             )
         }
 
@@ -583,7 +660,7 @@ import SwiftUI
         private var detailHostPolicy: LibraryEntryDetailHostPolicy {
             LibraryEntryDetailHostPolicy(
                 horizontalSizeClass: horizontalSizeClass,
-                adaptsInspectorNatively: adaptsInspectorNatively
+                adaptsInspectorNatively: adaptsInspectorNatively, isCompactHeightPhone: isCompactHeightPhone
             )
         }
 
@@ -687,7 +764,7 @@ import SwiftUI
             LibraryDetailHostCoordination.updateDetailHost(
                 interaction: interaction,
                 detailSessionStore: detailSessionStore,
-                desiredHost: detailHostPolicy.host,
+                policy: detailHostPolicy,
                 migrationBlocked: detailHostMigrationBlocked,
                 rootPresentationActive: isRootPresentationActive
             )

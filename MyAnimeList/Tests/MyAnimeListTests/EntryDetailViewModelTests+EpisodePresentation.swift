@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftData
+import SwiftUI
 import TMDb
 import Testing
 
@@ -159,11 +160,33 @@ extension EntryDetailViewModelTests {
 
 #if os(iOS)
     extension EntryDetailViewModelTests {
+        @Test @MainActor func expandedDetailUsesTheWindowAndItsLocalDivision() {
+            // Bars can leave less height than width in a tall window.
+            let tall = CGSize(width: 821, height: 800)
+            let insets = EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0)
+            #expect(ExpandedDetailLayout(size: tall, insets: insets) == .portrait(columns: true))
+            let small = CGSize(width: 669, height: 835)
+            #expect(ExpandedDetailLayout(size: small) == .portrait(columns: false))
+            let horizontal = CGRect(x: 0, y: 373.5, width: 669, height: 40)
+            #expect(ExpandedDetailLayout(size: small, division: horizontal) == .folded(horizontal))
+
+            let wide = CGSize(width: 867, height: 611)
+            #expect(ExpandedDetailLayout(size: wide) == .landscape)
+            // The side toolbar already shifts the division in local coordinates.
+            for x in [371.5, 455.5] {
+                let vertical = CGRect(x: x, y: -24, width: 40, height: 669)
+                #expect(ExpandedDetailLayout(size: wide, division: vertical) == .folded(vertical))
+            }
+            #expect(ExpandedDetailLayout(size: wide, division: horizontal.offsetBy(dx: 0, dy: 600)) == .landscape)
+        }
+
         @Test @MainActor func landscapePanelFullyRevealsTheEditorAboveTheKeyboard() {
-            let travel = LandscapePanelMetrics.travel(in: 76)
-            #expect(travel > 0)
-            #expect(LandscapePanelMetrics.reveal(at: 0, travel: travel) == 0)
-            #expect(LandscapePanelMetrics.reveal(at: travel, travel: travel) == 1)
+            for metrics in [LandscapePanelMetrics.compact, .expanded] {
+                let travel = metrics.travel(in: metrics.barHeight + metrics.bottomInset - 8)
+                #expect(travel == 16)
+                #expect(LandscapePanelMetrics.reveal(at: 0, travel: travel) == 0)
+                #expect(LandscapePanelMetrics.reveal(at: travel, travel: travel) == 1)
+            }
         }
 
         @Test @MainActor func landscapeSummaryShowsOnlyAvailableShortcuts() {

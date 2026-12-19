@@ -45,6 +45,6 @@ The focused simulator tests and `make build-mac` passed. `EntryDetailSessionTest
 
 ## Open issues
 
-- Not run: iPhone Duo, spoken VoiceOver, and the Mac cinematic header after the title-block extraction.
+- At this stage the iPhone Duo, spoken VoiceOver and the Mac cinematic header had no runtime checks. [062](../062-duo-entry-detail/001-action.md) covers later Duo validation.
 - A dark strip still shows briefly at the sheet edge during rotation.
-- Slice 2 (iPad full screen as an extension of the inspector) and slice 3 (Duo) remain. PR #50's branded background artwork is deferred.
+- [061](../061-ipad-expanded-detail/001-action.md) and [062](../062-duo-entry-detail/001-action.md) subsequently implemented the iPad expansion and Duo adaptations. PR #50's branded background artwork is deferred.

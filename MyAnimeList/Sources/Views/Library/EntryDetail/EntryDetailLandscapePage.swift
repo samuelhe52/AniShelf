@@ -8,12 +8,18 @@
 #if os(iOS)
     import SwiftUI
 
+    fileprivate let maximumPanelWidth: CGFloat = 480
+
     struct EntryDetailLandscapePage<Actions: View, Details: View>: View {
+        @Environment(\.hasVerticalToolbar) private var hasVerticalBar
         @State private var offset = PanelOffset()
         @State private var toolbarBottom: CGFloat = 0
         let peeking: GestureState<Bool>
+        let metrics: LandscapePanelMetrics
         let hasLeadingControl: Bool
+        let artwork: EntryDetailArtwork
         let title: EntryDetailTitleBlock
+        let synopsis: String?
         let actions: Actions
         let summary: LandscapeSummary?
         let details: Details
@@ -21,64 +27,108 @@
 
         var body: some View {
             let isPeeking = peeking.wrappedValue
+            let expanded = metrics == .expanded
+            let peek = ArtworkPeek(peeking: peeking)
             HStack(alignment: .bottom, spacing: 16) {
-                VStack(alignment: .leading, spacing: 12) {
-                    title
+                VStack(alignment: .leading, spacing: expanded ? 20 : 12) {
+                    LandscapeIdentity(offset: offset, title: title, synopsis: synopsis)
                         .allowsHitTesting(false)
-                    Spacer(minLength: 0)
-                    actions.frame(height: LandscapePanelMetrics.barHeight)
+                    actions.frame(height: metrics.barHeight)
                 }
-                .padding(.top, hasLeadingControl ? toolbarBottom : 30)
-                .padding(.bottom, LandscapePanelMetrics.bottomInset)
-                .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
-                .ignoresSafeArea(.container, edges: [.top, .bottom])
+                .padding(.top, expanded ? 0 : (hasLeadingControl ? toolbarBottom : 30))
+                .padding(.bottom, metrics.panelInset + metrics.bottomInset)
+                .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottomLeading)
+                .ignoresSafeArea(.container, edges: expanded ? .bottom : [.top, .bottom])
                 .ignoresSafeArea(.keyboard)
                 .animation(.smooth, value: hasLeadingControl)
 
                 // Keep the scroll view below the navigation bar so the sheet's
                 // pan recognizer cannot take a drag starting on the grabber.
                 EntryDetailLandscapePanel(
-                    offset: offset, peek: peek, summary: summary, details: details,
-                    onPullDown: onPullDown
+                    offset: offset, metrics: metrics, peek: peek, summary: summary,
+                    details: details, onPullDown: onPullDown
                 )
-                .containerRelativeFrame(.horizontal) { width, _ in width / 2 }
+                .containerRelativeFrame(.horizontal) { [hasVerticalBar] width, _ in
+                    min(width / 2, expanded && hasVerticalBar ? 398 : maximumPanelWidth)
+                }
+                .padding(.bottom, metrics.panelInset)
                 .ignoresSafeArea(.container, edges: .bottom)
             }
-            // Measure the system bar on the safe-area-respecting row. Only
-            // the leading column draws into that space when there is no X.
+            .scenePadding(expanded ? .horizontal : [])
+            .padding(.horizontal, hasVerticalBar ? 12 : (expanded ? 24 : 0))
             .onGeometryChange(for: CGFloat.self) { row in
-                row.frame(in: .global).minY
+                expanded ? 0 : row.frame(in: .global).minY
             } action: {
                 toolbarBottom = $0
+            }
+            .background {
+                EllipticalGradient(
+                    colors: [.black.opacity(0.78), .black.opacity(0.55), .clear],
+                    center: UnitPoint(x: 0.12, y: 0.83),
+                    startRadiusFraction: 0.08, endRadiusFraction: 0.5
+                )
+                .overlay { BackdropDim(offset: offset) }
+                .contentShape(.rect)
+                .gesture(peek)
+                .ignoresSafeArea()
             }
             .opacity(isPeeking ? 0 : 1)
             .accessibilityHidden(isPeeking)
             .background {
-                Color.clear
-                    // White metadata can fall directly on bright artwork.
-                    .overlay {
-                        EllipticalGradient(
-                            colors: [.black.opacity(0.72), .black.opacity(0.54), .clear],
-                            center: UnitPoint(x: 0.12, y: 0.28),
-                            startRadiusFraction: 0.1, endRadiusFraction: 0.49
-                        )
-                        .opacity(isPeeking ? 0 : 1)
-                    }
-                    .overlay { BackdropDim(offset: offset).opacity(isPeeking ? 0 : 1) }
-                    .contentShape(.rect)
-                    .gesture(peek)
-                    .ignoresSafeArea()
+                if expanded {
+                    Color.clear.overlay { artwork }.ignoresSafeArea()
+                        .accessibilityHidden(true)
+                }
             }
             .animation(.smooth(duration: 0.18), value: isPeeking)
         }
+    }
+
+    struct DetailPullDown: Gesture {
+        let action: () -> Void
+
+        var body: some Gesture {
+            DragGesture(minimumDistance: 32, coordinateSpace: .global)
+                .onEnded { drag in
+                    if drag.translation.height > max(32, abs(drag.translation.width)) {
+                        action()
+                    }
+                }
+        }
+    }
+
+    struct ArtworkPeek: Gesture {
+        let peeking: GestureState<Bool>
 
         // The second gesture keeps the hold alive until release or cancellation.
-        private var peek: some Gesture {
+        var body: some Gesture {
             LongPressGesture(minimumDuration: 0.4)
                 .sequenced(before: DragGesture(minimumDistance: 0))
                 .updating(peeking) { phase, peeking, _ in
                     if case .second(true, _) = phase { peeking = true }
                 }
+        }
+    }
+
+    fileprivate struct LandscapeIdentity: View {
+        let offset: PanelOffset
+        let title: EntryDetailTitleBlock
+        let synopsis: String?
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 16) {
+                title.layoutPriority(1)
+                if let synopsis, !synopsis.isEmpty, !offset.isExpanded {
+                    Text(synopsis)
+                        .font(.body)
+                        .lineSpacing(3)
+                        .lineLimit(3)
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(maxWidth: maximumPanelWidth, alignment: .leading)
+            .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+            .animation(.smooth(duration: 0.24), value: offset.isExpanded)
         }
     }
 

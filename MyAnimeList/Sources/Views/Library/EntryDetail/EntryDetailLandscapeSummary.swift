@@ -35,7 +35,9 @@
 
     struct LandscapeSummaryBar: View {
         @Environment(\.dynamicTypeSize) private var typeSize
+        @Environment(\.hasVerticalToolbar) private var hasVerticalBar
         let summary: LandscapeSummary?
+        let metrics: LandscapePanelMetrics
         let onSummary: (LandscapeSummary) -> Void
         let expand: () -> Void
 
@@ -45,8 +47,8 @@
                     Button {
                         onSummary(summary)
                     } label: {
-                        LandscapeSummaryLabel(summary: summary)
-                            .font(.subheadline.weight(.medium))
+                        LandscapeSummaryLabel(summary: summary, showsUnit: metrics == .expanded && !hasVerticalBar)
+                            .font((metrics == .expanded ? Font.body : .subheadline).weight(.medium))
                             .padding(.horizontal, 16)
                             .frame(minWidth: 44, maxHeight: .infinity)
                             .contentShape(.rect)
@@ -58,7 +60,7 @@
                     HStack(spacing: 8) {
                         if summary == nil || !typeSize.isAccessibilitySize {
                             Text(LocalizedStringResource("EntryDetail.details", defaultValue: "Details"))
-                                .font(.subheadline.weight(.semibold))
+                                .font((metrics == .expanded ? Font.body : .subheadline).weight(.semibold))
                         }
                         Image(systemName: "chevron.up")
                             .font(.caption.weight(.bold))
@@ -81,12 +83,18 @@
             }
             .lineLimit(1)
             .minimumScaleFactor(0.78)
-            .frame(height: LandscapePanelMetrics.barHeight)
+            .frame(height: metrics.barHeight)
         }
     }
 
     extension LandscapeSummary {
-        fileprivate var hint: Text {
+        @MainActor func open(in session: EntryDetailSession, reveal: EntryDetailRevealAction?) {
+            guard let reveal else { return }
+            if destination == .trackingSection { session.isEditingDetails = true }
+            reveal(destination, anchor: .top, animation: .smooth(duration: 0.36))
+        }
+
+        var hint: Text {
             switch self {
             case .runtime: Text(EntryDetailL10n.overview)
             case .episodes: Text("Opens the tracking controls.")
@@ -94,8 +102,9 @@
         }
     }
 
-    fileprivate struct LandscapeSummaryLabel: View {
+    struct LandscapeSummaryLabel: View {
         let summary: LandscapeSummary
+        let showsUnit: Bool
 
         var body: some View {
             HStack(spacing: 10) {
@@ -116,6 +125,9 @@
                     let position = watched.formatted()
                     let total = count.formatted()
                     ViewThatFits(in: .horizontal) {
+                        if showsUnit {
+                            Text("\(watched) / \(count) episodes")
+                        }
                         Text(verbatim: "\(position) / \(total)")
                         Text(verbatim: "\(position)/\(total)")
                             .minimumScaleFactor(0.4)

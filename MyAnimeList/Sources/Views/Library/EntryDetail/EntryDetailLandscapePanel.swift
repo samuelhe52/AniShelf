@@ -8,22 +8,24 @@
 #if os(iOS)
     import SwiftUI
 
-    enum LandscapePanelMetrics {
-        static let barHeight: CGFloat = 48
-        static let bottomInset: CGFloat = 36
+    enum LandscapePanelMetrics: Sendable {
+        case compact, expanded
+
+        var barHeight: CGFloat { self == .expanded ? 56 : 48 }
+        var panelInset: CGFloat { self == .expanded ? 24 : 0 }
+        var bottomInset: CGFloat { self == .expanded ? 28 : 36 }
         static let grabberHeight: CGFloat = 24
-        static let dismissalDistance: CGFloat = 32
 
         // Both the spacer and scroll geometry already exclude the fixed top margin.
-        static func travel(in height: CGFloat) -> CGFloat {
-            max(0, height - bottomInset - barHeight + grabberHeight)
+        func travel(in height: CGFloat) -> CGFloat {
+            max(0, height - bottomInset - barHeight + Self.grabberHeight)
         }
 
         // The software keyboard can leave less travel than the usual fade.
         // At full expansion the editor must remain visible and interactive.
         static func reveal(at distance: CGFloat, travel: CGFloat) -> CGFloat {
             guard travel > 0 else { return 0 }
-            return min(1, max(0, distance / min(travel, 2 * bottomInset)))
+            return min(1, max(0, distance / min(travel, 2 * Self.compact.bottomInset)))
         }
     }
 
@@ -34,7 +36,7 @@
         // The header and cards finish their transition near the bottom.
         // Scrolling the remaining distance only updates the glass and the dim.
         fileprivate var reveal: CGFloat = 0
-        fileprivate var isExpanded = false
+        private(set) var isExpanded = false
         fileprivate var isReturning = false
 
         fileprivate func update(_ geometry: PanelGeometry) {
@@ -55,6 +57,7 @@
         @State private var position = ScrollPosition()
         @State private var atBar = true
         let offset: PanelOffset
+        let metrics: LandscapePanelMetrics
         let peek: Peek
         let summary: LandscapeSummary?
         let details: Details
@@ -64,7 +67,7 @@
             ScrollView {
                 VStack(spacing: 0) {
                     Color.clear
-                        .containerRelativeFrame(.vertical) { height, _ in LandscapePanelMetrics.travel(in: height) }
+                        .containerRelativeFrame(.vertical) { [metrics] height, _ in metrics.travel(in: height) }
                         .contentShape(.rect)
                         .gesture(peek)
 
@@ -86,7 +89,7 @@
                             PanelHeader(
                                 offset: offset,
                                 bar: LandscapeSummaryBar(
-                                    summary: summary, onSummary: openSummary, expand: toggle
+                                    summary: summary, metrics: metrics, onSummary: openSummary, expand: toggle
                                 ),
                                 toggle: toggle
                             )
@@ -119,19 +122,9 @@
             }
             // A pull starting further up can collapse the panel, but only a
             // separate pull from the bar may attempt to dismiss the entry.
-            .simultaneousGesture(
-                DragGesture(minimumDistance: LandscapePanelMetrics.dismissalDistance, coordinateSpace: .global).onEnded
-                { drag in
-                    if drag.translation.height > LandscapePanelMetrics.dismissalDistance,
-                        drag.translation.height > abs(drag.translation.width)
-                    {
-                        onPullDown()
-                    }
-                },
-                isEnabled: atBar
-            )
-            .onScrollGeometryChange(for: PanelGeometry.self) { geometry in
-                let travel = LandscapePanelMetrics.travel(in: geometry.containerSize.height)
+            .simultaneousGesture(DetailPullDown(action: onPullDown), isEnabled: atBar)
+            .onScrollGeometryChange(for: PanelGeometry.self) { [metrics] geometry in
+                let travel = metrics.travel(in: geometry.containerSize.height)
                 let y = geometry.contentOffset.y + geometry.contentInsets.top
                 return PanelGeometry(
                     travel: travel, top: max(0, travel - y),
@@ -166,17 +159,19 @@
                     )
                     .frame(height: LandscapePanelMetrics.grabberHeight * 2)
                     Rectangle()
+                    if metrics == .expanded {
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 16)
+                    }
                 }
             }
-            .background { PanelGlass(offset: offset) }
+            .clipShape(.rect(cornerRadius: metrics == .expanded ? 30 : 0))
+            .background { PanelGlass(offset: offset, metrics: metrics) }
         }
 
         private func openSummary(_ summary: LandscapeSummary) {
-            guard !offset.isDragging, !offset.isReturning, let reveal else { return }
-            if summary.destination == .trackingSection {
-                session.isEditingDetails = true
-            }
-            reveal(summary.destination, anchor: .top, animation: .smooth(duration: 0.36))
+            guard !offset.isDragging, !offset.isReturning else { return }
+            summary.open(in: session, reveal: reveal)
         }
 
         private func toggle() {
@@ -252,13 +247,14 @@
 
     fileprivate struct PanelGlass: View {
         let offset: PanelOffset
+        let metrics: LandscapePanelMetrics
 
         var body: some View {
             let geometry = offset.geometry
             // The glass reaches the bottom before the cards fade in.
             let folded = max(0, 1 - geometry.reveal * 2)
             let pull = max(0, geometry.top - geometry.travel)
-            let radius = LandscapePanelMetrics.barHeight / 2 * folded
+            let radius = metrics == .expanded ? 30 : metrics.barHeight / 2 * folded
             Color.clear
                 .glassEffect(
                     .regular,
@@ -274,7 +270,7 @@
                         .opacity(1 - folded)
                 }
                 .padding(.top, geometry.top)
-                .padding(.bottom, LandscapePanelMetrics.bottomInset * folded - pull)
+                .padding(.bottom, metrics.bottomInset * folded - pull)
                 .allowsHitTesting(false)
         }
     }
@@ -288,6 +284,8 @@
             let reveal = offset.reveal
             ZStack {
                 bar
+                    // The zero-height header is centered a grabber height below the glass edge.
+                    .offset(y: bar.metrics.barHeight / 2 - LandscapePanelMetrics.grabberHeight)
                     .opacity(max(0, 1 - reveal * 2))
                     .allowsHitTesting(reveal < 0.5)
                     .accessibilityHidden(reveal >= 0.5)

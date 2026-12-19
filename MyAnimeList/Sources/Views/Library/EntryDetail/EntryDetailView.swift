@@ -40,12 +40,18 @@ struct EntryDetailView: View {
     /// Pushed onto another page, such as a timeline episode card: the system Back button leaves,
     /// and `onClose` goes back.
     private let isPushed: Bool
+    private let onExpand: (() -> Void)?
+    private let onCollapse: (() -> Void)?
+    private var isExpanded: Bool { onCollapse != nil }
 
     @State private var conversionTask: Task<Void, Never>?
     @State private var conversionTaskID: UUID?
     @State private var isConfirmingDiscard = false
     #if os(iOS)
-        @Environment(\.isLandscapePhone) private var isLandscapePhone
+        @Environment(\.isCompactHeightPhone) private var isCompactHeightPhone
+        private var usesImmersiveLayout: Bool { isCompactHeightPhone || isExpanded }
+        @Environment(\.dynamicTypeSize) private var typeSize
+        @State private var expandedLayout = ExpandedDetailLayout.landscape
         @State private var portraitVisible = true
         @GestureState private var peeking = false
         // A sheet covers the library window's HUD.
@@ -60,7 +66,7 @@ struct EntryDetailView: View {
         #if os(macOS)
             macHeaderStyle == .cinematic
         #else
-            !isLandscapePhone
+            !usesImmersiveLayout
         #endif
     }
     private var hasEpisodesSection: Bool {
@@ -86,7 +92,9 @@ struct EntryDetailView: View {
         onEditingRequestHandled: ((UUID) -> Void)? = nil,
         hostPresentationID: UUID? = nil,
         isCurrentHostPresentation: ((UUID) -> Bool)? = nil,
-        isPushed: Bool = false
+        isPushed: Bool = false,
+        onExpand: (() -> Void)? = nil,
+        onCollapse: (() -> Void)? = nil
     ) {
         self.session = session
         self.detailHost = detailHost
@@ -96,6 +104,8 @@ struct EntryDetailView: View {
         self.hostPresentationID = hostPresentationID
         self.isCurrentHostPresentation = isCurrentHostPresentation
         self.isPushed = isPushed
+        self.onExpand = onExpand
+        self.onCollapse = onCollapse
     }
 
     var body: some View {
@@ -141,8 +151,8 @@ struct EntryDetailView: View {
                 scrollContent(proxy)
                     #if os(iOS)
                         .environment(\.entryDetailReveal, EntryDetailRevealAction(proxy))
-                        .onChange(of: isLandscapePhone, initial: true) { _, landscape in
-                            if landscape {
+                        .onChange(of: usesImmersiveLayout, initial: true) { _, usesPanel in
+                            if usesPanel {
                                 portraitVisible = false
                             } else if !portraitVisible {
                                 session.scrollPosition = ScrollPosition(edge: .top)
@@ -163,7 +173,7 @@ struct EntryDetailView: View {
                 .background {
                     // Keep the backdrop behind the incoming page only during
                     // its fade. In portrait the hero scrolls with its own image.
-                    if isLandscapePhone || !portraitVisible, session.canRenderEntry {
+                    if !isExpanded, isCompactHeightPhone || !portraitVisible, session.canRenderEntry {
                         Color.clear
                         .overlay { artwork }
                         .ignoresSafeArea()
@@ -201,11 +211,11 @@ struct EntryDetailView: View {
             .navigationBarBackButtonHidden(isPushed && (hasUnsavedUserInfoChanges || peeking))
         #endif
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(hasUnsavedUserInfoChanges)
+        .interactiveDismissDisabled(!isExpanded && hasUnsavedUserInfoChanges)
         #if os(iOS)
             // A blocked swipe asks the same question as the X button.
             .onSheetDismissAttempt {
-                if hasUnsavedUserInfoChanges { isConfirmingDiscard = true }
+                if !isExpanded && hasUnsavedUserInfoChanges { isConfirmingDiscard = true }
             }
         #endif
     }
@@ -344,7 +354,7 @@ struct EntryDetailView: View {
 
     private var editingSectionAnchor: UnitPoint {
         #if os(iOS)
-            isLandscapePhone ? .top : .center
+            usesImmersiveLayout ? .top : .center
         #else
             .center
         #endif
@@ -470,7 +480,8 @@ struct EntryDetailView: View {
             subtitleText: session.model.subtitleText,
             metadataLineItems: showsLengthInPanel
                 ? session.model.metadataWithoutLength : session.model.metadataLineItems,
-            genreNames: session.model.genreNames
+            genreNames: session.model.genreNames,
+            isExpanded: isExpanded
         )
     }
 
@@ -489,21 +500,22 @@ struct EntryDetailView: View {
         #if os(macOS)
             standardPage(proxy)
         #else
-            if isLandscapePhone {
+            if usesImmersiveLayout {
                 if session.canRenderEntry {
-                    let summary = LandscapeSummary(
-                        entry: session.entry, tracksEpisodes: episodeProgressTrackingEnabled
-                    )
-                    EntryDetailLandscapePage(
-                        peeking: $peeking,
-                        hasLeadingControl: isPushed || hasUnsavedUserInfoChanges,
-                        title: titleBlock(alignment: .leading, showsLengthInPanel: summary != nil),
-                        actions: quickActionsRow,
-                        summary: summary,
-                        details: detailsContent(proxy),
-                        onPullDown: requestClose
-                    )
-                    .transition(.identity)
+                    immersivePage(proxy)
+                        .background {
+                            if isExpanded {
+                                // Measure the window, independent of keyboard and toolbar insets.
+                                Color.clear
+                                    .onGeometryChange(for: ExpandedDetailLayout.self) { geometry in
+                                        ExpandedDetailLayout(geometry: geometry)
+                                    } action: {
+                                        expandedLayout = $0
+                                    }
+                                    .ignoresSafeArea(.keyboard)
+                            }
+                        }
+                        .transition(.identity)
                 }
             } else {
                 standardPage(proxy)
@@ -535,6 +547,44 @@ struct EntryDetailView: View {
     // MARK: - iOS Page
 
     #if !os(macOS)
+        static let maximumContentWidth: CGFloat = 1_000
+
+        @ViewBuilder
+        private func immersivePage(_ proxy: ScrollViewProxy) -> some View {
+            let summary = LandscapeSummary(entry: session.entry, tracksEpisodes: episodeProgressTrackingEnabled)
+            switch isExpanded ? expandedLayout : .landscape {
+            case .portrait(let wideEnough):
+                let columns = wideEnough && !typeSize.isAccessibilitySize
+                EntryDetailPortraitPage(
+                    peeking: $peeking, artwork: artwork, title: titleBlock(alignment: .leading),
+                    actions: quickActionsRow, columns: columns,
+                    controls: detailControls(proxy, inColumn: columns),
+                    reference: referenceSections, onPullDown: onCollapse ?? requestClose
+                )
+            case .folded(let division):
+                EntryDetailFoldedPage(
+                    division: division, peeking: $peeking, artwork: artwork,
+                    title: titleBlock(
+                        alignment: .leading, showsLengthInPanel: division.width > division.height && summary != nil
+                    ),
+                    actions: quickActionsRow, summary: summary, details: detailsContent(proxy)
+                )
+            case .landscape:
+                EntryDetailLandscapePage(
+                    peeking: $peeking,
+                    metrics: isExpanded ? .expanded : .compact,
+                    hasLeadingControl: !isExpanded && (isPushed || hasUnsavedUserInfoChanges),
+                    artwork: artwork,
+                    title: titleBlock(alignment: .leading, showsLengthInPanel: summary != nil),
+                    synopsis: isExpanded ? session.entry.detail?.overview ?? session.entry.displayOverview : nil,
+                    actions: quickActionsRow,
+                    summary: summary,
+                    details: detailsContent(proxy),
+                    onPullDown: onCollapse ?? requestClose
+                )
+            }
+        }
+
         /// The iOS page: a hero with the title and quick actions, then the detail cards.
         private func iOSPageContent(_ proxy: ScrollViewProxy) -> some View {
             VStack(spacing: 0) {
@@ -549,7 +599,7 @@ struct EntryDetailView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 1_000)
+                .frame(maxWidth: Self.maximumContentWidth)
                 .frame(maxWidth: .infinity)
             }
         }
@@ -604,6 +654,12 @@ struct EntryDetailView: View {
 
     @ViewBuilder
     private func detailsContent(_ proxy: ScrollViewProxy) -> some View {
+        detailControls(proxy)
+        referenceSections
+    }
+
+    @ViewBuilder
+    private func detailControls(_ proxy: ScrollViewProxy, inColumn: Bool = false) -> some View {
         if !session.model.statCards.isEmpty {
             EntryDetailStatGrid(
                 availableCards: session.model.statCards,
@@ -619,8 +675,15 @@ struct EntryDetailView: View {
             )
         }
 
-        editingSection
+        #if os(iOS)
+            editingSection(inColumn ? $session.isEditingInColumn : $session.isEditingDetails)
+        #else
+            editingSection($session.isEditingDetails)
+        #endif
+    }
 
+    @ViewBuilder
+    private var referenceSections: some View {
         sectionCard(EntryDetailL10n.overview, systemImage: "text.alignleft") {
             Text(session.model.overviewText)
                 .font(.body)
@@ -733,7 +796,7 @@ struct EntryDetailView: View {
     }
 
     @ViewBuilder
-    private var editingSection: some View {
+    private func editingSection(_ isEditing: Binding<Bool>) -> some View {
         EntryDetailTrackingSection(
             entry: session.entry,
             originalNotes: session.originalUserInfo.notes,
@@ -742,7 +805,7 @@ struct EntryDetailView: View {
             episodeProgressTrackingEnabled: episodeProgressTrackingEnabled,
             onWatchStatusSelected: requestWatchStatusChange,
             onEpisodeProgressCompletionSuggested: handleEpisodeProgressCompletionSuggestion,
-            isEditingDetails: $session.isEditingDetails
+            isEditingDetails: isEditing
         )
         .id(EntryDetailScrollTarget.editingSection)
     }
@@ -777,19 +840,29 @@ struct EntryDetailView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        // There is nothing to cancel until something changes.
-        if hasUnsavedUserInfoChanges {
-            ToolbarItem(placement: .cancellationAction) {
-                EntryDetailCancelButton(isConfirmingDiscard: $isConfirmingDiscard) {
-                    discardUserEdits()
-                    closePresentation()
+        if let onCollapse {
+            ToolbarItem(placement: .sheetTrailing) {
+                Button("Collapse", systemImage: "arrow.down.right.and.arrow.up.left", action: onCollapse)
+            }
+        } else {
+            if hasUnsavedUserInfoChanges {
+                ToolbarItem(placement: .cancellationAction) {
+                    EntryDetailCancelButton(isConfirmingDiscard: $isConfirmingDiscard) {
+                        discardUserEdits()
+                        closePresentation()
+                    }
                 }
             }
-        }
-        // Pushed, Back stands in for the checkmark until there is something to save.
-        if !isPushed || hasUnsavedUserInfoChanges {
-            ToolbarItem(placement: .sheetTrailing) {
-                EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+            if let onExpand {
+                ToolbarItem(placement: .sheetTrailing) {
+                    Button("Expand", systemImage: "arrow.up.left.and.arrow.down.right", action: onExpand)
+                }
+            }
+            // Pushed, Back stands in for the checkmark until there is something to save.
+            if !isPushed || hasUnsavedUserInfoChanges {
+                ToolbarItem(placement: .sheetTrailing) {
+                    EntryDetailDoneButton(action: saveAndDismissIfNeeded)
+                }
             }
         }
     }
@@ -1110,7 +1183,9 @@ struct EntryDetailView: View {
     }
 
     private func closePresentation() {
-        if let onClose {
+        if let onCollapse {
+            onCollapse()
+        } else if let onClose {
             onClose(session.entryIdentity)
         } else {
             dismiss()

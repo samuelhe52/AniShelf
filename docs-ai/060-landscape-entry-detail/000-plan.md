@@ -18,17 +18,17 @@ A first port of the PR was discarded before review. Its panel looked like a shee
 - The panel behaves like a sheet: it rests collapsed or expanded, dragging and scrolling hand off within one gesture, and its grabber works.
 - Edit requests, Jump to Episodes, the notes caret, sheets and prompts behave as they do in portrait.
 
-Non-goals: large-screen full-screen detail (slice 2), Duo layouts (slice 3; Duo with a vertical bar keeps the portrait layout), PR #50's branded background artwork (deferred to a later round), and the long press that hides the panel (added during implementation; see the [action log](001-action.md)).
+Non-goals: large-screen full-screen detail (slice 2), Duo layouts (implemented in [062](../062-duo-entry-detail/001-action.md)), PR #50's branded background artwork (deferred to a later round), and the long press that hides the panel (added during implementation; see the [action log](001-action.md)).
 
 ## Design
 
 The first implementation opened halfway. The [compact summary](002-compact-summary.md) replaces that middle stop with a bar aligned to the quick actions.
 
-**Layout rule.** `LibraryView` already has a private `isLandscapePhone` rule: a phone at compact height, with no vertical toolbar. It moves to one read-only computed `EnvironmentValues.isLandscapePhone`, which `LibraryView` and `EntryDetailView` both read. A view that reads a computed environment value re-renders only when the result changes. This avoids `@Environment(\.self)` on `EntryDetailView`.
+**Original layout rule.** *Superseded for entry detail by [062](../062-duo-entry-detail/001-action.md).* `LibraryView` already has a private `isLandscapePhone` rule: a phone at compact height, with no vertical toolbar. It moves to one read-only computed `EnvironmentValues.isLandscapePhone`, which `LibraryView` and `EntryDetailView` both read. A view that reads a computed environment value re-renders only when the result changes. This avoids `@Environment(\.self)` on `EntryDetailView`.
 
 **One page, two layouts.** `EntryDetailView.page` keeps one `ScrollViewReader`, one `entryDetailReveal` action, the editing-request task and every sheet and prompt. Only the reader's content switches between the portrait `ScrollView` and `EntryDetailLandscapePage`. The detail stays in its existing sheet host.
 
-**Leading column.** The title block moves out of `EntryDetailHeroSection` into a shared `EntryDetailTitleBlock(alignment:)`, which the hero uses centered and landscape uses leading. Metadata is white text over a localized gradient behind the title. When a shortcut shows the runtime or episode count, the title omits that item. The column starts at the same safe-area inset as the close button and fills the width the panel leaves. The panel takes half the width through `containerRelativeFrame`. No `GeometryReader` is used.
+**Leading column.** The title block moves out of `EntryDetailHeroSection` into a shared `EntryDetailTitleBlock(alignment:)`, which the hero uses centered and landscape uses leading. Metadata is white text over a localized gradient behind the title. When a shortcut shows the runtime or episode count, the title omits that item. The column fills the width the panel leaves. The [title placement revision](003-title-placement.md) moves the title down to the actions. The panel takes half the width through `containerRelativeFrame`. No `GeometryReader` is used.
 
 **Original panel motion.** *Superseded by [002](002-compact-summary.md).* The panel is one `ScrollView`. A fixed spacer one collapsed-fraction tall sits above the details, and a custom `ScrollTargetBehavior` snaps any resting offset above that point to either collapsed (0) or expanded (the spacer height), depending on velocity and position. Beyond the expanded position, scrolling is free. Because it's one scroll view, a single drag can expand the panel and keep scrolling its content. The behavior reads the height from `TargetContext.containerSize`. The grabber is a pinned section header and a real button: tap and VoiceOver toggle the panel through `ScrollPosition`. The glass background and its top edge stay at `max(spacer − offset, 0)`.
 
@@ -64,3 +64,4 @@ On an iPhone simulator in landscape:
 ## Amendments
 
 - 2026-12-19 — [Open on a compact summary and move directly to the full panel](002-compact-summary.md).
+- 2026-12-20 — [Group the landscape title with the actions](003-title-placement.md).

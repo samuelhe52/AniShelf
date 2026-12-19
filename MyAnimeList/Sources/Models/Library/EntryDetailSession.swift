@@ -70,12 +70,20 @@ final class EntryDetailSession {
     @ObservationIgnored private var didManuallyRefresh = false
 
     var presentation = EntryDetailPresentationState()
-    /// Whether Tracking is expanded. The Mac inspector opens with it expanded, since tracking
-    /// is what the inspector is for; iOS opens collapsed below the hero.
     #if os(macOS)
         var isEditingDetails = true
     #else
-        var isEditingDetails = false
+        // A layout can supply a different initial disclosure without opening
+        // Tracking in the inspector. An explicit choice follows the session.
+        private var trackingChoice: Bool?
+        var isEditingDetails: Bool {
+            get { trackingChoice ?? false }
+            set { trackingChoice = newValue }
+        }
+        var isEditingInColumn: Bool {
+            get { trackingChoice ?? true }
+            set { trackingChoice = newValue }
+        }
     #endif
     var originalUserInfo: UserEntryInfo
     var originalTrackingUpdatedAt: Date?

@@ -121,17 +121,26 @@ struct EntryDetailTitleBlock: View {
     let subtitleText: String?
     let metadataLineItems: [String]
     let genreNames: [String]
+    let isExpanded: Bool
+
     var body: some View {
-        VStack(alignment: alignment, spacing: 6) {
+        let centered = alignment == .center
+        let logoHeight: CGFloat = centered ? 78 : 70
+        VStack(alignment: alignment, spacing: isExpanded ? 10 : 6) {
             if let logoImage {
                 KFImageView(image: logoImage, diskCacheExpiration: .longTerm)
                     .id(logoImage)
+                    .accessibilityLabel(displayTitle)
                     .scaledToFit()
                     .frame(
-                        maxWidth: alignment == .center ? 280 : 275,
+                        maxWidth: isExpanded ? .infinity : (centered ? 280 : 275),
                         alignment: Alignment(horizontal: alignment, vertical: .center)
                     )
-                    .frame(height: alignment == .center ? 78 : 70)
+                    .frame(
+                        minHeight: isExpanded ? nil : logoHeight, maxHeight: isExpanded ? 144 : logoHeight,
+                        alignment: centered ? .center : .bottom
+                    )
+                    .shadow(color: centered ? .clear : .white.opacity(0.68), radius: 1.5)
                     .shadow(color: .black.opacity(0.28), radius: 10, y: 6)
             } else {
                 Text(displayTitle)
@@ -143,22 +152,22 @@ struct EntryDetailTitleBlock: View {
 
             if let subtitleText {
                 Text(subtitleText)
-                    .font(.subheadline.weight(.regular))
-                    .foregroundStyle(.white.opacity(0.82))
+                    .font(isExpanded ? .title3 : .subheadline.weight(.regular))
+                    .foregroundStyle(.white.opacity(isExpanded ? 0.95 : 0.82))
                     .lineLimit(2)
             }
 
             if !metadataLineItems.isEmpty {
                 Text(metadataLineItems.joined(separator: "  ·  "))
-                    .font(alignment == .center ? .footnote : .subheadline.weight(.medium))
-                    .foregroundStyle(.white.opacity(alignment == .center ? 0.68 : 0.96))
+                    .font(centered ? .footnote : (isExpanded ? Font.body : .subheadline).weight(.medium))
+                    .foregroundStyle(.white.opacity(centered ? 0.68 : (isExpanded ? 0.92 : 0.96)))
                     .lineLimit(2)
             }
 
             if !genreNames.isEmpty {
                 Text(genreNames.joined(separator: ", "))
-                    .font(alignment == .center ? .caption : .footnote)
-                    .foregroundStyle(.white.opacity(alignment == .center ? 0.56 : 0.82))
+                    .font(centered ? .caption : (isExpanded ? .subheadline : .footnote))
+                    .foregroundStyle(.white.opacity(centered ? 0.56 : (isExpanded ? 0.78 : 0.82)))
                     .lineLimit(1)
             }
         }
@@ -194,6 +203,8 @@ struct EntryDetailArtwork: View {
 }
 
 struct DetailStatCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var tileHeight: CGFloat = 85
     @Environment(\.popupPanelStyle) private var panelStyle
     let card: EntryDetailStatCard
 
@@ -201,7 +212,27 @@ struct DetailStatCard: View {
 
     var body: some View {
         switch panelStyle {
-        case .glass: tile
+        case .glass:
+            Group {
+                if typeSize.isAccessibilitySize {
+                    LabeledContent {
+                        Text(card.value)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                    } label: {
+                        Label {
+                            Text(String(localized: card.title))
+                        } icon: {
+                            Image(systemName: card.symbolName).foregroundStyle(.blue)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    tile
+                }
+            }
+            .padding(16)
+            .popupGlassPanel(cornerRadius: 24)
         case .grouped: compactTile
         }
     }
@@ -241,9 +272,8 @@ struct DetailStatCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, minHeight: 85, maxHeight: 85, alignment: .topLeading)
-        .padding(16)
-        .popupGlassPanel(cornerRadius: 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: max(85, tileHeight), alignment: .top)
     }
 }
 
