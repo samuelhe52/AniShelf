@@ -326,6 +326,7 @@ struct EntryDetailTrackingSection: View {
                                 onEpisodeProgressCompletionSuggested: onEpisodeProgressCompletionSuggested
                             )
                         }
+                        .id(EntryDetailScrollTarget.trackingSection)
                     }
                     .padding(panelStyle.contentPadding)
                     .popupGlassPanel(cornerRadius: 24)
@@ -344,6 +345,7 @@ struct EntryDetailTrackingSection: View {
                             onEpisodeProgressCompletionSuggested: onEpisodeProgressCompletionSuggested
                         )
                     }
+                    .id(EntryDetailScrollTarget.trackingSection)
                 }
             }
         }

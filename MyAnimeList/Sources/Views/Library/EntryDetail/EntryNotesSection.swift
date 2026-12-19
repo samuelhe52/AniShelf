@@ -168,16 +168,18 @@ struct EntryNotesSection: View {
                 ScrollView(.horizontal) {
                     // The retained chip scroller can lay out independently of the detail page.
                     if canRenderEntry {
-                        HStack(spacing: 6) {
+                        LazyHStack(spacing: 6) {
                             chip(
                                 .overall, title: String(localized: "Overall"),
                                 hasText: !entry.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                    && !visibleNotes.isEmpty)
-                            ForEach(chipAnchors) { anchor in
+                                    && !visibleNotes.isEmpty
+                            )
+                            // The reader must be able to target a chip before the lazy stack creates it.
+                            ForEach(chipAnchors, id: \.chipScope) { anchor in
                                 if canRenderEntry {
                                     let hasText = entry.episodeNote(at: anchor)?.isEmpty == false
                                     chip(
-                                        .episode(anchor), title: EntryNoteLabels.short(anchor, entry: entry),
+                                        anchor.chipScope, title: EntryNoteLabels.short(anchor, entry: entry),
                                         hasText: hasText
                                     )
                                     .contextMenu { episodeMenu(for: anchor, hasText: hasText) }
@@ -422,7 +424,7 @@ struct EntryNotesSection: View {
     private func swipeScope(_ direction: HorizontalEdge, wasEditing: Bool) {
         guard supportsEpisodes else { return }
         // Start at the unselected overview, then follow the chips. Stop at either end.
-        let scopes: [EntryNoteScope] = [.all, .overall] + chipAnchors.map { .episode($0) }
+        let scopes: [EntryNoteScope] = [.all, .overall] + chipAnchors.map(\.chipScope)
         guard let index = scopes.firstIndex(of: selectedScope) else { return }
         let nextIndex = index + (direction == .leading ? 1 : -1)
         guard scopes.indices.contains(nextIndex) else { return }
@@ -482,6 +484,10 @@ struct EntryNotesSection: View {
 }
 
 // MARK: - Scope
+
+extension EpisodeNoteAnchor {
+    fileprivate var chipScope: EntryNoteScope { .episode(self) }
+}
 
 enum EntryNoteScope: Hashable {
     case all

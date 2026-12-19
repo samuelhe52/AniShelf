@@ -877,6 +877,12 @@ struct EntryDetailSessionTests {
             let originalSession = try #require(store.presentedSession)
             state.detailHostDidAppear(inspectorPresentation)
             originalSession.scrollPosition.scrollTo(y: 312)
+            // Opening the editor by default in its own column must not expand
+            // the inspector too. Only an explicit choice crosses the boundary.
+            #expect(originalSession.isEditingInColumn)
+            #expect(!originalSession.isEditingDetails)
+            originalSession.isEditingInColumn = false
+            #expect(!originalSession.isEditingInColumn)
             originalSession.isEditingDetails = true
             originalSession.isCharacterExpanded = false
             originalSession.isStaffExpanded = true
@@ -926,6 +932,7 @@ struct EntryDetailSessionTests {
             #expect(inspectorSession === originalSession)
             #expect(inspectorSession.scrollPosition.y == 312)
             #expect(inspectorSession.isEditingDetails)
+            #expect(inspectorSession.isEditingInColumn)
             #expect(!inspectorSession.isCharacterExpanded)
             #expect(inspectorSession.isStaffExpanded)
             #expect(inspectorSession.originalUserInfo.notes == "Saved note")

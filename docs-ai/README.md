@@ -72,6 +72,9 @@ historical runtime scenario was rerun. Entry 010 remains an unimplemented propos
 | 057 | 2026-12-14 | [Immersive Gallery](057-immersive-gallery/000-plan.md) | Implemented | [Action](057-immersive-gallery/001-action.md) |
 | 058 | 2026-12-16 | [Haptic feedback semantics](058-haptic-semantics/000-plan.md) | Implemented (retrospective) | [Action](058-haptic-semantics/001-action.md) |
 | 059 | 2026-12-18 | [On-demand metadata and airing checks](059-on-demand-metadata/000-plan.md) | Implemented | [Action](059-on-demand-metadata/001-action.md) |
+| 060 | 2026-12-18 | [iPhone landscape entry detail](060-landscape-entry-detail/000-plan.md) | Implemented | [Action](060-landscape-entry-detail/001-action.md) |
+| 061 | 2026-12-18 | [Expanding the iPad inspector to full screen](061-ipad-expanded-detail/000-plan.md) | Implemented | [Action](061-ipad-expanded-detail/001-action.md) |
+| 062 | 2026-12-20 | [Entry detail on iPhone Duo](062-duo-entry-detail/000-plan.md) | Implemented | [Action](062-duo-entry-detail/001-action.md) |
 
 ## Find a contract or source
 
