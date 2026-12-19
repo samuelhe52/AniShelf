@@ -45,6 +45,8 @@ After completing a gate, report its result and request fresh approval before the
 
 ## Publish source control
 
+Never merge `release` into `main` or a hotfix branch. If a PR into `release` conflicts, branch from the latest `origin/release`, merge the approved source commit there, resolve and validate, then open a replacement PR into `release` under the same gates.
+
 1. With approval, create the preflight commit containing release preparation other than the Xcode project version change. This changes local Git history only.
 2. With fresh approval, create the release commit containing the version change. This changes local Git history only. Combine the two commits as one gated action only when the user explicitly requests a combined commit.
 3. With fresh approval, create and verify the annotated `vX.Y` tag on the release commit, using the agreed version's actual tag name. This creates a local tag and does not authorize publishing it.
