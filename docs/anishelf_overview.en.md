@@ -24,6 +24,7 @@ AniShelf helps you track, record, and manage the anime series and films you've w
 - Back up and restore your AniShelf library and settings, or export the library as TXT, CSV, TSV, JSON, or XLSX
 - Show anime info in English, Chinese, or Japanese
 - Group anime into your own categories, or describe a category in your own words and let Smart Features find the matching anime
+- Add widgets to see upcoming episodes, your watch progress, and picks from your library
 - Use AniShelf on iPhone, iPad, and as a native Mac app
 - On Mac, show your library as a screen saver
 
@@ -71,6 +72,7 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
 4. Tap the icon at the bottom left to switch between library views: grid, list, Gallery, and Timeline.
    1. Gallery uses a CoverFlow layout. To use the classic Gallery, change "Gallery Style" in Appearance & Interaction in Settings.
    2. Timeline shows recent and upcoming episodes of the airing anime you're Watching or have Planned. On Mac, choose "Recently Airing" in the sidebar.
+   3. On iPhone, turn the phone sideways in Gallery and spread two fingers, or tap the expand button beside Settings, to enter Immersive Mode. Pinch to exit.
 5. Use the status bar at the bottom center to filter entries, for example to show only entries you're Watching.
 6. Double-tap an entry on the main screen to open its detail page, where you can view details and record watch status, start and finish dates, notes, and more.
    1. Tap the "···" button on the detail page to convert between series and season entries, mark an entry as Dropped, and more.
@@ -84,6 +86,8 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
    9. To rewatch an entry, change its status from Watched to Watching and tap "Start Rewatch" when asked "Are You Rewatching?". This clears episode progress, and marking the entry Watched again adds one to its rewatch count. Tap the badge next to the watch status to turn "Rewatching" on or off or to correct "Times Rewatched".
    10. Series and seasons can have a note for each episode as well as an overall note, shared between a series and its seasons. In the Notes section, tap "Overall" or an episode to write its note, or tap "Other…" to pick another episode. Touch and hold an episode chip to move or delete its note. You can also add a note from the episode list: touch and hold the episode on iPhone and iPad, or right-click it on Mac and choose "Add Note".
    11. To bookmark an episode, swipe right on it in the episode list, or right-click it on Mac.
+   12. Choose "Refresh Metadata" in the "···" menu to fetch the latest info for just that entry.
+   13. On iPhone, turn the phone sideways to see the entry's artwork full screen, with its details in a panel at the side. Drag the panel to expand it. Touch and hold the artwork to hide everything else until you let go.
 7. Long-press an entry on the main screen for more actions. In list view, swipe right or left on an entry to quickly update its watch status or delete it. Swipe left and tap "Open", or swipe all the way, to open the entry in another app. To skip the choice, pick an app under "Swipe Action Opens" in Appearance & Interaction in Settings, or turn on "Remember Last Choice" to reuse the last app that opened each entry.
 8. In list or grid view, tap "Select" at the top right to enter multi-select mode, where you can change status, rating, favorite, and date tracking in bulk, or delete entries in bulk.
 9. To group anime your own way, turn on "Library Categories" under Library & Tracking in Settings.
@@ -96,14 +100,18 @@ AniShelf requires a TMDb API key, which is free for personal use. To get one:
 10. Tap the settings icon at the top right to open Settings. It shows your library statistics, followed by the settings.
    1. To sync your library, settings, and watch progress across devices, turn on iCloud Sync in Sync & Data and make sure every device is signed in to the same Apple Account.
    2. In Sync & Data, "Backup" saves your library and settings as a `.mallib` file (your TMDb API key isn't included), and "Restore" replaces the current library with a backup. Turn off iCloud Sync before restoring. "Export as..." exports the library to common file formats; these files can't be restored.
-   3. In Language, turn off "Follow System" to choose English, Chinese, or Japanese for anime info. Under "Default Poster", choose "Follow Anime Info Language" to show posters in that language when TMDb has one. Both changes apply only to info fetched afterward, so tap "Refresh" when asked, or "Refresh Infos" in Metadata & Images later, to update existing entries.
+   3. In Language, turn off "Follow System" to choose English, Chinese, or Japanese for anime info. Under "Default Poster", choose "Follow Anime Info Language" to show posters in that language when TMDb has one. Both changes apply only to info fetched afterward, so tap "Refresh" when asked, or "Refresh Infos" in Metadata & Images later, to update existing entries. To refresh one entry, choose "Refresh Metadata" in the "···" menu on its detail page.
    4. In Airing & Reminders, choose the "Default Timing" for all reminders, and tap "Reminders" to review, retime, or remove each reminder.
    5. In Smart Features, choose which model to use. Apple Intelligence runs on your device when it's supported and turned on. In mainland China, Smart Features that rely on Apple Intelligence may be unavailable even if Apple Intelligence is enabled in Settings. On iOS, iPadOS, and macOS 27 or later, you can instead use your own API key for OpenAI, OpenRouter, Bailian (Qwen 3.8 Flash; the key must be from the China (Beijing) region), or DeepSeek (DeepSeek Flash). GPT-6 Luna is recommended; whichever model you use, review the results before creating a category. With those providers, AniShelf sends your description and, for the anime it checks, their titles, years, kinds, studios, genres, and the start of their overviews to that provider. Your notes, ratings, and watch dates aren't sent.
-11. On Mac, AniShelf is a native app. Library scopes and categories are in the sidebar, and the selected entry's details appear in the inspector beside the library. Choose File > "New Window" to open another window; on iPad and Mac, each window keeps its own category, filters, sorting, and view mode.
+11. On Mac, AniShelf is a native app. Library scopes and categories are in the sidebar, and the selected entry's details appear in the inspector beside the library. Choose File > "New Window" to open another window; on iPad and Mac, each window keeps its own category, filters, sorting, and view mode. On iPad and an unfolded iPhone Duo, tap the expand button in the inspector to show the entry full screen, and tap the collapse button to go back.
 12. On Mac, AniShelf can show your library as a screen saver. Open "Screen Saver" in Settings.
    1. Under "Show", choose Favorites, Watched, All Library Entries, or one of your categories, and under "Entry Type", choose whether to include series, films, or both. Then pick a layout, such as Cover Wall, Backdrop, or Timeline, and choose which details appear on the slides. The preview at the top shows your changes as you make them.
    2. Under "Setup", click "Install…", then click "Open Wallpaper Settings". Click "Screen Saver…" and choose AniShelf under "Other" at the bottom of the list. If AniShelf asks for access to your Pictures folder, allow it: AniShelf saves the screen saver's artwork in `~/Pictures/AniShelf Screen Saver` and keeps it updated when your library or these settings change.
    3. To remove it, click "Uninstall Screen Saver…". AniShelf stops updating the screen saver and deletes its artwork. Then, in Wallpaper settings, click "Screen Saver…", Control-click AniShelf, and choose Delete "AniShelf".
+13. Add AniShelf widgets to your Home Screen on iPhone and iPad, or to the desktop on Mac.
+   1. The widgets are Up Next (when the next episodes air), Week Ahead (how many episodes air each day over the next week), Now Watching (your progress on the shows you're watching), and From Your Shelf and Three Picks (one or three anime from your library, changing on a schedule).
+   2. On iPhone and iPad, Up Next and Now Watching also fit on the Lock Screen, and the "Open Timeline" control can go in Control Center.
+   3. To change what a widget shows, touch and hold it (right-click on Mac) and choose "Edit Widget". From Your Shelf and Three Picks can pick from one category, status, or entry type, or from your favorites only, and "Rotation" sets how often they change. Turn on "Always Show in Full Color" to keep artwork in color when the Home Screen is tinted.
 
 ## FAQ
 

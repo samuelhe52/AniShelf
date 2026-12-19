@@ -28,6 +28,7 @@
 - **Episode Notes:** write a note for each episode, alongside an overall note for the series or season.
 - **Broadcast & Reminders:** view broadcast airtimes for eligible anime and set reminders for each new episode, before or after airtime. The Timeline (Recently Airing on Mac) shows recent and upcoming episodes across your library.
 - **Open In:** jump from an entry to Infuse, Kazumi, or bilibili.
+- **Widgets:** see upcoming episodes, your watch progress, and picks from your library.
 
 <p align="center">
   <img width="32%" src=".marketing/screenshots/ios/01-poster-grid-view.jpeg" alt="Poster grid view" />
