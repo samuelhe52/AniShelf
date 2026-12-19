@@ -30,7 +30,8 @@ import LibrarySync
             committedHostPresentation: LibraryEntryDetailHostPresentation?
         ) -> LibraryInspectorDetailPersistenceAction {
             guard let presentedDetailEntryIdentity else { return .clear }
-            guard committedHostPresentation?.host == .inspector,
+            guard let host = committedHostPresentation?.host,
+                host == .inspector || host == .fullScreen,
                 committedHostPresentation?.isHostPresented == true
             else { return .preserve }
             return .persist(presentedDetailEntryIdentity)
@@ -45,7 +46,7 @@ import LibrarySync
             guard !hasCompletedLaunchRestoration else { return .none }
             hasCompletedLaunchRestoration = true
 
-            guard host == .inspector,
+            guard host == .inspector || host == .fullScreen,
                 presentedDetailEntryIdentity == nil,
                 let savedIdentityRawID,
                 !savedIdentityRawID.isEmpty

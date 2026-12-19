@@ -25,6 +25,8 @@ extension String {
     static let libraryOpenDetailWithSingleTap = "LibraryOpenDetailWithSingleTap"
     static let entryDetailCharactersExpandedByDefault = "EntryDetailCharactersExpandedByDefault"
     static let entryDetailStaffExpandedByDefault = "EntryDetailStaffExpandedByDefault"
+    // iPad detail presentation. Keep out of CloudKit sync so it stays with the device's windows.
+    static let entryDetailFullScreenPresentation = "EntryDetailFullScreenPresentation"
     // Mac-only presentation. Keep out of backup and CloudKit allowlists.
     static let macEntryDetailHeaderStyle = "MacEntryDetailHeaderStyle"
     static let showProductionCompanyInsteadOfRuntime = "ShowProductionCompanyInsteadOfRuntime"
@@ -99,6 +101,7 @@ extension String {
         .libraryOpenDetailWithSingleTap,
         .entryDetailCharactersExpandedByDefault,
         .entryDetailStaffExpandedByDefault,
+        .entryDetailFullScreenPresentation,
         .showProductionCompanyInsteadOfRuntime,
         .libraryScoringEnabled,
         .episodeProgressTrackingEnabled,
