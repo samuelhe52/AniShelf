@@ -319,10 +319,8 @@ actor WidgetPublisher {
                 guard !Task.isCancelled, let (source, sizes) = requests.next() else { return }
                 group.addTask {
                     do {
-                        let result = try await KingfisherManager.shared.retrieveImage(
-                            with: source.url, options: imageOptions(for: source)
-                        )
-                        guard !Task.isCancelled, let image = result.image.exportCGImage else { return .init() }
+                        let result = try await source.loadPreview(options: imageOptions(for: source))
+                        guard !Task.isCancelled, let image = result.exportCGImage else { return .init() }
                         return await encode(image, for: source.url, sizes: sizes)
                     } catch {
                         return .init()

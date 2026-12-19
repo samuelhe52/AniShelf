@@ -15,6 +15,7 @@ enum LibraryImageCacheService {
     private static let prefetchDiskCacheExpiration: StorageExpiration = .longTerm
 
     /// Makes every cache write through `KingfisherManager.shared` use the library serializer.
+    ///
     /// Library prefetch serializes on its own and passes the same serializer.
     static func configureCacheWrites() {
         KingfisherManager.shared.defaultOptions.append(.cacheSerializer(DefaultCacheSerializer.library))
@@ -222,7 +223,7 @@ enum LibraryImageCacheService {
         #endif
         return posterVariants.compactMap { TMDbImage(path: posterPath, variant: $0) }
             + [
-                TMDbImage(path: backdropPath, variant: .backdrop),
+                TMDbImage(path: backdropPath, variant: .detailBackdrop),
                 TMDbImage(path: logoPath, variant: .logo)
             ].compactMap(\.self)
     }
@@ -231,7 +232,7 @@ enum LibraryImageCacheService {
     static func relatedCacheKeys(for entry: AnimeEntry) -> Set<CachedImageKey> {
         // Either stored poster may have been displayed before the user changed their selection,
         // at any poster variant or, for sharing and the poster picker, as a source.
-        var images = Set([TMDbImage(path: entry.backdropPath, variant: .backdrop)].compactMap(\.self))
+        var images = Set([entry.backdropImage, entry.detailBackdropImage].compactMap(\.self))
         var unprocessedURLs = Set<URL>()
         var sourceURLs = Set<URL>()
         for posterPath in Set([entry.posterPath, entry.customPosterPath].compactMap(\.self)) {
@@ -383,22 +384,28 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
         }
 
         let total = workItems.count
-        var nextIndex = 0
+        // A 3840×2160 bitmap alone costs about 32 MiB. Keep one backdrop in flight
+        // per batch while smaller images can still use the other download slots.
+        var backdrops = workItems.lazy.filter { $0.variants.contains(.detailBackdrop) }.makeIterator()
+        var otherImages = workItems.lazy.filter { !$0.variants.contains(.detailBackdrop) }.makeIterator()
         var completedCount = 0
         var successfulItemCount = 0
         var failedItemCount = 0
         let workerCount = min(maxConcurrentDownloads, total)
 
-        await withTaskGroup(of: ImagePrefetchURLResult.self) { group in
-            for _ in 0..<workerCount {
-                let workItem = workItems[nextIndex]
-                group.addTask {
-                    await prefetch(workItem)
+        await withTaskGroup(of: (ImagePrefetchURLResult, Bool).self) { group in
+            func enqueue(allowBackdrop: Bool) {
+                if allowBackdrop, let item = backdrops.next() {
+                    group.addTask { (await prefetch(item), true) }
+                } else if let item = otherImages.next() {
+                    group.addTask { (await prefetch(item), false) }
                 }
-                nextIndex += 1
+            }
+            for slot in 0..<workerCount {
+                enqueue(allowBackdrop: slot == 0)
             }
 
-            while let result = await group.next() {
+            while let (result, wasBackdrop) = await group.next() {
                 completedCount += 1
                 switch result {
                 case .success:
@@ -415,13 +422,7 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
                     )
                 )
 
-                if nextIndex < total {
-                    let workItem = workItems[nextIndex]
-                    group.addTask {
-                        await prefetch(workItem)
-                    }
-                    nextIndex += 1
-                }
+                enqueue(allowBackdrop: wasBackdrop)
             }
         }
 
@@ -441,9 +442,9 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
             }
 
             let downloadOptions: KingfisherParsedOptionsInfo
-            // Kingfisher cannot decode SVG data by default, so the download itself needs the
-            // SVG processor to succeed.
-            if workItem.url.isSVGImageURL, let downloadProcessor = missingProcessors.first?.1 {
+            // Downsample large backdrops at the first decode. SVGs also require a processor.
+            let processOnDownload = workItem.url.isSVGImageURL || missingProcessors.first?.0 == .detailBackdrop
+            if processOnDownload, let downloadProcessor = missingProcessors.first?.1 {
                 downloadOptions = KingfisherParsedOptionsInfo([.processor(downloadProcessor)])
             } else {
                 downloadOptions = KingfisherParsedOptionsInfo(nil)
@@ -460,7 +461,8 @@ fileprivate struct KingfisherVariantImagePrefetcher: Sendable {
                 // dedicated queue so it doesn't block Swift's cooperative executor, which
                 // other concurrent prefetch work (and the rest of the app) shares.
                 guard
-                    let image = await Self.process(originalData, using: processor)
+                    let image = processOnDownload && processor.identifier == downloadOptions.processor.identifier
+                        ? loadingResult.image : await Self.process(originalData, using: processor)
                 else {
                     throw ImagePrefetchError.processingFailed(url: workItem.url, variant: variant)
                 }

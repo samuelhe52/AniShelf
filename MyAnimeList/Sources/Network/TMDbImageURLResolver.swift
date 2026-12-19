@@ -97,6 +97,10 @@ extension AnimeEntry {
         TMDbImage(path: selectedPosterPath, variant: variant)
     }
 
+    var detailBackdropImage: TMDbImage? {
+        TMDbImage(path: backdropPath, variant: .detailBackdrop)
+    }
+
     var backdropImage: TMDbImage? {
         TMDbImage(path: backdropPath, variant: .backdrop)
     }

@@ -31,6 +31,10 @@ extension TMDbImageAndTranslationTests {
         detail.entry = entry
 
         #expect(entry.posterURL?.absoluteString == "https://image.tmdb.org/t/p/original/poster.jpg")
+        #expect(entry.detailBackdropImage?.url.absoluteString == "https://image.tmdb.org/t/p/original/backdrop.jpg")
+        #expect(entry.detailBackdropImage?.variant.maxPixelDimension == 3_840)
+        #expect(entry.detailBackdropImage?.cachedPreviewCandidate == entry.backdropImage)
+        #expect(entry.backdropImage?.variant.maxPixelDimension == 1_200)
         #expect(entry.backdropImage?.url.absoluteString == "https://image.tmdb.org/t/p/w1280/backdrop.jpg")
         #expect(detail.logoImage?.url.absoluteString == "https://image.tmdb.org/t/p/w500/logo.png")
 

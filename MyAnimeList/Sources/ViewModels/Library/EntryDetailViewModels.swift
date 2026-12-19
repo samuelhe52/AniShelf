@@ -261,7 +261,7 @@ final class EntryDetailViewModel {
         collapseSeriesSeasonsByDefault = false
         characterSectionTitle = EntryDetailL10n.characters
         primaryLinkURL = entry.linkToDetails
-        heroImage = entry.backdropImage ?? entry.posterImage(.posterFull)
+        heroImage = entry.detailBackdropImage ?? entry.posterImage(.posterFull)
         logoImage = nil
         loadError = nil
         if let detail = entry.detail, detail.language == language.rawValue {
@@ -427,7 +427,7 @@ final class EntryDetailViewModel {
             detail.overview ?? entry.displayOverview
             ?? String(localized: EntryDetailL10n.noOverviewAvailable)
         genreNames = Self.localizedGenreNames(detail.genreIDs, language: language)
-        heroImage = entry.backdropImage ?? entry.posterImage(.posterFull)
+        heroImage = entry.detailBackdropImage ?? entry.posterImage(.posterFull)
         logoImage = detail.logoImage
         primaryLinkURL = detail.primaryLinkURL ?? entry.linkToDetails
         characterSectionTitle = EntryDetailL10n.characters

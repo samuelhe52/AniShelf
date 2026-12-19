@@ -5,9 +5,11 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/7.
 //
 
+import CoreGraphics
 import CryptoKit
 import DataProvider
 import Foundation
+import ImageIO
 import Kingfisher
 import SwiftData
 import Synchronization
@@ -146,6 +148,28 @@ struct LibraryWidgetTests {
             FromYourShelfSnapshot.read(from: files)?.picks.first?.title == "Unsaved"
         }
         #expect(requests.withLock { $0 } == 2)
+    }
+
+    @Test func previewDownsamplesCachedDetailWithoutLoadingItIntoMemoryCache() async throws {
+        let cache = ImageCache(name: "WidgetTests-\(UUID())")
+        defer { cache.clearDiskCache() }
+        let manager = KingfisherManager(downloader: .default, cache: cache)
+        let detail = try #require(TMDbImage(path: "/scene.jpg", variant: .detailBackdrop))
+        let preview = try #require(TMDbImage(path: "/scene.jpg", variant: .backdrop))
+        let context = try #require(
+            CGContext(
+                data: nil, width: 3840, height: 2160, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+        try #require(CGImageDestinationFinalize(destination))
+        try await cache.storeToDisk(
+            data as Data, forKey: detail.url.cacheKey, processorIdentifier: detail.processor.identifier)
+        let result = try await preview.loadPreview(
+            options: WidgetPublisher.imageOptions(for: preview) + [.onlyFromCache], manager: manager)
+        #expect(result.pixelSize == CGSize(width: 1200, height: 675))
+        #expect(cache.memoryStorageCacheCost == 0)
     }
 
     @Test func shelfReadsFromDiskWithoutDisplacingAppImages() async throws {

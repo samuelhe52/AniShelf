@@ -151,10 +151,10 @@
                     func enqueue(_ image: TMDbImage) {
                         group.addTask {
                             // Match the library's display cache. Only the small preview sample may fetch uncached art.
-                            let result = try? await KingfisherManager.shared.retrieveImage(
-                                with: image.url, options: [.processor(image.processor), .scaleFactor(1)]
-                            )
-                            let bitmap = result?.image.exportCGImage
+                            let result = try? await image.loadPreview(options: [
+                                .processor(image.processor), .scaleFactor(1)
+                            ])
+                            let bitmap = result?.exportCGImage
                             // Analyze the preview rendition once, independent of settings and viewport changes.
                             let analysis: ArtworkAnalysis? =
                                 if let bitmap, backdrops.contains(image), !Task.isCancelled {

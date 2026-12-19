@@ -106,7 +106,8 @@ Proposed values — these preserve current renditions except where noted:
 | --- | --- | --- | --- | --- |
 | `posterThumbnail` | `w500` | 540 | `.list` (`w342`/360, Mac 180), `.grid` (`w500`/540), season posters (`w342`), Mac header, batch panel, poster flight, category cells | List and Mac list merge into grid |
 | `posterFull` | `original` | 1500 | `.gallery`; hero fallback | Hero fallback gets a cacheable variant |
-| `backdrop` | `w1280` | 1200 | backdrop 1280 / 1200×675 | None |
+| `backdrop` | `w1280` | 1200 | backdrop 1280 / 1200×675 | [Retained for previews](002-detail-backdrops.md) |
+| `detailBackdrop` | `original` | 3840 | detail and prefetch | [Added for immersive detail](002-detail-backdrops.md) |
 | `logo` | `w500` (SVG: `original`) | 500 | logo 500 / 500×500 | None |
 | `profile` | `w185` | 278 | profile 185 / 240-wide target | Decode cap matches the source (`w185` posters are 185×278) |
 | `still` | `w300` | 300 | still `original` / 500×750 | Stops downloading full-resolution stills |
@@ -147,7 +148,7 @@ memory-cache seeding in `init` stay.
 - `ImagePrefetchTarget` becomes `TMDbImage`; work items still group by URL, so one
   download feeds every variant of that URL.
 - Targets: `posterThumbnail` always, plus `posterFull` when long-term gallery caching
-  is enabled; `backdrop`; `logo`.
+  is enabled; `detailBackdrop` (formerly `backdrop`); `logo`.
 - `relatedImageURLs` / `removeCachedImages(for:)` become `relatedCacheKeys(for:)` /
   `removeCachedImages(_:)` over `CachedImageKey` (URL + processor identifier). Each
   image contributes its processor entry plus the unprocessed entry (`""`) for its URL;
@@ -208,3 +209,4 @@ The release version is set when the entry is written, at release time.
   `TMDbImage` gained `init(fallbackURL:variant:)` for legacy DTO URLs; tests run on
   macOS instead of the simulator. Corrected in place — see [001-action.md](001-action.md)
 - Updated 2026-12-06: search results and the poster picker no longer load originals into the display cache, and the long-term gallery setting is gone — see [053-image-cache](../053-image-cache/000-plan.md)
+- 2026-12-20 — [Detail backdrops and small previews](002-detail-backdrops.md).

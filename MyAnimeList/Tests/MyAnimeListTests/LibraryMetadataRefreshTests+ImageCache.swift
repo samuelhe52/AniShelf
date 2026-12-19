@@ -26,7 +26,7 @@ extension LibraryMetadataRefreshTests {
 
         var expected = [
             TMDbImage(path: "/poster.jpg", variant: .posterThumbnail),
-            TMDbImage(path: "/backdrop.jpg", variant: .backdrop),
+            TMDbImage(path: "/backdrop.jpg", variant: .detailBackdrop),
             TMDbImage(path: "/logo.png", variant: .logo)
         ]
         #if !os(macOS)
@@ -109,6 +109,7 @@ extension LibraryMetadataRefreshTests {
             ("w500/poster.jpg", .posterThumbnail),
             ("original/poster.jpg", .posterFull),
             ("w1280/backdrop.jpg", .backdrop),
+            ("original/backdrop.jpg", .detailBackdrop),
             ("w500/logo.png", .logo),
             ("w185/character.jpg", .profile),
             ("w185/staff.jpg", .profile),

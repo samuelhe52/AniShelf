@@ -466,7 +466,7 @@ struct EntryDetailView: View {
     private var artwork: EntryDetailArtwork {
         EntryDetailArtwork(
             image: session.model.heroImage
-                ?? session.entry.backdropImage
+                ?? session.entry.detailBackdropImage
                 ?? session.entry.posterImage(.posterFull),
             accentColor: session.entry.favorite ? .orange : .blue
         )
