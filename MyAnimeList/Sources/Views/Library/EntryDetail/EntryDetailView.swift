@@ -462,13 +462,14 @@ struct EntryDetailView: View {
         )
     }
 
-    private func titleBlock(alignment: HorizontalAlignment) -> EntryDetailTitleBlock {
+    private func titleBlock(alignment: HorizontalAlignment, showsLengthInPanel: Bool = false) -> EntryDetailTitleBlock {
         EntryDetailTitleBlock(
             alignment: alignment,
             logoImage: session.model.logoImage,
             displayTitle: session.model.displayTitle,
             subtitleText: session.model.subtitleText,
-            metadataLineItems: session.model.metadataLineItems,
+            metadataLineItems: showsLengthInPanel
+                ? session.model.metadataWithoutLength : session.model.metadataLineItems,
             genreNames: session.model.genreNames
         )
     }
@@ -490,11 +491,15 @@ struct EntryDetailView: View {
         #else
             if isLandscapePhone {
                 if session.canRenderEntry {
+                    let summary = LandscapeSummary(
+                        entry: session.entry, tracksEpisodes: episodeProgressTrackingEnabled
+                    )
                     EntryDetailLandscapePage(
                         peeking: $peeking,
                         hasLeadingControl: isPushed || hasUnsavedUserInfoChanges,
-                        title: titleBlock(alignment: .leading),
+                        title: titleBlock(alignment: .leading, showsLengthInPanel: summary != nil),
                         actions: quickActionsRow,
+                        summary: summary,
                         details: detailsContent(proxy),
                         onPullDown: requestClose
                     )
@@ -623,6 +628,7 @@ struct EntryDetailView: View {
                 .lineSpacing(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .id(EntryDetailScrollTarget.overview)
 
         if !session.model.characterCards.isEmpty {
             PopupDisclosureCard(
@@ -1116,8 +1122,9 @@ struct EntryDetailView: View {
     }
 }
 
-/// The sheet's X, shown only with unsaved edits. It asks before discarding them; a blocked
-/// swipe presents the same dialog.
+/// The sheet's X, shown only with unsaved edits.
+///
+/// Tapping it or attempting a swipe dismissal asks before discarding changes.
 fileprivate struct EntryDetailCancelButton: View {
     @Binding var isConfirmingDiscard: Bool
     let discard: () -> Void

@@ -128,10 +128,10 @@ struct EntryDetailTitleBlock: View {
                     .id(logoImage)
                     .scaledToFit()
                     .frame(
-                        maxWidth: alignment == .center ? 280 : .infinity,
+                        maxWidth: alignment == .center ? 280 : 275,
                         alignment: Alignment(horizontal: alignment, vertical: .center)
                     )
-                    .frame(height: 78)
+                    .frame(height: alignment == .center ? 78 : 70)
                     .shadow(color: .black.opacity(0.28), radius: 10, y: 6)
             } else {
                 Text(displayTitle)
@@ -150,15 +150,15 @@ struct EntryDetailTitleBlock: View {
 
             if !metadataLineItems.isEmpty {
                 Text(metadataLineItems.joined(separator: "  ·  "))
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.68))
+                    .font(alignment == .center ? .footnote : .subheadline.weight(.medium))
+                    .foregroundStyle(.white.opacity(alignment == .center ? 0.68 : 0.96))
                     .lineLimit(2)
             }
 
             if !genreNames.isEmpty {
                 Text(genreNames.joined(separator: ", "))
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.56))
+                    .font(alignment == .center ? .caption : .footnote)
+                    .foregroundStyle(.white.opacity(alignment == .center ? 0.56 : 0.82))
                     .lineLimit(1)
             }
         }

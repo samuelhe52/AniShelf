@@ -2,9 +2,9 @@
 
 | | |
 | --- | --- |
-| **Status** | Implemented ([action](001-action.md)) |
+| **Status** | Implemented ([original action](001-action.md), [compact summary](002-compact-summary.md)) |
 | **Anchor date** | 2026-12-18 |
-| **Related** | [PR #50](https://github.com/samuelhe52/AniShelf/pull/50), [Immersive Gallery](../057-immersive-gallery/000-plan.md), [Duo](../031-iphone-duo-adaptation/000-plan.md) |
+| **Related** | [PR #50](https://github.com/samuelhe52/AniShelf/pull/50), [PR #54](https://github.com/samuelhe52/AniShelf/pull/54), [Immersive Gallery](../057-immersive-gallery/000-plan.md), [Duo](../031-iphone-duo-adaptation/000-plan.md) |
 
 ## Background
 
@@ -22,17 +22,19 @@ Non-goals: large-screen full-screen detail (slice 2), Duo layouts (slice 3; Duo 
 
 ## Design
 
+The first implementation opened halfway. The [compact summary](002-compact-summary.md) replaces that middle stop with a bar aligned to the quick actions.
+
 **Layout rule.** `LibraryView` already has a private `isLandscapePhone` rule: a phone at compact height, with no vertical toolbar. It moves to one read-only computed `EnvironmentValues.isLandscapePhone`, which `LibraryView` and `EntryDetailView` both read. A view that reads a computed environment value re-renders only when the result changes. This avoids `@Environment(\.self)` on `EntryDetailView`.
 
 **One page, two layouts.** `EntryDetailView.page` keeps one `ScrollViewReader`, one `entryDetailReveal` action, the editing-request task and every sheet and prompt. Only the reader's content switches between the portrait `ScrollView` and `EntryDetailLandscapePage`. The detail stays in its existing sheet host.
 
-**Leading column.** The title block moves out of `EntryDetailHeroSection` into a shared `EntryDetailTitleBlock(alignment:)`, which the hero uses centered and landscape uses leading. Metadata is white text on a dark leading gradient, matching the portrait hero. The column starts at the same safe-area inset as the close button and fills the width the panel leaves. The panel takes half the width through `containerRelativeFrame`. No `GeometryReader` is used.
+**Leading column.** The title block moves out of `EntryDetailHeroSection` into a shared `EntryDetailTitleBlock(alignment:)`, which the hero uses centered and landscape uses leading. Metadata is white text over a localized gradient behind the title. When a shortcut shows the runtime or episode count, the title omits that item. The column starts at the same safe-area inset as the close button and fills the width the panel leaves. The panel takes half the width through `containerRelativeFrame`. No `GeometryReader` is used.
 
-**Panel motion.** The panel is one `ScrollView`. A fixed spacer one collapsed-fraction tall sits above the details, and a custom `ScrollTargetBehavior` snaps any resting offset above that point to either collapsed (0) or expanded (the spacer height), depending on velocity and position. Beyond the expanded position, scrolling is free. Because it's one scroll view, a single drag can expand the panel and keep scrolling its content. The behavior reads the height from `TargetContext.containerSize`. The grabber is a pinned section header and a real button: tap and VoiceOver toggle the panel through `ScrollPosition`. The glass background and its top edge stay at `max(spacer − offset, 0)`.
+**Original panel motion.** *Superseded by [002](002-compact-summary.md).* The panel is one `ScrollView`. A fixed spacer one collapsed-fraction tall sits above the details, and a custom `ScrollTargetBehavior` snaps any resting offset above that point to either collapsed (0) or expanded (the spacer height), depending on velocity and position. Beyond the expanded position, scrolling is free. Because it's one scroll view, a single drag can expand the panel and keep scrolling its content. The behavior reads the height from `TargetContext.containerSize`. The grabber is a pinned section header and a real button: tap and VoiceOver toggle the panel through `ScrollPosition`. The glass background and its top edge stay at `max(spacer − offset, 0)`.
 
 **Gap bug.** The spacer and the content insets never change in response to scrolling. *Inference:* the gap in PR #50 came from changing insets in response to the offset they were measuring. We have not confirmed this.
 
-**Per-frame work.** The scroll offset goes into a small `@Observable` that the panel owns. Only the panel's glass and the dimming over the backdrop read it. `EntryDetailView` passes the title, actions and details in as built views, so moving the panel doesn't re-run its body.
+**Per-frame work.** The scroll offset goes into a small `@Observable` that the panel owns. The glass and the backdrop dim follow the panel. The summary and cards also crossfade during the first part of the drag. `EntryDetailView` passes the title, actions and details in as built views, so moving the panel doesn't re-run its body.
 
 **Rotation.** Neither layout keeps the other's scroll position. Switching to portrait lands at the top; switching to landscape opens the panel collapsed. That way the artwork is on screen on both sides of the switch, and it morphs between the landscape backdrop and the portrait hero with a matched-geometry transition. One `@Namespace` owned by `EntryDetailView` spans the switch. *Superseded: the morph was replaced by a quick fade; see the [action log](001-action.md).*
 
@@ -51,10 +53,14 @@ Non-goals: large-screen full-screen detail (slice 2), Duo layouts (slice 3; Duo 
 On an iPhone simulator in landscape:
 
 - One continuous drag from collapsed expands the panel and then scrolls the content. Pulling down at the top collapses it. Releasing between positions snaps to the nearer one or follows the flick.
-- Tapping the grabber, and its VoiceOver action, toggles the panel.
+- The middle of the bar and Details open the first card. The progress or count button opens Tracking with its controls visible, even after folding that section. Movie runtime opens Overview. Tapping the grabber collapses the panel. All expose accessible actions.
 - Repeated pull-to-top cycles leave no growing gap above the first card.
 - Edit, Jump to Episodes and the notes caret reveal their targets, expanding the panel when needed.
-- Rotating either way, from any scroll position, lands portrait at the top and landscape collapsed, and the artwork morphs between the hero and the backdrop. Check with a frame sequence.
+- Rotating either way, from any scroll position, lands portrait at the top and landscape collapsed. Check the fade with a frame sequence.
 - Pulling down on the collapsed panel closes the detail, or asks first when there are unsaved changes.
 - Portrait, iPad and Mac look and behave as before.
 - New grabber strings have `ja` and `zh-Hans` translations.
+
+## Amendments
+
+- 2026-12-19 — [Open on a compact summary and move directly to the full panel](002-compact-summary.md).

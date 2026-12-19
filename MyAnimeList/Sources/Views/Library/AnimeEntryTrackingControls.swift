@@ -74,43 +74,44 @@ struct AnimeEntryDatePickers: View {
     }
 
     var body: some View {
-        verticalBody
-    }
-
-    private var verticalBody: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Spacer()
-                DatePicker(
-                    selection: dateStartedPickerBinding,
-                    in: dateStartedRange,
-                    displayedComponents: [.date]
-                ) {
-                    Text(EntryDetailL10n.dateStarted)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                .opacity(dateStarted == nil ? 0.5 : 1)
-
-                Image(systemName: "ellipsis")
-                    .alignmentGuide(VerticalAlignment.center) { d in
-                        labelsHidden ? d[VerticalAlignment.center] : -6
-                    }
+            let start = DatePicker(
+                selection: dateStartedPickerBinding, in: dateStartedRange, displayedComponents: [.date]
+            ) {
+                Text(EntryDetailL10n.dateStarted)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
-
-                DatePicker(
-                    selection: dateFinishedPickerBinding,
-                    in: dateFinishedRange,
-                    displayedComponents: [.date]
-                ) {
-                    Text(EntryDetailL10n.dateFinished)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                .opacity(dateFinished == nil ? 0.5 : 1)
-
-                Spacer()
             }
+            .opacity(dateStarted == nil ? 0.5 : 1)
+
+            let end = DatePicker(
+                selection: dateFinishedPickerBinding, in: dateFinishedRange, displayedComponents: [.date]
+            ) {
+                Text(EntryDetailL10n.dateFinished)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .opacity(dateFinished == nil ? 0.5 : 1)
+
+            // Two compact dates at large text sizes can widen the whole
+            // landscape panel and change the lazy episode list's row heights.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    start
+                    Image(systemName: "ellipsis")
+                        .alignmentGuide(VerticalAlignment.center) { d in
+                            labelsHidden ? d[VerticalAlignment.center] : -6
+                        }
+                        .foregroundStyle(.secondary)
+                    end
+                }
+
+                VStack(spacing: 12) {
+                    start
+                    end
+                }
+            }
+            .frame(maxWidth: .infinity)
             .datePickerStyle(.vertical(labelsHidden: labelsHidden))
             .disabled(isLocked)
             .animation(.default, value: isLocked)

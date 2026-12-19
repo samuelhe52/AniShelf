@@ -6139,6 +6139,28 @@
         }
       }
     },
+    "EntryDetail.details" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "详情"
+          }
+        }
+      }
+    },
     "Episode" : {
       "localizations" : {
         "ja" : {
@@ -10992,6 +11014,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开片库条目"
+          }
+        }
+      }
+    },
+    "Opens the tracking controls." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the tracking controls."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴管理を開きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开追踪面板。"
           }
         }
       }

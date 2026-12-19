@@ -171,6 +171,8 @@ final class EntryDetailViewModel {
 
     private(set) var subtitleText: String?
     private(set) var metadataLineItems: [String] = []
+    /// Used when the landscape shortcut already shows the runtime or episode count.
+    private(set) var metadataWithoutLength: [String] = []
     private(set) var overviewText = String(localized: EntryDetailL10n.noOverviewAvailable)
     private(set) var genreNames: [String] = []
     private(set) var statCards: [EntryDetailStatCard] = []
@@ -246,6 +248,7 @@ final class EntryDetailViewModel {
         fallbackTitle = entry.detail?.title ?? entry.name
         subtitleText = entry.detail?.subtitle
         metadataLineItems = []
+        metadataWithoutLength = []
         overviewText =
             entry.detail?.overview ?? entry.displayOverview ?? String(localized: EntryDetailL10n.noOverviewAvailable)
         genreNames = []
@@ -431,27 +434,20 @@ final class EntryDetailViewModel {
         }
         let primaryProductionCompany = productionCompanies.first
 
-        metadataLineItems =
-            switch entry.type {
-            case .movie:
-                [
-                    detail.airDate?.formatted(date: .abbreviated, time: .omitted),
-                    detail.runtimeMinutes.map(Self.minutesText),
-                    detail.status.map { Self.localizedStatus($0, language: language) }
-                ].compactMap(\.self)
-            case .series:
-                [
-                    detail.airDate?.formatted(date: .abbreviated, time: .omitted),
-                    detail.status.map { Self.localizedStatus($0, language: language) },
-                    detail.seasonCount.map(Self.seasonCountText)
-                ].compactMap(\.self)
-            case .season:
-                [
-                    detail.airDate?.formatted(date: .abbreviated, time: .omitted),
-                    detail.episodeCount.map(Self.episodeCountText),
-                    detail.status.map { Self.localizedStatus($0, language: language) }
-                ].compactMap(\.self)
-            }
+        let date = detail.airDate?.formatted(date: .abbreviated, time: .omitted)
+        let status = detail.status.map { Self.localizedStatus($0, language: language) }
+        switch entry.type {
+        case .series:
+            metadataLineItems = [date, status, detail.seasonCount.map(Self.seasonCountText)].compactMap(\.self)
+            metadataWithoutLength = metadataLineItems
+        case .movie, .season:
+            let length =
+                entry.type == .movie
+                ? detail.runtimeMinutes.map(Self.minutesText)
+                : detail.episodeCount.map(Self.episodeCountText)
+            metadataLineItems = [date, length, status].compactMap(\.self)
+            metadataWithoutLength = [date, status].compactMap(\.self)
+        }
 
         statCards = [
             detail.voteAverage.map {

@@ -6,7 +6,9 @@
 | --- | --- | --- |
 | 2026-12-18 | Landscape page, panel and rotation shipped after two review rounds | this commit |
 
-## Outcome & current state (as of 2026-12-18)
+## Outcome on 2026-12-18
+
+The three detents, opening height, action placement and leading gradient described here were superseded by [002](002-compact-summary.md). The compact summary now opens first. A drag can reach the full panel and keep scrolling.
 
 On an iPhone in landscape (no vertical Duo toolbar), the entry detail sheet shows `EntryDetailLandscapePage`:
 - full-bleed artwork

@@ -15,6 +15,7 @@
         let hasLeadingControl: Bool
         let title: EntryDetailTitleBlock
         let actions: Actions
+        let summary: LandscapeSummary?
         let details: Details
         let onPullDown: () -> Void
 
@@ -25,20 +26,23 @@
                     title
                         .allowsHitTesting(false)
                     Spacer(minLength: 0)
-                    actions
+                    actions.frame(height: LandscapePanelMetrics.barHeight)
                 }
-                .padding(.top, hasLeadingControl ? toolbarBottom : nil)
-                .padding(.bottom)
+                .padding(.top, hasLeadingControl ? toolbarBottom : 30)
+                .padding(.bottom, LandscapePanelMetrics.bottomInset)
                 .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
-                .ignoresSafeArea(.container, edges: .top)
+                .ignoresSafeArea(.container, edges: [.top, .bottom])
                 .ignoresSafeArea(.keyboard)
                 .animation(.smooth, value: hasLeadingControl)
 
                 // Keep the scroll view below the navigation bar so the sheet's
                 // pan recognizer cannot take a drag starting on the grabber.
-                EntryDetailLandscapePanel(offset: offset, peek: peek, details: details, onPullDown: onPullDown)
-                    .containerRelativeFrame(.horizontal) { width, _ in width / 2 }
-                    .ignoresSafeArea(.container, edges: .bottom)
+                EntryDetailLandscapePanel(
+                    offset: offset, peek: peek, summary: summary, details: details,
+                    onPullDown: onPullDown
+                )
+                .containerRelativeFrame(.horizontal) { width, _ in width / 2 }
+                .ignoresSafeArea(.container, edges: .bottom)
             }
             // Measure the system bar on the safe-area-respecting row. Only
             // the leading column draws into that space when there is no X.
@@ -53,9 +57,10 @@
                 Color.clear
                     // White metadata can fall directly on bright artwork.
                     .overlay {
-                        LinearGradient(
-                            colors: [.black.opacity(0.72), .black.opacity(0.48), .clear],
-                            startPoint: .leading, endPoint: UnitPoint(x: 0.62, y: 0.5)
+                        EllipticalGradient(
+                            colors: [.black.opacity(0.72), .black.opacity(0.54), .clear],
+                            center: UnitPoint(x: 0.12, y: 0.28),
+                            startRadiusFraction: 0.1, endRadiusFraction: 0.49
                         )
                         .opacity(isPeeking ? 0 : 1)
                     }
