@@ -117,3 +117,4 @@ would never rotate.
 - Updated 2026-12-06: the inspector clips a window-width scroll viewport instead of resizing it, so the posters and caption slide together — see [006-inspector-scroll-viewport.md](006-inspector-scroll-viewport.md)
 - Updated 2026-12-19: phones page over the long edge in both orientations and animate the layout through rotation, so the scroll view is no longer rebuilt — see [007-phone-rotation.md](007-phone-rotation.md)
 - Updated 2026-12-19 after a device recording showed overlapping posters on successive turns. The shelf now resizes over 0.3 s and stays centered in the safe area. See [008-repeated-rotation.md](008-repeated-rotation.md).
+- Updated 2026-12-20. Uniform paging scale keeps the poster proportional during context-menu transitions. `ScrollMetrics` centralizes the conversion from screen points. See [009-context-menu.md](009-context-menu.md).

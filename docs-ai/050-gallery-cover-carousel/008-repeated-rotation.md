@@ -31,10 +31,11 @@ returns to portrait.
   and poster resize can advance on different frames. Aligning their top
   edges let the growing poster cross the caption. Immersive mode now uses
   the corresponding midpoint for its offset.
-- In `AnimeEntryCard`, group the projected artwork before undoing the
-  scroll view's horizontal scale. Without the group a neighboring poster
+- In `AnimeEntryCard`, keep the projected artwork together with
+  `geometryGroup()`. Without the group a neighboring poster
   could still overlap the center by 36–46 pt during the resize. Only the
-  phone's mounted posters get this group.
+  phone's mounted posters get this group. The original inverse horizontal
+  scale outside the group was superseded by [009](009-context-menu.md).
 - Animate the bars when the immersive preference changes. Observing the
   effective mode also started a spring on rotation and shifted the whole
   shelf sideways in immersive mode. See [057](../057-immersive-gallery/001-action.md).

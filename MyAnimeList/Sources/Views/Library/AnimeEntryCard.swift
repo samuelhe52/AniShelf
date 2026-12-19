@@ -20,8 +20,8 @@ import SwiftUI
         let item: LibraryEntryDisplayItem
         let isCentered: Bool
         let layout: LibraryGalleryLayoutPolicy.Layout
+        let scroll: LibraryGalleryLayoutPolicy.ScrollMetrics
         let limitsArtwork: Bool
-        let slotHeight: CGFloat
         let detailActions: LibraryEntryDetailActions
         let onToggleFavorite: (AnimeEntry) -> Void
         let onCenter: () -> Void
@@ -30,9 +30,8 @@ import SwiftUI
         private var snapshot: LibraryEntrySnapshot { item.snapshot }
         /// One inset for every badge, sized to clear the poster corner radius.
         private let badgeInset: CGFloat = 12
-        private var posterShape: RoundedRectangle {
-            RoundedRectangle(cornerRadius: min(12, layout.cardSize.width * 0.05))
-        }
+        private var posterShape: RoundedRectangle { RoundedRectangle(cornerRadius: layout.cornerRadius) }
+        private var menuShape: RoundedRectangle { RoundedRectangle(cornerRadius: scroll.cornerRadius) }
 
         var body: some View {
             let layout = layout
@@ -40,13 +39,11 @@ import SwiftUI
                 // The phone's scroll view spans its long edge even in portrait. Keep the
                 // targets, but mount artwork only when a slot crosses the preload boundary.
                 Color.clear
-                    .frame(width: layout.slotWidth, height: slotHeight)
+                    .frame(width: layout.slotWidth, height: scroll.slotHeight)
                     .overlay {
                         if isCentered || nearCenter {
-                            // Apply the paging correction to the projected artwork as a unit.
-                            artwork
-                                .geometryGroup()
-                                .scaleEffect(x: 1 / layout.pagingScale, y: 1)
+                            // Keep the projection and artwork together through rotation.
+                            artwork.geometryGroup()
                         }
                     }
                     .onGeometryChange(for: Bool.self) { proxy in
@@ -55,7 +52,7 @@ import SwiftUI
                         nearCenter = $0
                     }
             } else {
-                artwork.frame(width: layout.slotWidth, height: slotHeight)
+                artwork.frame(width: layout.slotWidth, height: scroll.slotHeight)
             }
         }
 
@@ -63,11 +60,11 @@ import SwiftUI
             let anchor = UnitPoint(x: 0.5, y: layout.cardSize.height / 2 / max(1, layout.renderedHeight))
             let layout = layout
 
-            return VStack(spacing: LibraryGalleryLayoutPolicy.Layout.reflectionGap) {
+            return VStack(spacing: scroll.reflectionGap) {
                 poster
                 reflection
             }
-            .frame(width: layout.cardSize.width, height: layout.renderedHeight)
+            .frame(width: scroll.posterSize.width, height: scroll.renderedHeight)
             // Continuous motion stays render-only. Park hidden cards outside the viewport
             // so the transformed posters are the only touch targets.
             .visualEffect { content, proxy in
@@ -82,7 +79,7 @@ import SwiftUI
                     .offset(x: pose.offset)
                     .opacity(pose.opacity)
             }
-            .offset(y: layout.posterOffset(in: slotHeight))
+            .offset(y: scroll.posterOffset)
         }
 
         private var poster: some View {
@@ -114,7 +111,12 @@ import SwiftUI
                             }
                     }
                 }
-                .contentShape(.contextMenuPreview, posterShape)
+                // The menu lifts the poster out of its ancestors during highlight and
+                // dismissal. Include the paging correction in both the source and its
+                // bounds. The separate preview is already in screen coordinates.
+                .scaleEffect(scroll.posterScale)
+                .frame(width: scroll.posterSize.width, height: scroll.posterSize.height)
+                .contentShape(.contextMenuPreview, menuShape)
                 .contextMenu {
                     if isCentered { contextMenu }
                 } preview: {
@@ -128,13 +130,14 @@ import SwiftUI
 
         private var reflection: some View {
             Color.clear
-                .frame(height: layout.reflectionHeight)
+                .frame(height: scroll.reflectionHeight)
                 .overlay(alignment: .top) {
                     // The main image has populated the Kingfisher memory cache before
                     // the reflection appears, so both copies share the decoded bitmap.
                     if imageLoaded {
                         posterImage(loaded: .constant(true))
-                            .scaleEffect(x: 1, y: -1)
+                            .scaleEffect(x: scroll.posterScale, y: -scroll.posterScale)
+                            .frame(width: scroll.posterSize.width, height: scroll.posterSize.height)
                     }
                 }
                 .clipped()

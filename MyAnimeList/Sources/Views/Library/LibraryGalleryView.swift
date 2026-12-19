@@ -222,13 +222,16 @@ import SwiftUI
         }
 
         private func galleryViewport(layout: LibraryGalleryLayoutPolicy.Layout, size: CGSize) -> some View {
-            galleryScroll(layout: layout, slotHeight: size.height)
+            let scroll = layout.scrollMetrics(in: size.height)
+            return galleryScroll(layout: layout, scroll: scroll)
                 // Keep the phone's scroll coordinates fixed. Scale the drag distance instead
                 // of moving the selected target while UIKit rotates the window.
                 .id(layout.slotWidth)
-                .frame(width: layout.viewportWidth)
-                .scaleEffect(x: layout.pagingScale, y: 1)
-                .frame(width: size.width)
+                // Scale both axes so a lifted poster and its menu preview share
+                // an aspect ratio throughout the system transition.
+                .frame(width: layout.viewportWidth, height: scroll.slotHeight)
+                .scaleEffect(layout.pagingScale)
+                .frame(width: size.width, height: size.height)
                 // Only the inspector needs horizontal clipping. On phones the window clips
                 // the shelf; a second clip can cut through the center card during rotation.
                 .clipShape(HorizontallyExtendedRect(overhang: phonePagingWidth ?? abs(inspectorShift)))
@@ -247,7 +250,10 @@ import SwiftUI
                 }
         }
 
-        private func galleryScroll(layout: LibraryGalleryLayoutPolicy.Layout, slotHeight: CGFloat) -> some View {
+        private func galleryScroll(
+            layout: LibraryGalleryLayoutPolicy.Layout,
+            scroll: LibraryGalleryLayoutPolicy.ScrollMetrics
+        ) -> some View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(scope.displayItems) { item in
@@ -255,8 +261,8 @@ import SwiftUI
                             item: item,
                             isCentered: currentEntryID == item.id,
                             layout: layout,
+                            scroll: scroll,
                             limitsArtwork: phonePagingWidth != nil,
-                            slotHeight: slotHeight,
                             detailActions: detailActions,
                             onToggleFavorite: toggleFavorite,
                             onCenter: {

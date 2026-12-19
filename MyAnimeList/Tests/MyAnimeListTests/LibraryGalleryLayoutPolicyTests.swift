@@ -57,6 +57,28 @@ struct LibraryGalleryLayoutPolicyTests {
         #expect(halfway.pose(at: 2).opacity == 0.5)
         #expect(halfway.pose(at: 5).opacity == 0.5)
         #expect(halfway.pose(at: 5).offset < LibraryGalleryLayoutPolicy.Layout.hiddenCardOffset)
+
+        // The menu source, turned edges and gaps must end up at the same screen
+        // positions as a shelf without a paging transform, even mid-swipe.
+        for (layout, height) in [(portrait, CGFloat(591)), (halfway, 394), (landscape, 197)] {
+            let scroll = layout.scrollMetrics(in: height)
+            let scale = layout.pagingScale
+            #expect(abs(scroll.posterScale * scale - 1) < 0.001)
+            #expect(abs(scroll.slotHeight * scale - height) < 0.001)
+            #expect(abs(scroll.posterSize.width * scale - layout.cardSize.width) < 0.001)
+            #expect(abs(scroll.posterSize.height * scale - layout.cardSize.height) < 0.001)
+            #expect(abs(scroll.cornerRadius * scale - layout.cornerRadius) < 0.001)
+            #expect(abs(scroll.renderedHeight * scale - layout.renderedHeight) < 0.001)
+            #expect(abs(scroll.posterOffset * scale - layout.posterOffset(in: height)) < 0.001)
+
+            var unscaled = layout
+            unscaled.pagingDistance = layout.slotWidth
+            for distance: CGFloat in [-0.75, 0, 0.25, 1, 1.25] {
+                let slot = distance * layout.slotWidth
+                let center = (slot + layout.pose(at: distance).offset) * scale
+                #expect(abs(center - (slot + unscaled.pose(at: distance).offset)) < 0.001)
+            }
+        }
     }
 
     @Test func immersionFillsHeightWithoutMovingScrollTargets() {

@@ -11,6 +11,22 @@ import SwiftUI
 struct LibraryGalleryLayoutPolicy {
     static let viewportSpace = "gallery-viewport"
 
+    /// Dimensions inside the scaled scroll view.
+    ///
+    /// Draw the poster and badges in screen points, then fit them to these
+    /// bounds before the menu lifts them.
+    struct ScrollMetrics {
+        let slotHeight: CGFloat
+        let posterScale: CGFloat
+        let posterSize: CGSize
+        let cornerRadius: CGFloat
+        let reflectionGap: CGFloat
+        let reflectionHeight: CGFloat
+        let posterOffset: CGFloat
+
+        var renderedHeight: CGFloat { posterSize.height + reflectionGap + reflectionHeight }
+    }
+
     struct Layout: Equatable, Animatable {
         static let reflectionGap: CGFloat = 1
         static let reflectionFraction: CGFloat = 0.22
@@ -19,7 +35,7 @@ struct LibraryGalleryLayoutPolicy {
         var outerOpacity: CGFloat
         let viewportWidth: CGFloat
         let slotWidth: CGFloat
-        /// Screen points per entry. The underlying scroll targets stay put during rotation.
+        /// Swipe distance in screen points per entry, independent of the fixed scroll targets.
         var pagingDistance: CGFloat
         var wideFraction: CGFloat
         let limitsPosterBias: Bool
@@ -39,8 +55,25 @@ struct LibraryGalleryLayoutPolicy {
         var reflectionHeight: CGFloat { cardSize.height * Self.reflectionFraction }
         var showsPosterBadges: Bool { cardSize.width >= Self.minimumBadgeCardWidth }
         var renderedHeight: CGFloat { cardSize.height + Self.reflectionGap + reflectionHeight }
+        var cornerRadius: CGFloat { min(12, cardSize.width * 0.05) }
         var perspective: CGFloat { 0.5 - 0.24 * wideFraction }
         var pagingScale: CGFloat { pagingDistance / slotWidth }
+
+        /// Convert once per shelf layout, including intermediate rotation frames.
+        ///
+        /// The viewport and slot widths are already in scroll coordinates.
+        func scrollMetrics(in height: CGFloat) -> ScrollMetrics {
+            let scale = 1 / pagingScale
+            return ScrollMetrics(
+                slotHeight: height * scale,
+                posterScale: scale,
+                posterSize: CGSize(width: cardSize.width * scale, height: cardSize.height * scale),
+                cornerRadius: cornerRadius * scale,
+                reflectionGap: Self.reflectionGap * scale,
+                reflectionHeight: reflectionHeight * scale,
+                posterOffset: posterOffset(in: height) * scale
+            )
+        }
 
         /// Keep one extra card ready beyond the half-slot fade at each edge.
         var artworkRadius: CGFloat {
@@ -78,6 +111,7 @@ struct LibraryGalleryLayoutPolicy {
         struct Pose {
             let angle: CGFloat
             let scale: CGFloat
+            /// Horizontal displacement in scroll coordinates.
             let offset: CGFloat
             let opacity: Double
         }
@@ -98,7 +132,7 @@ struct LibraryGalleryLayoutPolicy {
                 // A hidden card's layout slot lies under the visible neighbors, and a
                 // render-only transform cannot turn off its hit testing. Park it far
                 // outside the viewport so it never takes a touch.
-                return Pose(angle: 0, scale: 1, offset: side * Self.hiddenCardOffset, opacity: 0)
+                return Pose(angle: 0, scale: 1, offset: side * Self.hiddenCardOffset / pagingScale, opacity: 0)
             }
 
             // At any scroll phase the innermost pair straddles the viewport center.
@@ -118,7 +152,7 @@ struct LibraryGalleryLayoutPolicy {
             return Pose(
                 angle: -side * current.angle,
                 scale: current.scale,
-                offset: side * center - distance * pagingDistance,
+                offset: (side * center - distance * pagingDistance) / pagingScale,
                 opacity: Double(opacity)
             )
         }
