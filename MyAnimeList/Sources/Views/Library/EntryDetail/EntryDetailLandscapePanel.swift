@@ -69,13 +69,16 @@
             .contentMargins(.top, PanelMetrics.grabberHeight, for: .scrollContent)
             .scrollIndicators(.hidden, axes: .vertical)
             .supportedSwipeActionsContainer()
-            .scrollTargetBehavior(PanelSnapBehavior())
             .scrollPosition($position)
-            .onScrollPhaseChange { _, phase, _ in
+            .onScrollPhaseChange { previous, phase, context in
                 if phase == .interacting {
                     offset.isDragging = true
                 } else if phase == .idle {
                     offset.isDragging = false
+                }
+                if previous == .interacting && (phase == .decelerating || phase == .idle) {
+                    // Scroll phase velocity is in points/ms. The spring uses seconds.
+                    settle(geometry: context.geometry, velocity: (context.velocity?.dy ?? 0) * 1_000)
                 }
             }
             // Only half a handle of screen remains for a downward pull. That
@@ -131,20 +134,39 @@
             }
             .background { PanelGlass(offset: offset) }
         }
+
+        private func settle(geometry: ScrollGeometry, velocity: CGFloat) {
+            let stops = offset.geometry
+            let y = geometry.contentOffset.y + geometry.contentInsets.top
+            guard y >= 0 else { return }
+            // Leave ordinary scrolling alone unless its momentum would carry
+            // the content back into the detents.
+            if y >= stops.travel {
+                let rate = UIScrollView.DecelerationRate.normal.rawValue
+                let restingY = y + velocity / 1_000 * rate / (1 - rate)
+                guard restingY < stops.travel else { return }
+            }
+            let target = stops.nearestStop(to: y + velocity * 0.15)
+            let distance = target - y
+            guard distance != 0 else { return }
+            // A spring's initial velocity is in multiples of the remaining distance per second.
+            let spring = Animation.interpolatingSpring(
+                duration: 0.38, bounce: 0.12, initialVelocity: velocity / distance)
+            // During the phase callback UIKit is still choosing its deceleration
+            // target. A synchronous scroll there jumps straight to the destination.
+            Task { @MainActor in
+                withAnimation(spring) { position.scrollTo(y: target) }
+            }
+        }
     }
 
     fileprivate struct PanelGeometry: Equatable {
         let travel: CGFloat
         let top: CGFloat
-    }
 
-    fileprivate struct PanelSnapBehavior: ScrollTargetBehavior {
-        func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-            let travel = context.containerSize.height
-            guard travel > 0, target.rect.minY < travel else { return }
-            // The proposed endpoint already incorporates flick velocity.
-            let step = travel / 2
-            target.rect.origin.y = max(0, (target.rect.minY / step).rounded() * step)
+        func nearestStop(to projected: CGFloat) -> CGFloat {
+            if projected < travel * 0.25 { return 0 }
+            return projected < travel * 0.75 ? travel / 2 : travel
         }
     }
 
