@@ -139,7 +139,7 @@ fileprivate struct EpisodeWithTime: View {
     /// One Text, so the number and time scale together. The en space stands in for layout spacing.
     private func pair(_ label: Text) -> some View {
         ScalableLabel(minimumScale: minimumScale) {
-            (label + Text(verbatim: "\u{2002}") + time).minimumScaleFactor(minimumScale)
+            Text("\(label)\u{2002}\(time)").minimumScaleFactor(minimumScale)
         }
     }
 }

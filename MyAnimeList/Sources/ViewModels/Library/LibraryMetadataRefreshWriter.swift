@@ -43,7 +43,8 @@ struct LibraryMetadataRefreshWriter: Sendable {
     @MainActor
     func applyEntryRefresh(
         entryID: PersistentIdentifier, identity: LibraryEntryIdentity,
-        fetched: (EntryMetadata, AnimeEntryDetailDTO), parent: (EntryMetadata, AnimeEntryDetailDTO)?
+        fetched: (EntryMetadata, AnimeEntryDetailDTO), parent: (EntryMetadata, AnimeEntryDetailDTO)?,
+        save: @MainActor (ModelContext) throws -> Void
     ) throws -> (changed: Bool, parentID: PersistentIdentifier?) {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
@@ -73,10 +74,10 @@ struct LibraryMetadataRefreshWriter: Sendable {
         target.applyRefresh(info: fetched.0, detail: fetched.1, replaceGraphIn: context)
         let changed = context.hasChanges
         if changed {
-            try context.save()
-            mergeIntoEditedEntry(target, info: fetched.0)
+            try saveReplacingDetails(of: target, in: context, save: save)
+            mergeIntoRegisteredEntry(target, info: fetched.0)
             if let series = target.parentSeriesEntry, let parent {
-                mergeIntoEditedEntry(series, info: parent.0)
+                mergeIntoRegisteredEntry(series, info: parent.0)
             }
         }
         return (changed, target.parentSeriesEntry?.id)
@@ -133,7 +134,7 @@ struct LibraryMetadataRefreshWriter: Sendable {
         }
         if detail.overview?.nilIfEmpty != nil { detail.overview = info.overview }
         target.applyRefresh(info: info, detail: detail, replaceGraphIn: context)
-        if context.hasChanges { try save(context) }
+        if context.hasChanges { try saveReplacingDetails(of: target, in: context, save: save) }
 
         // The first detail relationship can still be nil on the main context when
         // save returns. Adopt the saved root before the session reads it for counts.
@@ -145,13 +146,36 @@ struct LibraryMetadataRefreshWriter: Sendable {
         return saved
     }
 
-    /// SwiftData can skip the incoming relationships of a row with unsaved tracking edits.
+    /// Assigning a replacement updates the old root's inverse. Unlink it while
+    /// it still exists, before the isolated save deletes it. No suspension or
+    /// main-context save may occur between unlinking and adopting the new root.
+    @MainActor
+    private func saveReplacingDetails(
+        of target: AnimeEntry, in context: ModelContext, save: @MainActor (ModelContext) throws -> Void
+    ) throws {
+        let main = modelContainer.mainContext
+        var detached: [(AnimeEntry, AnimeEntryDetail)] = []
+        for row in [target, target.parentSeriesEntry].compactMap({ $0 }) {
+            guard let edited: AnimeEntry = main.registeredModel(for: row.id), !edited.isDeleted,
+                let previous = edited.detail, row.detail?.persistentModelID != previous.persistentModelID
+            else { continue }
+            detached.append((edited, previous))
+            edited.detail = nil
+        }
+        do {
+            try save(context)
+        } catch {
+            for (entry, previous) in detached { entry.detail = previous }
+            throw error
+        }
+    }
+
+    /// SwiftData may not have merged the relationships when the refresh notice is sent.
     /// Reuse the saved objects; replacing the detail here would insert it twice.
     @MainActor
-    private func mergeIntoEditedEntry(_ saved: AnimeEntry, info: EntryMetadata) {
+    private func mergeIntoRegisteredEntry(_ saved: AnimeEntry, info: EntryMetadata) {
         let main = modelContainer.mainContext
-        guard main.hasChanges, let edited: AnimeEntry = main.registeredModel(for: saved.id),
-            edited.hasChanges, !edited.isDeleted
+        guard let edited: AnimeEntry = main.registeredModel(for: saved.id), !edited.isDeleted
         else { return }
         mergeSavedEntry(saved, info: info, into: edited)
     }

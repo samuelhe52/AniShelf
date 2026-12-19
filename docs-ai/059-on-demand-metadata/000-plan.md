@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Planned |
+| **Status** | Implemented ([action](001-action.md)) |
 | **Anchor date** | 2026-12-18 |
 | **Related** | [Refresh one entry](../056-entry-refresh/000-plan.md), [Timeline data](../052-recently-airing-timeline/002-entry-driven-data.md), [Broadcast Airtimes](../052-recently-airing-timeline/015-broadcast-airtimes-switch.md), [Detail edits](../049-detail-sheet-dismissal/000-plan.md) |
 

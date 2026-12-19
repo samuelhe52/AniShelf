@@ -177,9 +177,10 @@ final class EntryDetailSession {
         let task = Task { @MainActor in
             guard !Task.isCancelled else { return }
             await model.load(for: entry, language: language)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, canRenderEntry else { return }
             await refreshEpisodeCountsIfEligible(language: language)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, canRenderEntry else { return }
+            guard case .season = entry.type, entry.parentSeriesEntry == nil else { return }
             await restoreMissingParent()
         }
         loadingTasks[id] = task
@@ -291,8 +292,9 @@ final class EntryDetailSession {
         for anchor in editedEpisodeBookmarkAnchors {
             entry.setEpisodeBookmarked(originalBookmarks.contains(anchor), at: anchor)
         }
-        // A tracking edit may already have autosaved and synced, so restoring the old clock
-        // would let that edit win the next merge. Publish the revert as a newer change.
+        // Publish the revert as a newer change even if the draft was never saved.
+        // Sync snapshots read the main context, so an export may already have
+        // uploaded the draft, and restoring the old clock would let it win.
         if entry.trackingUpdatedAt != originalTrackingUpdatedAt {
             entry.markTrackingModified()
         }
