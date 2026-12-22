@@ -15,11 +15,11 @@ For a readiness check or workflow explanation, inspect and report only. For a re
 
 1. Inspect the working tree, branch state, and existing release tags. Start release work from an up-to-date `main` and review all changes since the latest applicable release tag. Confirm the intended version and tag before changing version metadata.
 2. Prepare the release metadata together:
-   - Update the app version in `MyAnimeList.xcodeproj/project.pbxproj`; check both `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, which live in the project-level build configurations so the app and its notification content extension share one version. Do not assume the build number should carry forward or change unrelated test-target versions.
+   - Update `MARKETING_VERSION` in `MyAnimeList.xcodeproj/project.pbxproj`. It is set in the project-level Debug and Release configurations, so the app, its notification content extension and its widgets share one version. Leave `CURRENT_PROJECT_VERSION` at 1, because Xcode Cloud assigns the build number, and leave the test and screen saver targets' own versions alone.
    - Confirm an appropriate entry for the target version in `MyAnimeList/Sources/Models/WhatsNewModels.swift`.
    - Update affected translations in `MyAnimeList/Resources/Localizable.xcstrings` and check the localization catalogs for missing translations. String catalogs are JSON; `jq empty` checks syntax, not translation completeness.
 3. Check whether `README.md`, `README.zh-CN.md`, `docs/anishelf_overview.md`, and `docs/anishelf_overview.en.md` need release-related changes. Update these documents only with explicit user permission.
-4. Use the Makefile for formatting, linting, relevant tests, and a Release build: `make format`, `make lint`, and `make build CONFIGURATION=Release`. Review formatting changes to keep unrelated edits out of the release.
+4. Use the Makefile for linting, relevant tests, and a Release build: `make lint` and `make build CONFIGURATION=Release`.
 5. Run the smallest relevant tests first, using `APP_TEST_ONLY` or `DATAPROVIDER_TEST_FILTER` as documented in `AGENTS.md`. Use `make test-sim` when broad validation is warranted and `make run-sim` for runtime or UI validation. Reuse an already booted simulator; obtain explicit permission before booting one or performing physical-device validation.
 6. Review the resulting diff and run `git diff --check`. Report the checks actually completed and any remaining validation gaps before committing.
 
