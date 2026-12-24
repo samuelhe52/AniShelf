@@ -92,7 +92,7 @@ These facts are settled. Do not re-derive them or propose alternatives.
 
 | Lane | Effect |
 | --- | --- |
-| `status` | Read-only: beta groups, and per platform the build's processing, encryption and external TestFlight state, and the live and editable App Store versions. |
+| `status [version:<version>] [build:<n>]` | Read-only: beta groups, TestFlight processing, encryption and external testing state, plus each platform's live App Store version and the target version's state, release mode and attached build. `build:` selects the TestFlight build only. |
 | `wait_builds [after:<ISO 8601>] [timeout:<min>]` | Polls every minute (default timeout 120) until both platform builds are `VALID` with the same number; fails on `FAILED`/`INVALID`. `after:` ignores builds uploaded before that time. |
 | `beta build:<n> notes:<zh file> [preview:true]` | Sets What to Test on both builds, adds them to the external group, notifies testers and submits Beta App Review. `preview:true` only prints the text. Safe to rerun after one platform fails. |
 | `withdraw keep:<n> [preview:true]` | Per platform, for builds other than `<n>`: cancels App Review that is waiting or in progress, rejects a version pending developer release, and removes builds from Beta App Review. Only when the maintainer directs it. |
@@ -101,6 +101,8 @@ These facts are settled. Do not re-derive them or propose alternatives.
 1. After the merge in step 8, note the time of the push to `release` and run `fastlane wait_builds after:<that time, ISO 8601 UTC>` in the background; let the notification wake you rather than blocking a foreground command past its timeout. If it times out without uploads, ask the maintainer to check the Xcode Cloud run (this skill doesn't read its logs) and stop.
 2. With fresh approval, run `fastlane beta build:<n> notes:<zh file>` with the build number `wait_builds` reported. This notifies every external tester. Beta App Review usually clears within a day; the public link serves the build only after it does.
 3. With fresh approval, run `fastlane submit build:<n> notes:<en file>` with the same build number. This sends both versions to App Review. Precheck warnings that look like false positives are reported, not silenced, unless the maintainer agrees. If submission fails for one-time setup (privacy labels, age rating, screenshots, pricing), report what's missing and stop.
-4. Verify with `fastlane status`: both builds `VALID` with `usesNonExemptEncryption=false`, external state past `READY_FOR_BETA_SUBMISSION`, and each editable App Store version on the build in `WAITING_FOR_REVIEW` (or later) with `release=MANUAL`.
+4. Verify with `fastlane status version:<version> build:<n>`. On both platforms, check for `VALID`, `usesNonExemptEncryption=false` and an external state past `READY_FOR_BETA_SUBMISSION`. Confirm the App Store **target** has the same build number and `release=MANUAL`. `WAITING_FOR_REVIEW` and `IN_REVIEW` mean submitted; `PENDING_DEVELOPER_RELEASE` means approved but not released.
+
+For later status checks, report each platform separately. Use the target version, not the list of editable versions: builds in review or awaiting manual release are not editable. `PROCESSING_FOR_DISTRIBUTION` is not live. Confirm the live version matches the target before reporting it as released.
 
 Report the release version and build number, commit, PR and merge result, published tag, the TestFlight and App Review state of both platforms, and completed validation. Identify any unfinished authorized work precisely. What remains for the maintainer is the manual public release after approval.
