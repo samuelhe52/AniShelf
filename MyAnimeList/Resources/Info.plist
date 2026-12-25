@@ -37,6 +37,8 @@
 		<string>infuse</string>
 		<string>kazumi</string>
 		<string>bilibili</string>
+		<string>open-vidhub</string>
+		<string>youtube</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

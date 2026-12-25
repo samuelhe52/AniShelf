@@ -23,6 +23,18 @@ enum EntryOpenInApp: String, CaseIterable, Identifiable {
     case infuse
     case kazumi
     case bilibili
+    case vidhub
+    case youtube
+
+    /// VidHub and YouTube are available on iOS first. Keep the Mac list unchanged
+    /// until its search hand-off has been validated there as well.
+    static var allCases: [Self] {
+        #if os(iOS)
+            [.infuse, .vidhub, .kazumi, .youtube, .bilibili]
+        #else
+            [.infuse, .kazumi, .bilibili]
+        #endif
+    }
 
     var id: Self { self }
 
@@ -31,19 +43,33 @@ enum EntryOpenInApp: String, CaseIterable, Identifiable {
         case .infuse: "Infuse"
         case .kazumi: "Kazumi"
         case .bilibili: "bilibili"
+        case .vidhub: "VidHub"
+        case .youtube: "YouTube"
         }
     }
 
     var systemImage: String {
         switch self {
         case .infuse: "play.rectangle"
-        case .kazumi, .bilibili: "magnifyingglass"
+        case .kazumi, .bilibili, .vidhub, .youtube: "magnifyingglass"
         }
     }
 
-    /// Whether the app (or web destination on Mac) is available without an entry-specific link.
+    /// Whether the app (or its web search fallback) is available without an entry-specific link.
     @MainActor
     var isInstalled: Bool {
+        #if os(iOS)
+            switch self {
+            case .vidhub:
+                guard let url = EntryOpenInLinks.vidhubLaunchURL else { return false }
+                return EntryOpenInLinks.hasHandler(for: url)
+            case .bilibili, .youtube:
+                // The search link falls back to the website when the app is missing.
+                return true
+            default:
+                break
+            }
+        #endif
         #if os(macOS)
             let urlString = self == .bilibili ? "https://search.bilibili.com" : "\(rawValue)://"
         #else
@@ -111,26 +137,86 @@ enum EntryOpenInChoice {
     }
 }
 
+/// Opens an entry destination, preparing search-only destinations first.
+@MainActor
+enum EntryOpenInLauncher {
+    static func open(
+        _ app: EntryOpenInApp,
+        links: EntryOpenInLinks,
+        entryID: LibraryEntryIdentity,
+        using openURL: OpenURLAction
+    ) {
+        guard let url = links.launchURL(for: app) else { return }
+
+        #if os(iOS)
+            if app == .vidhub, let query = links.searchQuery {
+                UIPasteboard.general.string = query
+                ToastCenter.global.completionState = .completed(
+                    "Copied the title. Paste it in VidHub to search."
+                )
+                Task { @MainActor in
+                    // Let the toast appear before VidHub takes over the screen.
+                    try? await Task.sleep(for: .milliseconds(500))
+                    openURL(url) { accepted in
+                        if accepted {
+                            EntryOpenInChoice.recordSuccessfulOpen(app, entryID: entryID)
+                        }
+                    }
+                }
+                return
+            }
+        #endif
+
+        openURL(url) { accepted in
+            if accepted {
+                EntryOpenInChoice.recordSuccessfulOpen(app, entryID: entryID)
+            }
+        }
+    }
+}
+
 /// Destinations offered by the "Open In" menus on entry details and library context menus.
 struct EntryOpenInLinks: Equatable {
     var infuseURL: URL?
     var kazumiURL: URL?
     var bilibiliURL: URL?
+    var bilibiliAppURL: URL?
+    var youtubeURL: URL?
+    var youtubeAppURL: URL?
+    var searchQuery: String?
     var homepageURL: URL?
 
-    init(infuseURL: URL?, kazumiURL: URL?, bilibiliURL: URL? = nil, homepageURL: URL?) {
+    init(
+        infuseURL: URL?,
+        kazumiURL: URL?,
+        bilibiliURL: URL? = nil,
+        bilibiliAppURL: URL? = nil,
+        homepageURL: URL?,
+        youtubeURL: URL? = nil,
+        youtubeAppURL: URL? = nil,
+        searchQuery: String? = nil
+    ) {
         self.infuseURL = infuseURL
         self.kazumiURL = kazumiURL
         self.bilibiliURL = bilibiliURL
+        self.bilibiliAppURL = bilibiliAppURL
+        self.youtubeURL = youtubeURL
+        self.youtubeAppURL = youtubeAppURL
+        self.searchQuery = searchQuery
         self.homepageURL = homepageURL
     }
 
     init(entry: AnimeEntry, homepageURL: URL?) {
+        let query = Self.searchTitle(for: entry).trimmingCharacters(in: .whitespacesAndNewlines)
         self.init(
             infuseURL: Self.infuseURL(type: entry.type, tmdbID: entry.tmdbID),
-            kazumiURL: Self.kazumiURL(query: Self.searchTitle(for: entry)),
-            bilibiliURL: Self.bilibiliURL(query: Self.searchTitle(for: entry)),
-            homepageURL: homepageURL
+            kazumiURL: Self.kazumiURL(query: query),
+            bilibiliURL: Self.bilibiliURL(query: query),
+            bilibiliAppURL: Self.bilibiliAppURL(query: query),
+            homepageURL: homepageURL,
+            youtubeURL: Self.youtubeURL(query: query),
+            youtubeAppURL: Self.youtubeAppURL(query: query),
+            searchQuery: query.isEmpty ? nil : query
         )
     }
 
@@ -175,16 +261,62 @@ struct EntryOpenInLinks: Equatable {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return nil }
         var components = URLComponents()
-        #if os(macOS)
-            components.scheme = "https"
-            components.host = "search.bilibili.com"
-            components.path = "/all"
-        #else
+        components.scheme = "https"
+        components.host = "search.bilibili.com"
+        components.path = "/all"
+        components.queryItems = [URLQueryItem(name: "keyword", value: query)]
+        components.percentEncodedQuery = components.percentEncodedQuery?
+            .replacingOccurrences(of: "+", with: "%2B")
+        return components.url
+    }
+
+    /// bilibili's app scheme is used when installed; its website search is the fallback.
+    static func bilibiliAppURL(query: String) -> URL? {
+        #if os(iOS)
+            let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !query.isEmpty else { return nil }
+            var components = URLComponents()
             components.scheme = "bilibili"
             components.host = "search"
             components.path = "/"
+            components.queryItems = [URLQueryItem(name: "keyword", value: query)]
+            components.percentEncodedQuery = components.percentEncodedQuery?
+                .replacingOccurrences(of: "+", with: "%2B")
+            return components.url
+        #else
+            return nil
         #endif
-        components.queryItems = [URLQueryItem(name: "keyword", value: query)]
+    }
+
+    /// VidHub has no documented search URL scheme. Copy the title and open the app
+    /// so the title can be pasted into its search field.
+    static var vidhubLaunchURL: URL? {
+        URL(string: "open-vidhub://")
+    }
+
+    static func youtubeURL(query: String) -> URL? {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return nil }
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "www.youtube.com"
+        components.path = "/results"
+        components.queryItems = [URLQueryItem(name: "search_query", value: query)]
+        components.percentEncodedQuery = components.percentEncodedQuery?
+            .replacingOccurrences(of: "+", with: "%2B")
+        return components.url
+    }
+
+    /// YouTube's app scheme needs three slashes, and falls back to the web URL when
+    /// the app isn't installed.
+    static func youtubeAppURL(query: String) -> URL? {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return nil }
+        var components = URLComponents()
+        components.scheme = "youtube"
+        components.host = ""
+        components.path = "/results"
+        components.queryItems = [URLQueryItem(name: "search_query", value: query)]
         components.percentEncodedQuery = components.percentEncodedQuery?
             .replacingOccurrences(of: "+", with: "%2B")
         return components.url
@@ -195,7 +327,28 @@ struct EntryOpenInLinks: Equatable {
         case .infuse: infuseURL
         case .kazumi: kazumiURL
         case .bilibili: bilibiliURL
+        case .vidhub: searchQuery == nil ? nil : Self.vidhubLaunchURL
+        case .youtube: youtubeURL
         }
+    }
+
+    /// The URL to actually open. Use an app's scheme when it is installed; otherwise
+    /// use the web search link so the destination still works without the app.
+    @MainActor
+    func launchURL(for app: EntryOpenInApp) -> URL? {
+        if app == .bilibili, let bilibiliAppURL, EntryOpenInLinks.hasHandler(for: bilibiliAppURL) {
+            return bilibiliAppURL
+        }
+        if app == .youtube, let youtubeAppURL, EntryOpenInLinks.hasHandler(for: youtubeAppURL) {
+            return youtubeAppURL
+        }
+        return url(for: app)
+    }
+
+    @MainActor
+    func isAvailable(_ app: EntryOpenInApp) -> Bool {
+        guard let url = launchURL(for: app) else { return false }
+        return EntryOpenInLinks.hasHandler(for: url)
     }
 
     var hasAppLinks: Bool {
@@ -236,8 +389,8 @@ struct EntryOpenInMenuItems: View {
 
     var body: some View {
         ForEach(EntryOpenInApp.allCases) { app in
-            if let url = links.url(for: app) {
-                AppItem(app: app, url: url, entryID: entryID)
+            if links.url(for: app) != nil {
+                AppItem(app: app, links: links, entryID: entryID)
             }
         }
 
@@ -256,15 +409,13 @@ struct EntryOpenInMenuItems: View {
         @Environment(\.openURL) private var openURL
 
         let app: EntryOpenInApp
-        let url: URL
+        let links: EntryOpenInLinks
         let entryID: LibraryEntryIdentity
 
         var body: some View {
-            let isInstalled = EntryOpenInLinks.hasHandler(for: url)
+            let isInstalled = links.isAvailable(app)
             Button {
-                openURL(url) { accepted in
-                    if accepted { EntryOpenInChoice.recordSuccessfulOpen(app, entryID: entryID) }
-                }
+                EntryOpenInLauncher.open(app, links: links, entryID: entryID, using: openURL)
             } label: {
                 Label {
                     Text(app.name)
@@ -338,7 +489,7 @@ fileprivate struct EntryOpenInAlertModifier: ViewModifier {
     @ViewBuilder
     private func actions(for request: EntryOpenInRequest) -> some View {
         ForEach(EntryOpenInApp.allCases) { app in
-            appButton(app: app, url: request.links.url(for: app))
+            appButton(app: app, links: request.links)
         }
         if let homepageURL = request.links.homepageURL {
             Button {
@@ -353,16 +504,14 @@ fileprivate struct EntryOpenInAlertModifier: ViewModifier {
     }
 
     @ViewBuilder
-    private func appButton(app: EntryOpenInApp, url: URL?) -> some View {
-        if let url {
+    private func appButton(app: EntryOpenInApp, links: EntryOpenInLinks) -> some View {
+        if links.url(for: app) != nil {
             Button {
-                openURL(url) { accepted in
-                    if accepted { EntryOpenInChoice.recordSuccessfulOpen(app, entryID: entryID) }
-                }
+                EntryOpenInLauncher.open(app, links: links, entryID: entryID, using: openURL)
             } label: {
                 Text(app.name)
             }
-            .disabled(!EntryOpenInLinks.hasHandler(for: url))
+            .disabled(!links.isAvailable(app))
             .keyboardShortcut(nil)
         }
     }
@@ -387,10 +536,11 @@ struct EntryOpenInSwipeButton: View {
                 default: destination, entryID: request.entryID
             )
             if case .app(let app) = effectiveDestination,
-                let url = request.links.url(for: app),
-                EntryOpenInLinks.hasHandler(for: url)
+                request.links.isAvailable(app)
             {
-                openURL(url)
+                EntryOpenInLauncher.open(
+                    app, links: request.links, entryID: request.entryID, using: openURL
+                )
             } else {
                 action(request)
             }

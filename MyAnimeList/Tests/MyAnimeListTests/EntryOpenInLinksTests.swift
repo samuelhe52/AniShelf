@@ -28,15 +28,38 @@ struct EntryOpenInLinksTests {
         #expect(url?.absoluteString == "kazumi://search?query=BLOOD%2B%20%26%20Re:Zero")
     }
 
-    @Test func testBilibiliSearchUsesPlatformDestinationAndEncodesQuery() {
-        let url = EntryOpenInLinks.bilibiliURL(query: " 葬送 +&# ")
-        #if os(macOS)
-            let base = "https://search.bilibili.com/all"
-        #else
-            let base = "bilibili://search/"
-        #endif
-        #expect(url?.absoluteString == "\(base)?keyword=%E8%91%AC%E9%80%81%20%2B%26%23")
+    @Test func testBilibiliSearchUsesWebFallbackAndEncodesQuery() {
+        let query = " 葬送 +&# "
+        #expect(
+            EntryOpenInLinks.bilibiliURL(query: query)?.absoluteString
+                == "https://search.bilibili.com/all?keyword=%E8%91%AC%E9%80%81%20%2B%26%23"
+        )
         #expect(EntryOpenInLinks.bilibiliURL(query: " \n ") == nil)
+
+        #if os(iOS)
+            #expect(
+                EntryOpenInLinks.bilibiliAppURL(query: query)?.absoluteString
+                    == "bilibili://search/?keyword=%E8%91%AC%E9%80%81%20%2B%26%23"
+            )
+            #expect(EntryOpenInLinks.bilibiliAppURL(query: " \n ") == nil)
+        #else
+            #expect(EntryOpenInLinks.bilibiliAppURL(query: query) == nil)
+        #endif
+    }
+
+    @Test func testYouTubeSearchEncodesQueryAndVidHubUsesLaunchScheme() {
+        let query = "BLOOD+ & Re:Zero"
+        #expect(
+            EntryOpenInLinks.youtubeURL(query: query)?.absoluteString
+                == "https://www.youtube.com/results?search_query=BLOOD%2B%20%26%20Re:Zero"
+        )
+        #expect(
+            EntryOpenInLinks.youtubeAppURL(query: query)?.absoluteString
+                == "youtube:///results?search_query=BLOOD%2B%20%26%20Re:Zero"
+        )
+        #expect(EntryOpenInLinks.youtubeURL(query: " \n ") == nil)
+        #expect(EntryOpenInLinks.youtubeAppURL(query: " \n ") == nil)
+        #expect(EntryOpenInLinks.vidhubLaunchURL?.absoluteString == "open-vidhub://")
     }
 
     @Test func testKazumiSearchUsesEncodedChineseSeriesTitle() {
@@ -61,16 +84,36 @@ struct EntryOpenInLinksTests {
                 == "kazumi://search?query=%E8%91%AC%E9%80%81%E7%9A%84%E8%8A%99%E8%8E%89%E8%8E%B2"
         )
         #expect(links.url(for: .bilibili) == EntryOpenInLinks.bilibiliURL(query: "葬送的芙莉莲"))
+        #expect(links.bilibiliAppURL == EntryOpenInLinks.bilibiliAppURL(query: "葬送的芙莉莲"))
+        #expect(links.searchQuery == "葬送的芙莉莲")
+        #expect(links.url(for: .vidhub) == EntryOpenInLinks.vidhubLaunchURL)
+        #expect(links.url(for: .youtube) == links.youtubeURL)
+        #expect(links.youtubeAppURL == EntryOpenInLinks.youtubeAppURL(query: "葬送的芙莉莲"))
     }
 
     @Test func testSwipeDestinationRawValuesStayStableAndDeviceLocal() {
-        #expect(EntryOpenInSwipeDestination.allCases.map(\.rawValue) == ["ask", "infuse", "kazumi", "bilibili"])
+        #if os(iOS)
+            let expectedRawValues = ["ask", "infuse", "vidhub", "kazumi", "youtube", "bilibili"]
+        #else
+            let expectedRawValues = ["ask", "infuse", "kazumi", "bilibili"]
+        #endif
+        #expect(EntryOpenInSwipeDestination.allCases.map(\.rawValue) == expectedRawValues)
         #expect(EntryOpenInSwipeDestination(rawValue: "kazumi") == .app(.kazumi))
         #expect(EntryOpenInSwipeDestination(rawValue: "bilibili") == .app(.bilibili))
+        #expect(EntryOpenInSwipeDestination(rawValue: "vidhub") == .app(.vidhub))
+        #expect(EntryOpenInSwipeDestination(rawValue: "youtube") == .app(.youtube))
         #expect(EntryOpenInSwipeDestination(rawValue: "removedFutureApp") == nil)
 
         #expect(!String.allPreferenceKeys.contains(.libraryOpenInSwipeDestination))
         #expect(!String.cloudSyncedPreferenceKeys.contains(.libraryOpenInSwipeDestination))
+
+        #if os(iOS)
+            #expect(EntryOpenInApp.allCases.contains(.vidhub))
+            #expect(EntryOpenInApp.allCases.contains(.youtube))
+        #else
+            #expect(!EntryOpenInApp.allCases.contains(.vidhub))
+            #expect(!EntryOpenInApp.allCases.contains(.youtube))
+        #endif
     }
 
     @Test func testRememberedChoicesAreIndependentPerEntry() {
