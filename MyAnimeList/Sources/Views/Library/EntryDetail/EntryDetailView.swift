@@ -606,8 +606,10 @@ struct EntryDetailView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
                 .padding(.bottom, 40)
-                .frame(maxWidth: Self.maximumContentWidth)
-                .frame(maxWidth: .infinity)
+                // Keep the cards anchored below the hero as lazy seasons change height.
+                // Centered frames can leave the cards offscreen after scrolling back to the top.
+                .frame(maxWidth: Self.maximumContentWidth, alignment: .top)
+                .frame(maxWidth: .infinity, alignment: .top)
             }
         }
     #endif

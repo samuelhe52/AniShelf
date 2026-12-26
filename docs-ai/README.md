@@ -75,6 +75,7 @@ historical runtime scenario was rerun. Entry 010 remains an unimplemented propos
 | 060 | 2026-12-18 | [iPhone landscape entry detail](060-landscape-entry-detail/000-plan.md) | Implemented | [Action](060-landscape-entry-detail/001-action.md) |
 | 061 | 2026-12-18 | [Expanding the iPad inspector to full screen](061-ipad-expanded-detail/000-plan.md) | Implemented | [Action](061-ipad-expanded-detail/001-action.md) |
 | 062 | 2026-12-20 | [Entry detail on iPhone Duo](062-duo-entry-detail/000-plan.md) | Implemented | [Action](062-duo-entry-detail/001-action.md) |
+| 063 | 2026-12-26 | [Portrait detail scrolling](063-entry-detail-scroll/000-plan.md) | Implemented | [Action](063-entry-detail-scroll/001-action.md) |
 
 ## Find a contract or source
 
