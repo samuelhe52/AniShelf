@@ -18,6 +18,8 @@
   <img width="32%" src="../.marketing/screenshots/ios/06-library-stats-overview.jpeg" alt="Library stats overview" />
   <br />
   <img width="32%" src="../.marketing/screenshots/ios/07-timeline.jpeg" alt="Timeline of airing episodes" />
+  <br />
+  <img width="65%" src="../.marketing/screenshots/ios/08-landscape-detail.jpeg" alt="Anime detail in landscape" />
 </p>
 
 ### Dark
@@ -32,6 +34,8 @@
   <img width="32%" src="../.marketing/screenshots/ios/dark/06-library-stats-overview.jpeg" alt="Library stats overview" />
   <br />
   <img width="32%" src="../.marketing/screenshots/ios/dark/07-timeline.jpeg" alt="Timeline of airing episodes" />
+  <br />
+  <img width="65%" src="../.marketing/screenshots/ios/dark/08-landscape-detail.jpeg" alt="Anime detail in landscape" />
 </p>
 
 ## iPhone Duo
@@ -91,6 +95,8 @@
   <br />
   <img width="49%" src="../.marketing/screenshots/ipad/05-timeline-inspector.jpeg" alt="Timeline with an episode card in the inspector" />
   <img width="49%" src="../.marketing/screenshots/ipad/06-coverflow-gallery.jpeg" alt="CoverFlow gallery in landscape" />
+  <br />
+  <img width="49%" src="../.marketing/screenshots/ipad/07-expanded-detail.jpeg" alt="Expanded entry detail" />
 </p>
 
 ### Dark
@@ -104,6 +110,8 @@
   <br />
   <img width="49%" src="../.marketing/screenshots/ipad/dark/05-timeline-inspector.jpeg" alt="Timeline with an episode card in the inspector" />
   <img width="49%" src="../.marketing/screenshots/ipad/dark/06-coverflow-gallery.jpeg" alt="CoverFlow gallery in landscape" />
+  <br />
+  <img width="49%" src="../.marketing/screenshots/ipad/dark/07-expanded-detail.jpeg" alt="Expanded entry detail" />
 </p>
 
 ## Mac

@@ -263,7 +263,7 @@ lint: ## Check Swift formatting
 	swift format lint -r -p .
 
 .PHONY: hooks
-hooks: ## Enable the pre-commit checks (string catalog, Swift file headers); run once per clone
+hooks: ## Enable pre-commit checks and the main history pre-push guard; run once per clone
 	git config core.hooksPath scripts/hooks
 
 # Help

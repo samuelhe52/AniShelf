@@ -1,0 +1,35 @@
+#!/bin/sh
+# A release PR merge can sneak in via a hotfix or an old feature branch.
+# Compare ancestry even when the proposed merge has an empty diff.
+set -eu
+while read -r local_ref new destination old; do
+    [ "$destination" = refs/heads/main ] || continue
+    case "$new" in *[!0]*) ;; *) continue ;; esac
+
+    # Only inspect merges newly reachable from the proposed main.
+    case "$old" in
+        *[!0]*) range="$old..$new" ;;
+        *) range="$new" ;;
+    esac
+    incoming=$(git rev-list --merges "$range") || {
+        echo 'Cannot check main history. Fetch the destination branch and retry.' >&2
+        exit 1
+    }
+    [ -n "$incoming" ] || continue
+
+    # Only the first-parent line belongs to release. A tagged fix merged
+    # into both branches is intentionally shared.
+    release=$(git rev-list --first-parent --merges refs/remotes/origin/release) || {
+        echo 'Fetch origin/release before pushing merges to main.' >&2
+        exit 1
+    }
+    for commit in $incoming; do
+        case " $release " in
+            *"$commit"*)
+                echo "Blocked push to main that imports release merge $commit." >&2
+                echo 'Merge the original fix branch into main. Resolve release PR conflicts on a separate branch targeting release.' >&2
+                exit 1
+                ;;
+        esac
+    done
+done

@@ -126,3 +126,4 @@ verified.
   text above — see
   [002-swipe-default-destination.md](002-swipe-default-destination.md)
 - Updated 2026-11-08: Optionally remember successful app choices per entry for swipe actions — see [003-remember-last-choice.md](003-remember-last-choice.md).
+- Updated 2026-12-26: Handle off-main URL completions on macOS — see [004-open-url-completion.md](004-open-url-completion.md).

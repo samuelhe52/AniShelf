@@ -1399,6 +1399,22 @@
         }
       }
     },
+    "Add widgets to your Mac desktop to see upcoming episodes, watch progress, and picks from your library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのデスクトップにウィジェットを追加して、放送予定のエピソード、視聴状況、ライブラリのおすすめを確認できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在Mac桌面添加小组件，查看即将播出的剧集、观看进度和收藏推荐。"
+          }
+        }
+      }
+    },
     "Added TV anime / movie filtering." : {
       "localizations" : {
         "ja" : {
@@ -7322,6 +7338,22 @@
         }
       }
     },
+    "Fixed a crash when choosing an app from Open In on Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macで「アプリで開く」からアプリを選択するとクラッシュする問題を修正しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修复了在Mac上从“打开方式”中选择应用时闪退的问题。"
+          }
+        }
+      }
+    },
     "Fixed a crash when tapping the search field on macOS 27." : {
       "localizations" : {
         "ja" : {
@@ -8287,6 +8319,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改进了启动时的TMDb API密钥处理，避免出现不必要的设置提示。"
+          }
+        }
+      }
+    },
+    "Improved Timeline stability when the date changes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日付が変わるときのタイムラインの安定性を改善しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提升了时间轴在日期变更时的稳定性。"
           }
         }
       }
@@ -16408,6 +16456,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此版本适配iOS 27，并增强了AniShelf在iPhone和iPad上的分享体验。"
+          }
+        }
+      }
+    },
+    "This update brings widgets to your Mac and fixes a crash in Open In." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macでウィジェットが使えるようになり、「アプリで開く」で発生するクラッシュを修正しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本次更新为Mac带来了小组件，并修复了使用“打开方式”时闪退的问题。"
           }
         }
       }

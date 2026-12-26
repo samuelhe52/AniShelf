@@ -49,6 +49,11 @@ def find_build(version, build, platform)
   Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, build_number: build, platform: platform).first
 end
 
+# Editable versions exclude builds in review and approved builds awaiting manual release.
+def store_version(version, platform)
+  app.get_app_store_versions(filter: { platform: platform, versionString: version }, includes: "build").first
+end
+
 # The processed iOS and macOS builds with the number `wait_builds` reported. Lanes that publish
 # take it explicitly: the newest upload could change between lanes if Xcode Cloud runs again.
 def release_builds(version, build)
@@ -73,11 +78,11 @@ platform :ios do
     Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(filepath: API_KEY_PATH)
   end
 
-  desc "Print the project version and the App Store Connect state of both platforms (read-only)"
-  desc "Options: version (default: the project's), build (default: the newest uploaded)"
+  desc "Show TestFlight status, the live App Store version and the target version's state, release mode and attached build on both platforms (read-only)"
+  desc "Options: version (default: the project's), build (TestFlight only; default: the newest uploaded)"
   lane :status do |options|
     version = (options[:version] || project_version).to_s
-    UI.message("Project: #{version}")
+    UI.message("Target version: #{version}")
     app.get_beta_groups.each do |g|
       UI.message("Beta group #{g.name}: internal=#{g.is_internal_group}, all builds=#{g.has_access_to_all_builds.inspect}, public link=#{g.public_link_enabled.inspect}")
     end
@@ -89,10 +94,11 @@ platform :ios do
       else
         UI.message("#{platform} build #{version}: not on App Store Connect yet")
       end
-      live = app.get_live_app_store_version(platform: platform)
-      edit = app.get_edit_app_store_version(platform: platform)
-      UI.message("#{platform} App Store: live #{live&.version_string || 'none'}, editable " \
-                 "#{edit ? "#{edit.version_string} #{edit.app_store_state}, release=#{edit.release_type}, build=#{edit.build&.version.inspect}" : 'none'}")
+      # Fastlane's live lookup also includes versions still processing for distribution.
+      live = app.get_app_store_versions(filter: { platform: platform, appVersionState: "READY_FOR_DISTRIBUTION" }, includes: nil).first
+      target = store_version(version, platform)
+      state = target ? "#{target.app_version_state}, release=#{target.release_type}, build=#{target.build&.version || 'none'}" : "not found"
+      UI.message("#{platform} App Store: live #{live&.version_string || 'none'}, target #{version} #{state}")
     end
   end
 
@@ -159,7 +165,7 @@ platform :ios do
     UI.user_error!("Pass keep:<number>, the replacement build") if keep.empty?
     preview = options[:preview].to_s == "true"
     PLATFORMS.each_key do |platform|
-      v = app.get_app_store_versions(filter: { platform: platform, versionString: version }, includes: "build").first
+      v = store_version(version, platform)
       if v && v.build&.version != keep
         case v.app_store_state
         when "WAITING_FOR_REVIEW", "IN_REVIEW"

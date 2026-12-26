@@ -89,6 +89,7 @@ enum EntryOpenInSwipeDestination: Hashable, CaseIterable, RawRepresentable {
     }
 }
 
+@MainActor
 enum EntryOpenInChoice {
     static func swipeDestination(
         default destination: EntryOpenInSwipeDestination, entryID: LibraryEntryIdentity,
@@ -99,6 +100,16 @@ enum EntryOpenInChoice {
             let app = EntryOpenInApp(rawValue: rawValue)
         else { return destination }
         return .app(app)
+    }
+
+    // LaunchServices can deliver SwiftUI's completion off the main actor on macOS.
+    static func completion(for app: EntryOpenInApp, entryID: LibraryEntryIdentity) -> @Sendable (Bool) -> Void {
+        { accepted in
+            guard accepted else { return }
+            Task { @MainActor in
+                recordSuccessfulOpen(app, entryID: entryID)
+            }
+        }
     }
 
     static func recordSuccessfulOpen(
@@ -262,9 +273,7 @@ struct EntryOpenInMenuItems: View {
         var body: some View {
             let isInstalled = EntryOpenInLinks.hasHandler(for: url)
             Button {
-                openURL(url) { accepted in
-                    if accepted { EntryOpenInChoice.recordSuccessfulOpen(app, entryID: entryID) }
-                }
+                openURL(url, completion: EntryOpenInChoice.completion(for: app, entryID: entryID))
             } label: {
                 Label {
                     Text(app.name)
@@ -356,9 +365,7 @@ fileprivate struct EntryOpenInAlertModifier: ViewModifier {
     private func appButton(app: EntryOpenInApp, url: URL?) -> some View {
         if let url {
             Button {
-                openURL(url) { accepted in
-                    if accepted { EntryOpenInChoice.recordSuccessfulOpen(app, entryID: entryID) }
-                }
+                openURL(url, completion: EntryOpenInChoice.completion(for: app, entryID: entryID))
             } label: {
                 Text(app.name)
             }
