@@ -486,6 +486,25 @@ enum WhatsNewRegistry {
                 )
             ]
         ),
+        "1.109.1": .init(
+            version: "1.109.1",
+            summary: "This update brings widgets to your Mac and fixes a crash in Open In.",
+            highlights: [
+                "Fixed a crash when choosing an app from Open In on Mac.",
+                "Improved Timeline stability when the date changes.",
+                "Add widgets to your Mac desktop to see upcoming episodes, watch progress, and picks from your library.",
+                "Refresh metadata for a single entry from its details page.",
+                "See season and episode numbers together in Timeline, Up Next, and airing reminders."
+            ],
+            secondaryActions: [
+                .init(
+                    id: "project-github",
+                    title: "AniShelf on GitHub",
+                    systemImage: "arrow.up.right.square",
+                    kind: .openURL(projectURL)
+                )
+            ]
+        ),
         "1.109.0": .init(
             version: "1.109.0",
             summary: "Bring your library to your Home Screen and explore it in new ways.",
