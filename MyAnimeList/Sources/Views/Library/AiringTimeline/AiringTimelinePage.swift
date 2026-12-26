@@ -5,6 +5,7 @@
 //  Created by OpenAI Codex on behalf of Samuel He on 2026/12/5.
 //
 
+import Combine
 import DataProvider
 import SwiftUI
 
@@ -113,7 +114,10 @@ struct AiringTimelinePage: View {
                 Task { await timeline.open(query: self.query, fetcher: library.infoFetcher) }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in updateWindow() }
+        // Unlike time zone changes, calendar day changes can arrive off the main actor.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
+            _ in updateWindow()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in updateWindow() }
         #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
