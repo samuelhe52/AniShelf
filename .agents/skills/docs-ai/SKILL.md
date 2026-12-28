@@ -1,13 +1,18 @@
 ---
-name: write-ai-doc
-description: Create and maintain curated docs-ai/ records for substantial features and non-trivial, decision-shaping fixes (numbered entries with 000-plan.md before implementation and 001-action.md after). Do not use for reviews, audits, routine investigations, working notes, or status reports unless the maintainer explicitly asks for a docs-ai/ record. Use this workflow only in projects that have already adopted docs-ai/, never create docs-ai/ unprompted.
+name: docs-ai
+description: Read and maintain a project's docs-ai/ decision records. Use before changing non-trivial existing behavior, when investigating why code works the way it does, when a comment cites `docs-ai NNN`, and when planning or finishing a substantial feature or decision-shaping fix. Use only in projects that have already adopted docs-ai/, never create docs-ai/ unprompted.
 ---
 
-# Write AI Doc
+# docs-ai
 
 `docs-ai/` is the project's curated product and design history. Future humans and agents use it to understand why the project is built this way. Read `docs-ai/README.md` for the index and `docs-ai/workflow.md` for project-specific rules. The project workflow takes precedence.
 
 Adapted from [onevcat/Prowl](https://github.com/onevcat/Prowl/blob/main/.claude/skills/write-ai-doc/SKILL.md).
+
+## Reading
+
+- Before changing behavior that a `docs-ai NNN` comment explains, read that record.
+- When delegating, name the records that apply.
 
 ## When to write one
 
@@ -33,16 +38,17 @@ Write for the next agent changing this behavior. What would it have to rediscove
 
 **Several independent decisions**
 
-| Choice | Reason |
-| --- | --- |
-| Show the time before the title in the inline widget. | The system truncates the end of the line, so a long title could hide the time. |
-| Show a calendar date for episodes airing seven or more days from now. | A weekday alone made an episode eight days away look due tomorrow. |
+| Choice                                                                | Reason                                                                         |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Show the time before the title in the inline widget.                  | The system truncates the end of the line, so a long title could hide the time. |
+| Show a calendar date for episodes airing seven or more days from now. | A weekday alone made an episode eight days away look due tomorrow.             |
 
 ## Workflow
 
 - **New entry.** Increment the highest three-digit directory number. Create `docs-ai/NNN-<kebab-slug>/000-plan.md` before coding. After implementation, write `001-action.md` and set the plan status to `Implemented ([action](001-action.md))`. For work in slices, write an amendment per slice and one action log when the last slice lands or the entry is superseded.
 - **Amend an existing entry.** For a related fix or extension, add the next numbered file starting at `002-<topic>.md`. Append a dated link under Amendments in the plan. The plan is the sole complete index. Link individual amendments elsewhere when they save rediscovery.
 - **Update earlier records.** Correct outdated descriptions in place and mention the correction in the amendment. Preserve the original rationale beside a reversal and mark it `Superseded by [00N](00N-topic.md)`. Mark closed issues `Resolved in [00N](00N-topic.md)`.
+- **Point to it from the code.** Where a later edit could unknowingly undo the decision, explain the constraint in a comment that stands on its own, and append `(docs-ai NNN)`, or `(docs-ai NNN.00M)` for an amendment. Don't annotate every file you touched. When a decision is superseded, update the comments that cite it.
 - **Redesign.** When work replaces the overall approach, create a new entry. Cross-link the plans and mark the old one `Superseded by [NNN-new-slug](../NNN-new-slug/000-plan.md)`.
 
 Include docs with the change when a commit is authorized.
@@ -56,11 +62,11 @@ Omit empty sections and example rows. In action logs and amendments, include mat
 ```markdown
 # NNN — <Title>: Plan
 
-| | |
-| --- | --- |
-| **Status** | Planned |
-| **Anchor date** | YYYY-MM-DD |
-| **Related** | [NNN-other](../NNN-other/000-plan.md) |
+|                 |                                       |
+| --------------- | ------------------------------------- |
+| **Status**      | Planned                               |
+| **Anchor date** | YYYY-MM-DD                            |
+| **Related**     | [NNN-other](../NNN-other/000-plan.md) |
 
 ## Background
 
@@ -97,8 +103,8 @@ Compare the result with the plan. Record material deviations and their causes. S
 
 ## Timeline
 
-| Date | Change | Ref |
-| --- | --- | --- |
+| Date       | Change      | Ref                         |
+| ---------- | ----------- | --------------------------- |
 | YYYY-MM-DD | <milestone> | <PR or commit if available> |
 
 ## Outcome & current state (as of YYYY-MM-DD)

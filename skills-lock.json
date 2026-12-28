@@ -1,9 +1,9 @@
 {
   "skills": {
-    "write-ai-doc": {
-      "commit": "2ff81313b28a8b0ecd1c7aa7d95db77175ccba86",
-      "computedHash": "7d40d42120d26c039ecace950fc3acdd666ac8cde163e15570baf2533162c687",
-      "skillPath": "skills/write-ai-doc/SKILL.md",
+    "docs-ai": {
+      "commit": "829b1e89efe267b7c52af3df56abd4f7237f0bb2",
+      "computedHash": "69ab1c8473c19d4a72131caf16246dbd280d422f647033f9ee1cfabe1aaccf5a",
+      "skillPath": "skills/docs-ai/SKILL.md",
       "source": "samuelhe52/skills",
       "sourceType": "github"
     }

@@ -1,6 +1,6 @@
 # AniShelf docs-ai rules
 
-These add AniShelf specifics to the `write-ai-doc` skill.
+These add AniShelf specifics to the `docs-ai` skill.
 
 - A SwiftData schema version or a new CloudKit field qualifies for an entry, even when the code change is small.
 - Don't cite untracked or ignored paths such as `.build/`; write the observed result into the record instead.
