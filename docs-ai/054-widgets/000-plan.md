@@ -211,3 +211,4 @@ appearances, the tap routes, and the empty states. Mac and iPad are not run.
 - Updated 2026-12-13: separate Mac Debug and installed widget registrations — see [018-mac-debug-registration.md](018-mac-debug-registration.md)
 - Updated 2026-12-13: keep artwork in full color per widget — see [019-full-color.md](019-full-color.md)
 - Updated 2026-12-18: widget episode labels follow [052.016](../052-recently-airing-timeline/016-episode-labels.md) instead of the bare "Episode 10"
+- Updated 2026-12-28: repair missing Mac widget registrations after app replacement — see [020-local-release-registration.md](020-local-release-registration.md)

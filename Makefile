@@ -10,6 +10,7 @@ DEVICE_CONFIGURATION ?= Release
 RELEASE_TESTING_DIR ?= $(CURDIR)/.build/release-testing
 RELEASE_TESTING_EXPORT_OPTIONS ?= scripts/ReleaseTestingExportOptions.plist
 RELEASE_TESTING_MAC_EXPORT_OPTIONS ?= scripts/ReleaseTestingMacExportOptions.plist
+INSTALLED_MAC_APP ?= /Applications/AniShelf.app
 BUNDLE_ID ?= com.samuelhe.MyAnimeList
 APP_TEST_ONLY ?= MyAnimeListTests
 APP_TEST_SIM_TIMEOUT ?= 120
@@ -173,7 +174,12 @@ release-testing-mac: ## Build a local macOS app with the production APS and iClo
 	[ "$$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.icloud-container-environment' "$(RELEASE_TESTING_DIR)/mac/entitlements.plist")" = Production ] && \
 	[ "$$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$(RELEASE_TESTING_DIR)/mac/entitlements.plist")" = true ] && \
 	ditto "$$app" "$(RELEASE_TESTING_DIR)/mac/app/$$(basename "$$app")" && \
-	echo "Local macOS app: $(RELEASE_TESTING_DIR)/mac/app/$$(basename "$$app")"
+	echo "Local macOS app: $(RELEASE_TESTING_DIR)/mac/app/$$(basename "$$app")" && \
+	echo "If widgets go blank after replacing AniShelf, run make repair-mac-widgets."
+
+.PHONY: repair-mac-widgets
+repair-mac-widgets: ## Restore a missing local AniShelf widget registration without changing widget settings
+	@/usr/bin/python3 scripts/repair_mac_widgets.py "$(INSTALLED_MAC_APP)"
 
 .PHONY: build
 build: ## Build the app for a generic iOS device
