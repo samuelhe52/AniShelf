@@ -20,9 +20,11 @@ SKIP_APP_TESTS ?= MyAnimeListTests/InfoFetcherLiveFetchTests
 # Device and simulator lookups are memoized: each runs once, and only when a target reads its ID.
 # Prefer a USB-connected device, then one available over the network.
 CONNECTED_IOS_DEVICE_PROBE = xcrun xcdevice list | /usr/bin/python3 -c 'import json, sys; priority = {"usb": 0, "network": 1}; devices = [device for device in json.load(sys.stdin) if device.get("platform") == "com.apple.platform.iphoneos" and device.get("available") and not device.get("simulator")]; devices.sort(key=lambda device: (priority.get(device.get("interface"), 2), device.get("identifier", ""))); print(devices[0]["identifier"] if devices else "")'
-BOOTED_SIMULATOR_PROBE = xcrun simctl list devices booted -j | /usr/bin/python3 -c 'import json, sys; devices = json.load(sys.stdin).get("devices", {}); print(next((device["udid"] for runtime_name, runtime_devices in devices.items() if "iOS" in runtime_name for device in runtime_devices if device.get("isAvailable") and device.get("state") == "Booted"), ""))'
+# Name or UDID of the booted simulator to use; required when several are booted.
+SIM ?=
+BOOTED_SIMULATOR_PROBE = /usr/bin/python3 scripts/simulator.py '$(SIM)'
 CONNECTED_IOS_DEVICE_ID = $(or $(__connected_ios_device_id),$(eval __connected_ios_device_id := $(shell $(CONNECTED_IOS_DEVICE_PROBE)))$(__connected_ios_device_id))
-BOOTED_SIMULATOR_ID = $(or $(__booted_simulator_id),$(eval __booted_simulator_id := $(shell $(BOOTED_SIMULATOR_PROBE)))$(__booted_simulator_id))
+BOOTED_SIMULATOR_ID = $(or $(__booted_simulator_id),$(eval __booted_simulator_id := $(shell $(BOOTED_SIMULATOR_PROBE)))$(__booted_simulator_id),$(error No simulator selected))
 DEVICE_APP_PATH = $(shell xcodebuild -quiet -project $(PROJECT) -scheme $(DEVICE_SCHEME) -configuration $(DEVICE_CONFIGURATION) -destination "id=$(CONNECTED_IOS_DEVICE_ID)" -showBuildSettings -json | /usr/bin/python3 -c 'import json, sys; data = json.load(sys.stdin); item = next(entry for entry in data if entry.get("target") == "$(APP_NAME)"); settings = item["buildSettings"]; print(settings["TARGET_BUILD_DIR"] + "/" + settings["FULL_PRODUCT_NAME"])')
 SIMULATOR_APP_PATH = $(shell if [ -n "$(BOOTED_SIMULATOR_ID)" ]; then xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) -destination "id=$(BOOTED_SIMULATOR_ID)" -showBuildSettings -json | /usr/bin/python3 -c 'import json, sys; data = json.load(sys.stdin); item = next(entry for entry in data if entry.get("target") == "$(APP_NAME)"); settings = item["buildSettings"]; print(settings["TARGET_BUILD_DIR"] + "/" + settings["FULL_PRODUCT_NAME"])'; fi)
 MAC_DESTINATION ?= platform=macOS
@@ -58,7 +60,6 @@ test-dataprovider: ## Run DataProvider package tests (DATAPROVIDER_TEST_FILTER n
 
 .PHONY: test-app-sim
 test-app-sim: ## Run app tests on the booted simulator
-	@[ -n "$(BOOTED_SIMULATOR_ID)" ] || { echo "No booted simulator found."; exit 1; }
 	@echo "Using simulator $(BOOTED_SIMULATOR_ID)"
 	@echo "Running MyAnimeList tests..."
 	@set -o pipefail; NSUnbufferedIO=YES xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) -destination "id=$(BOOTED_SIMULATOR_ID)" test $(APP_ONLY_TESTING_ARGS) $(SKIP_ONLY_TESTING_ARGS) -test-timeouts-enabled YES -default-test-execution-time-allowance $(APP_TEST_SIM_TIMEOUT) -maximum-test-execution-time-allowance $(APP_TEST_SIM_TIMEOUT) -collect-test-diagnostics never 2>&1 | $(APP_TEST_SIM_OUTPUT) && echo "** TEST SUCCEEDED **"
@@ -80,7 +81,6 @@ test-app-live-fetch: ## Run InfoFetcher live-fetch tests on a connected iPhone
 
 .PHONY: test-app-sim-live-fetch
 test-app-sim-live-fetch: ## Run InfoFetcher live-fetch tests on the booted simulator
-	@[ -n "$(BOOTED_SIMULATOR_ID)" ] || { echo "No booted simulator found."; exit 1; }
 	@echo "Using simulator $(BOOTED_SIMULATOR_ID)"
 	@echo "Running InfoFetcher live-fetch tests..."
 	@set -o pipefail; NSUnbufferedIO=YES xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) -destination "id=$(BOOTED_SIMULATOR_ID)" test -only-testing:MyAnimeListTests/InfoFetcherLiveFetchTests -collect-test-diagnostics never 2>&1 | xcbeautify --disable-logging && echo "** TEST SUCCEEDED **"
@@ -124,7 +124,6 @@ BENCH_XCODEBUILD_ARGS = -project $(PROJECT) -scheme $(BENCH_SCHEME) -configurati
 
 .PHONY: bench-sim
 bench-sim: ## Run the library benchmark suite on the booted simulator
-	@[ -n "$(BOOTED_SIMULATOR_ID)" ] || { echo "No booted simulator found."; exit 1; }
 	@echo "Using simulator $(BOOTED_SIMULATOR_ID) ($(BENCH_MODE) mode, $(BENCH_ITERATIONS) iterations)"
 	@set -o pipefail; \
 	run_dir="$(BENCH_DIR)/runs/$$(date +%Y%m%d-%H%M%S)$(BENCH_SUFFIX)"; \
@@ -217,14 +216,12 @@ run-device: ## Build, install, and launch on a connected iPhone
 
 .PHONY: run-sim
 run-sim: ## Build, install, and launch on the booted simulator
-	@[ -n "$(BOOTED_SIMULATOR_ID)" ] || { echo "No booted simulator found."; exit 1; }
 	@echo "Using simulator $(BOOTED_SIMULATOR_ID)"
 	@set -o pipefail; NSUnbufferedIO=YES xcodebuild -quiet -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIGURATION) -destination "id=$(BOOTED_SIMULATOR_ID)" -allowProvisioningUpdates build 2>&1 | xcbeautify --disable-logging
 	@$(MAKE) --no-print-directory launch-sim
 
 .PHONY: launch-sim
 launch-sim: ## Install and launch the last built app on the booted simulator, without building
-	@[ -n "$(BOOTED_SIMULATOR_ID)" ] || { echo "No booted simulator found."; exit 1; }
 	@app_path="$(SIMULATOR_APP_PATH)"; \
 	[ -d "$$app_path" ] || { echo "No built simulator app at $$app_path. Run make run-sim first."; exit 1; }; \
 	newer=$$(find MyAnimeList/Sources DataProvider/Sources -name '*.swift' -newer "$$app_path" | head -3); \
