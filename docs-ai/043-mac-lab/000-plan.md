@@ -60,3 +60,4 @@ reads it.
 ## Amendments
 
 - Updated 2026-11-21: Replaced the per-launch TMDb key with a Lab-only Keychain item — see [002-lab-tmdb-keychain.md](002-lab-tmdb-keychain.md).
+- Updated 2026-12-29: Run Lab in a Mac VM — see [003-mac-vm.md](003-mac-vm.md).

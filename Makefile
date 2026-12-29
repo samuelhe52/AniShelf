@@ -202,6 +202,13 @@ build-mac-lab: ## Build AniShelf Lab, the Mac app that runs on a throwaway copy 
 run-mac-lab: build-mac-lab ## Build and open Lab on a fresh copy of the live library and preferences (LAB_LANG=ja overrides the UI language)
 	@/usr/bin/python3 scripts/lab.py run "$(LAB_APP)" "$(LAB_LANG)"
 
+# Lab is the only Mac build that runs in a VM: the others need a registered device.
+MAC_VM ?= macvm
+FIXTURE ?=
+.PHONY: run-mac-vm
+run-mac-vm: build-mac-lab ## Like run-mac-lab, in the running Tart VM MAC_VM (FIXTURE=800 uses a generated library instead)
+	@/usr/bin/python3 scripts/lab.py run-vm "$(LAB_APP)" "$(MAC_VM)" "$(LAB_LANG)" "$(FIXTURE)"
+
 export-mac-defaults: ## Export the live Mac app's preferences, with the app quit (OUT=path)
 	@[ -n "$(OUT)" ] || { echo "Usage: make export-mac-defaults OUT=path/to/preferences.plist" >&2; exit 1; }
 	@/usr/bin/python3 scripts/lab.py export-defaults "$(OUT)"

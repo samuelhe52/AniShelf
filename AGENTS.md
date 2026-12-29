@@ -3,7 +3,7 @@
 ## Workflow
 
 - Use Makefile targets (`make help`). Don't run `make format` (rewrites the repo) unless asked; format touched files with `swift format -i <paths>`.
-- Validate on the affected platform: iOS with `make test-sim`, and `make run-sim` for runtime or UI behavior (its library is disposable test data); macOS with `make build-mac`, and `make run-mac-lab` when asked to launch (a throwaway copy of the live library).
+- Validate on the affected platform: iOS with `make test-sim`, and `make run-sim` for runtime or UI behavior (its library is disposable test data); macOS with `make build-mac`, `make run-mac-vm` for UI checks (a throwaway copy of the live library in the Mac VM; one agent at a time), and `make run-mac-lab` when asked to launch the same on this Mac.
 - Use an already booted simulator when it's free; for parallel work, create and boot your own (`AniShelf-<task>`), pass `SIM=<name or UDID>` to Make, and delete it when done. Keep at most three booted in total.
 - Do not run physical-device targets (`run-device`, `test`, `test-app`, `test-app-live-fetch`) unless explicitly asked.
 - Create worktrees under `.worktrees/`, one per parallel task.

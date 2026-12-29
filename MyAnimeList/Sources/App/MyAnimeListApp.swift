@@ -51,7 +51,11 @@ struct MyAnimeListApp: App {
         LibraryImageCacheService.configureCacheWrites()
         #if ANISHELF_LAB
             // Lab runs like a fixture launch: a local-only library, no sync, reminders, or prompts.
-            let startup = StartupEnvironment(bootstrap: LabStartup.bootstrap(), isLibraryFixture: true)
+            // With `-library-fixture` it is one, so a VM needs no copy of the live library.
+            let startup =
+                LibraryFixture.fromLaunchArguments() == nil
+                ? StartupEnvironment(bootstrap: LabStartup.bootstrap(), isLibraryFixture: true)
+                : Self.startupEnvironment()
         #else
             let startup = Self.startupEnvironment()
         #endif
