@@ -707,6 +707,9 @@ extension LibrarySyncCoordinatorTests {
         _ point: CloudLibraryDeletionPoint
     ) async throws {
         let store = makeSyncReadyStore()
+        // Without a token, the pass refetches everything and queues the entry again.
+        store.defaultSyncChangeTokenStore.setToken(
+            makeToken(), for: CloudLibrarySyncClient.recordZoneID, namespace: makeNamespace())
         let client = CloudLibrarySyncClient()
         let entry = AnimeEntry(
             name: "Kept Locally",

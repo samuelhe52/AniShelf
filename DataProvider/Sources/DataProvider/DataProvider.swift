@@ -58,6 +58,11 @@ let persistenStoreURL = URL.applicationSupportDirectory
     /// The URL of the persistent store used by the model container.
     public let url: URL
 
+    /// Whether this is the app's own library, not an in-memory, fixture or test one.
+    ///
+    /// Only the app's own library may use the default sync files (docs-ai 003.006).
+    public var isAppLibrary: Bool { !inMemory && url == persistenStoreURL }
+
     /// Creates a new data provider instance.
     /// - Parameters:
     ///     - inMemory: If true, uses in-memory storage instead of persistent storage.

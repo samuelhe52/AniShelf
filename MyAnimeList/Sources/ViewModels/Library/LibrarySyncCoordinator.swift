@@ -124,8 +124,8 @@ final class LibrarySyncCoordinator {
         store: LibraryStore,
         client: CloudLibrarySyncClient? = nil,
         database: CloudLibrarySyncDatabase? = nil,
-        changeTokenStore: CloudLibrarySyncChangeTokenStore = .init(),
-        quarantineStore: CloudLibrarySyncQuarantineStore = .init(),
+        changeTokenStore: CloudLibrarySyncChangeTokenStore? = nil,
+        quarantineStore: CloudLibrarySyncQuarantineStore? = nil,
         namespaceProvider: (@MainActor () async throws -> CloudLibrarySyncChangeTokenStore.Namespace?)? = nil,
         hydrateMissingEntry: @escaping @MainActor (LibraryEntrySyncSnapshot, LibraryStore) async throws -> AnimeEntry =
             LibrarySyncCoordinator.hydrateMissingEntry,
@@ -139,6 +139,16 @@ final class LibrarySyncCoordinator {
         let resolvedDatabase =
             database
             ?? resolvedClient.privateDatabase.map(CloudLibrarySyncLiveDatabase.init(database:))
+
+        // Tests run inside the real app, so their stores must never fall back to the live
+        // library's sync storage (docs-ai 003.006).
+        let changeTokenStore = changeTokenStore ?? store.defaultSyncChangeTokenStore
+        let quarantineStore =
+            quarantineStore
+            ?? (store.dataProvider.isAppLibrary
+                ? CloudLibrarySyncQuarantineStore()
+                : CloudLibrarySyncQuarantineStore(
+                    url: .temporaryDirectory.appending(path: "quarantined-records-\(UUID().uuidString).json")))
 
         self.store = store
         self.changeTokenStore = changeTokenStore

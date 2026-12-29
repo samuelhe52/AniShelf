@@ -66,7 +66,7 @@ struct LibraryBackupRestoreTests {
     }
 
     @Test @MainActor func testRestoreBackupIsBlockedWhileLibraryCloudSyncIsEnabled() throws {
-        let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
+        let store = makeStore(enabled: false, bootstrapState: .notStarted, hasTMDbAPIKey: true)
         store.updateLibraryCloudSyncStatus { status in
             status.isEnabled = true
             status.bootstrapState = .completed
@@ -79,7 +79,7 @@ struct LibraryBackupRestoreTests {
     }
 
     @Test @MainActor func testRestoreBackupIsBlockedWhileLibraryCloudSyncPhaseIsActive() throws {
-        let store = LibraryStore(dataProvider: DataProvider(inMemory: true))
+        let store = makeStore(enabled: false, bootstrapState: .notStarted, hasTMDbAPIKey: true)
         store.updateLibraryCloudSyncStatus { status in
             status.isEnabled = false
             status.currentPhase = .exporting
@@ -125,6 +125,8 @@ struct LibraryBackupRestoreTests {
             dataProvider: targetProvider,
             preferences: LibraryPreferences(defaults: defaults)
         )
+        // The restore below clears this queue, so it must not be the real app's.
+        #expect(store.syncChangeRecorder.dirtyQueueStore.url != LibraryEntrySyncDirtyQueueStore.defaultFileURL)
         store.disableLibraryCloudSync()
         store.updateLibraryCloudSyncStatus { status in
             status.bootstrapState = .failed

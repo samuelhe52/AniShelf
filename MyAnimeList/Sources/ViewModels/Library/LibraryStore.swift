@@ -704,7 +704,7 @@ class LibraryStore {
     func resetLibraryCloudSyncChangeTokens() {
         preferences.clearUnknownCloudSyncedSettingsTypes()
         guard let syncCoordinator else {
-            CloudLibrarySyncChangeTokenStore().removeAllTokens()
+            defaultSyncChangeTokenStore.removeAllTokens()
             return
         }
         syncCoordinator.removeAllChangeTokens()
@@ -991,10 +991,14 @@ class LibraryStore {
         }
     }
 
+    var defaultSyncChangeTokenStore: CloudLibrarySyncChangeTokenStore {
+        .init(userDefaults: preferences.defaults)
+    }
+
     func configureLibrarySyncCoordinator(
         client: CloudLibrarySyncClient? = nil,
         database: CloudLibrarySyncDatabase? = nil,
-        changeTokenStore: CloudLibrarySyncChangeTokenStore = .init(),
+        changeTokenStore: CloudLibrarySyncChangeTokenStore? = nil,
         namespaceProvider: (@MainActor () async throws -> CloudLibrarySyncChangeTokenStore.Namespace?)? = nil,
         hydrateMissingEntry: @escaping @MainActor (LibraryEntrySyncSnapshot, LibraryStore) async throws -> AnimeEntry =
             LibrarySyncCoordinator.hydrateMissingEntry,

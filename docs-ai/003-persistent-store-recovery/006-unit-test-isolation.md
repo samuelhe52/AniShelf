@@ -18,6 +18,7 @@ sync, reminders and widget publishing stay off.
 | Applies in Release too. | `make test-app` tests a Release build on the iPhone. |
 | Separate preferences for the host app. | With the real ones, an enabled screen saver could be republished from the empty library. |
 | Empty Keychain on the Mac only. | Reading the real TMDb key opened a Keychain prompt that hung the run. iOS keeps the key for the live-fetch tests. |
+| Sync tokens default to the `LibraryStore`'s own preferences. The pending-upload queue and quarantined records use the app's files only for the app's own store (`DataProvider.isAppLibrary`), otherwise temporary ones. | Sync tests left fake accounts' tokens in Samuel's preferences, and backup tests on a temporary on-disk store emptied the real upload queue, which could have dropped unsynced edits. |
 | UI template tests launch with `-library-fixture 0`. | UI tests launch the app as a separate process, which the check above can't see. The argument works only in Debug and `LIBRARY_FIXTURES` builds. |
 
 ## Evidence (2026-12-29)
@@ -25,8 +26,9 @@ sync, reminders and widget publishing stay off.
 - `unitTestsNeverOpenOrSyncTheRealLibrary` covers the guard.
 - iPhone simulator: the full app suite passed. In an earlier run of one suite, the app's
   `mal.store` files kept their modification times.
-- Mac: six suites passed, including the new test; no file in the live app's Application
-  Support folder changed.
+- Mac: the full app suite passed. Comparing the live app's preferences and data files
+  before and after showed only a changed window position. An earlier comparison caught two backup tests that had turned
+  off iCloud sync in the real app; they now use an isolated store.
 
 ## Open issues
 

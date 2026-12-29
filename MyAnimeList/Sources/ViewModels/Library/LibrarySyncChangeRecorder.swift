@@ -99,7 +99,7 @@ final class LibrarySyncChangeRecorder {
     ) {
         self.dataProvider = dataProvider
         self.notificationCenter = notificationCenter
-        self.dirtyQueueStore = dirtyQueueStore ?? Self.makeDefaultDirtyQueueStore(inMemory: dataProvider.inMemory)
+        self.dirtyQueueStore = dirtyQueueStore ?? Self.makeDefaultDirtyQueueStore(for: dataProvider)
         self.lastSeenClocksByIdentifier = Self.makeBaseline(from: dataProvider)
         observeSaves()
     }
@@ -343,8 +343,8 @@ final class LibrarySyncChangeRecorder {
     }
 
     /// Picks an on-disk or temporary dirty-queue store for the current backing mode.
-    private static func makeDefaultDirtyQueueStore(inMemory: Bool) -> LibraryEntrySyncDirtyQueueStore {
-        guard inMemory else {
+    private static func makeDefaultDirtyQueueStore(for dataProvider: DataProvider) -> LibraryEntrySyncDirtyQueueStore {
+        guard !dataProvider.isAppLibrary else {
             return .init()
         }
 
