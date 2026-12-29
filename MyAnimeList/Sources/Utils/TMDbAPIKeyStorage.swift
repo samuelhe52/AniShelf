@@ -65,8 +65,8 @@ class TMDbAPIKeyStorage {
 
     /// The keychain every `TMDbAPIKeyStorage()` uses, including the one each `InfoFetcher()` builds.
     ///
-    /// The system keychain except in fixture launches, which replace it before anything reads
-    /// the key so no code path can read or delete the real key (docs-ai 026).
+    /// The system keychain except in fixture launches and Mac unit tests, which replace it before
+    /// anything reads the key so no code path can read or delete the real key (docs-ai 026).
     static var defaultKeychain: TMDbAPIKeyStorageKeychainClient {
         get { defaultKeychainState.withLock { $0 } }
         set { defaultKeychainState.withLock { $0 = newValue } }

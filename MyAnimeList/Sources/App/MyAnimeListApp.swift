@@ -210,14 +210,43 @@ struct MyAnimeListApp: App {
         }
     #endif
 
-    private struct StartupEnvironment {
+    struct StartupEnvironment {
         var bootstrap: DataProviderBootstrapResult
         var isSimulated = false
         var isLibraryFixture = false
         var defaults: UserDefaults = .standard
     }
 
-    private static func startupEnvironment() -> StartupEnvironment {
+    /// An empty in-memory library when this launch hosts unit tests.
+    ///
+    /// Unit tests run inside the real app, under its bundle ID and on its store. Without this,
+    /// running them from a branch with a newer schema migrates the developer's own library, on the
+    /// Mac or a connected iPhone. Device tests use Release, so this can't be DEBUG-only
+    /// (docs-ai 003.006).
+    private static func unitTestEnvironment() -> StartupEnvironment? {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil else { return nil }
+        #if os(macOS)
+            // Reading the real TMDb key makes the Mac ask for Keychain access, which hangs the run.
+            // iOS keeps it for the live-fetch tests.
+            TMDbAPIKeyStorage.defaultKeychain = TMDbAPIKeyStorageKeychainClient(
+                add: { _ in errSecSuccess },
+                update: { _, _ in errSecSuccess },
+                delete: { _ in errSecSuccess },
+                copyMatching: { _ in (errSecItemNotFound, nil) }
+            )
+        #endif
+        // Its own preferences, so the screen saver publisher can't act on the real ones.
+        let suiteName = "\(String.bundleIdentifier).unit-tests"
+        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+        return StartupEnvironment(
+            bootstrap: DataProvider.inMemoryFixtureBootstrap(),
+            isLibraryFixture: true,
+            defaults: UserDefaults(suiteName: suiteName)!
+        )
+    }
+
+    static func startupEnvironment() -> StartupEnvironment {
+        if let unitTests = unitTestEnvironment() { return unitTests }
         #if DEBUG
             // Preview startup screens without opening or touching the real store.
             let arguments = ProcessInfo.processInfo.arguments

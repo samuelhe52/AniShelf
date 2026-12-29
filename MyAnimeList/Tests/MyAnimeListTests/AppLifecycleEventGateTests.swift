@@ -5,6 +5,7 @@
 //  Created by Claude Code on behalf of Samuel He on 2026/9/27.
 //
 
+import DataProvider
 import SwiftUI
 import Testing
 
@@ -12,6 +13,13 @@ import Testing
 
 @MainActor
 struct AppLifecycleEventGateTests {
+    @Test func unitTestsNeverOpenOrSyncTheRealLibrary() {
+        let startup = MyAnimeListApp.startupEnvironment()
+
+        #expect(startup.bootstrap.provider.inMemory)
+        #expect(startup.isLibraryFixture)
+    }
+
     @Test func launchPassesOnceForAllWindows() {
         let gate = AppLifecycleEventGate()
 

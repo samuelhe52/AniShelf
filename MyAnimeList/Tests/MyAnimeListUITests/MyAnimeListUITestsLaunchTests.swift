@@ -20,6 +20,7 @@ final class MyAnimeListUITestsLaunchTests: XCTestCase {
     @MainActor
     func testLaunch() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["-library-fixture", "0"]
         app.launch()
 
         // Insert steps here to perform after app launch but before taking a screenshot,
