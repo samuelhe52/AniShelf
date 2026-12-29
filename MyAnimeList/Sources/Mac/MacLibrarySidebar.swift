@@ -64,9 +64,61 @@
         @State private var drafting: AIBackend?
 
         var body: some View {
+            VStack(spacing: 0) {
+                sidebarList
+                if store.categoriesEnabled {
+                    Divider()
+                    Group {
+                        if let describeBackend {
+                            Menu {
+                                Button("Name…") { namePrompt = .init(purpose: .create(memberCount: 0)) }
+                                Button("Describe…") { drafting = describeBackend }
+                            } label: {
+                                Label("New Category…", systemImage: "plus.circle")
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
+                        } else {
+                            Button {
+                                namePrompt = .init(purpose: .create(memberCount: 0))
+                            } label: {
+                                Label("New Category…", systemImage: "plus.circle")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
+            .libraryCategoryNamePrompt($namePrompt) { prompt, name in
+                switch prompt.purpose {
+                case .create:
+                    if let category = store.createCategory(named: name) {
+                        scope.macLibraryScope = .category(category.id)
+                    }
+                case .rename(let category):
+                    _ = store.renameCategory(category.id, to: name)
+                }
+            }
+            .libraryCategoryDeleteConfirmation($deletingCategory)
+            .sheet(item: $drafting) { backend in
+                CategoryDraftSheet(backend: backend) { id in scope.macLibraryScope = .category(id) }
+            }
+            .onAppear { describeBackend = AIConfiguration.currentBackend() }
+            .onReceive(NotificationCenter.default.publisher(for: .aiConfigurationDidChange)) { _ in
+                describeBackend = AIConfiguration.currentBackend()
+            }
+        }
+
+        private var sidebarList: some View {
             let counts = scope.displayCounts
 
-            List(selection: scopeBinding) {
+            return List(selection: scopeBinding) {
                 Section {
                     row(.all, title: Text("All Anime"), systemImage: "books.vertical", count: counts.all)
                     Label("Recently Airing", systemImage: "calendar.badge.clock")
@@ -119,55 +171,6 @@
                 }
             }
             .listStyle(.sidebar)
-            // New Category sits at the foot of the sidebar, as Add List does in Reminders,
-            // instead of a bare plus in the section header.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if store.categoriesEnabled {
-                    Group {
-                        if let describeBackend {
-                            Menu {
-                                Button("Name…") { namePrompt = .init(purpose: .create(memberCount: 0)) }
-                                Button("Describe…") { drafting = describeBackend }
-                            } label: {
-                                Label("New Category…", systemImage: "plus.circle")
-                            }
-                            .menuStyle(.borderlessButton)
-                            .menuIndicator(.hidden)
-                            .fixedSize()
-                        } else {
-                            Button {
-                                namePrompt = .init(purpose: .create(memberCount: 0))
-                            } label: {
-                                Label("New Category…", systemImage: "plus.circle")
-                            }
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
-            .libraryCategoryNamePrompt($namePrompt) { prompt, name in
-                switch prompt.purpose {
-                case .create:
-                    if let category = store.createCategory(named: name) {
-                        scope.macLibraryScope = .category(category.id)
-                    }
-                case .rename(let category):
-                    _ = store.renameCategory(category.id, to: name)
-                }
-            }
-            .libraryCategoryDeleteConfirmation($deletingCategory)
-            .sheet(item: $drafting) { backend in
-                CategoryDraftSheet(backend: backend) { id in scope.macLibraryScope = .category(id) }
-            }
-            .onAppear { describeBackend = AIConfiguration.currentBackend() }
-            .onReceive(NotificationCenter.default.publisher(for: .aiConfigurationDidChange)) { _ in
-                describeBackend = AIConfiguration.currentBackend()
-            }
         }
 
         private var scopeBinding: Binding<MacLibraryScope?> {
